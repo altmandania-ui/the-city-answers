@@ -2543,3 +2543,17 @@ b, strong, th { font-weight: 500; }
 .catalog-main .place-squares li:first-child .layer-square { border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
 .catalog-main .place-squares .layer-square:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .catalog-main .place-card h3 { margin-top: 0.6rem; }
+/* tight: the drawing and its text sit together, top-aligned, one compact group */
+.iso-detail { min-height: 0; grid-template-rows: auto; align-content: start; gap: 1rem; }
+.iso-detail-body { grid-template-columns: 34rem 24rem; justify-content: start; gap: 2rem; align-items: start; }
+.iso-detail-img img { max-height: 420px; }
+.iso-detail-info { gap: 1.1rem; max-width: none; align-content: start; padding-top: 0.5rem; }
+.catalog-main .place-card .card-body { grid-template-columns: 34rem 30rem; justify-content: start; column-gap: 2rem; }
+.catalog-main .place-card .place-states img { max-height: 150px; }
+/* the opened item / place is one centred page of fixed width, not spread across the whole screen */
+.iso-detail, .catalog-main .place-card { width: 100%; max-width: 1080px; margin-inline: auto; }
+.iso-detail-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
+.iso-detail-img img { max-height: 520px; }
+.iso-detail-info { padding-top: 0; }
+.catalog-main .place-card .card-body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 2.5rem; }
+.catalog-main .place-card .place-states img { max-height: 170px; }
