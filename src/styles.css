@@ -2379,3 +2379,42 @@ button {
   text-underline-offset: 0.2em;
 }
 .map-tile { border: 0; border-radius: 0; background: none; } .map-tile:hover, .map-tile[aria-pressed='true'] { background: rgba(47, 44, 42, 0.06); }
+
+/* ---------- no cubes ----------
+   Titles are plain letters, the side card is a column with a thin rule beside it, buttons have no outline. */
+.key-title { gap: 0.55rem; }
+.key-word { gap: 0; }
+.key-title .key {
+  display: inline;
+  width: auto;
+  height: auto;
+  font-size: 2.5rem;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.card {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  border-inline-start: 1px solid rgba(47, 44, 42, 0.25);
+  transform: none;
+}
+.card-station { border: 0; }
+
+.btn {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(47, 44, 42, 0.06);
+  transform: none;
+}
+.btn:hover:not(:disabled) { background: color-mix(in oklab, var(--path) 45%, var(--paper)); }
+.btn-primary { background: var(--path); transform: none; }
+.btn:disabled { background: none; }
+
+.board-toggle { border: 0; background: none; }
+.board-toggle button[aria-pressed='true'] { outline: 0; }
+/* the chosen catalog item: its name is marked, no grey square behind it */
+.iso-item[aria-pressed='true'], .iso-item:hover, .iso-item:focus-visible { background: none; }
+.iso-item[aria-pressed='true'] .iso-name { text-decoration: underline; text-decoration-color: var(--path); text-decoration-thickness: 0.4em; text-underline-offset: -0.15em; text-decoration-skip-ink: none; }
