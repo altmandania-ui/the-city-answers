@@ -15,18 +15,10 @@ const INK = mapInk.ink
 
 /** The title in key-cap tiles, as in the frames. */
 export function KeyTitle({ text, id }: { text: string; id: string }) {
+  // a plain, readable page title (the Figma frames set it letter by letter in key caps, which is hard to read on screen)
   return (
-    <h2 id={id} className="key-title" aria-label={text}>
-      {text.split(' ').map((word, i) => (
-        // a word with no Hebrew letters (like "1:20") keeps its left-to-right order, as in the frame
-        <span key={i} className="key-word" aria-hidden="true" dir={/[\u0590-\u05FF]/.test(word) ? undefined : 'ltr'}>
-          {[...word].map((ch, j) => (
-            <span key={j} className="key">
-              {ch}
-            </span>
-          ))}
-        </span>
-      ))}
+    <h2 id={id} className="page-title">
+      {text}
     </h2>
   )
 }

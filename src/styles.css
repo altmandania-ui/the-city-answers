@@ -2466,3 +2466,8 @@ b, strong, th { font-weight: 500; }
 .key-title .key { font-size: 1.15rem; }
 .opt-verdict-num { font-size: 1.5rem; }
 .lgd-time { font-size: 9px; }
+
+/* page titles: plain words, one size on every page */
+.page-title { grid-area: title; margin: 0; font-family: var(--font-display); font-size: 1.7rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
+.iso-head .page-title { grid-area: auto; }
+#catalog-title, .history-head h2 { font-size: 1.7rem; }
