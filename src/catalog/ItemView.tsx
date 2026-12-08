@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { catalogItems, isGateItem } from './catalogData'
 import { itemNote, itemSrc, placesOnMap } from './IsoCatalog'
+import { itemMaterials } from './itemMaterials'
 import { defaultChoice, OptionsDrawing, OptionsSide, type Choice } from './DesignOptions'
 import { DetailSheet } from '../details/DetailSheet'
 import { detailsSheet } from '../details/detailsData'
@@ -23,6 +24,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   const [mark, setMark] = useState<number | null>(null)
   /** the rendering and the 1:20 detail are one view: one drawing big, the other small in the corner */
   const [big, setBig] = useState<'vig' | 'sheet'>('vig')
+  const [mat, setMat] = useState<number | null>(null)
   const [choices, setChoices] = useState<Record<number, Choice>>({})
   const item = catalogItems.find((i) => i.n === open)!
   const vig = vignettesSheet.details.find((d) => d.catalog.includes(open))
@@ -35,11 +37,13 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   const shown: View = views.some((v) => v.id === view) ? view : 'drawing'
   const go = (v: View) => {
     setMark(null)
+    setMat(null)
     setBig('vig')
     setView(v)
   }
   const pick = (n: number) => {
     setMark(null)
+    setMat(null)
     setBig('vig')
     onOpen(n)
   }
@@ -118,6 +122,36 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
               {vig?.intro ? <p className="item-intro">{vig.intro}</p> : itemNote(item) && <p className="item-intro">{itemNote(item)}</p>}
             </>
           )}
+          {shown === 'drawing' && itemMaterials(item.n).length > 0 && (() => {
+            const mats = itemMaterials(item.n)
+            const on = mat !== null ? mats[mat] : null
+            return (
+              <div className="item-mats">
+                {on && (
+                  <figure className="item-mat-big">
+                    <img src={`${import.meta.env.BASE_URL}${on.photo.src}`} alt="" style={on.photo.pos ? { objectPosition: on.photo.pos } : undefined} />
+                    <figcaption>
+                      <strong>{on.name}</strong>
+                      {on.material && <span>{on.material}</span>}
+                      <a href={on.photo.url} target="_blank" rel="noreferrer">
+                        {on.photo.credit}
+                      </a>
+                    </figcaption>
+                  </figure>
+                )}
+                <ul role="group" aria-label="החומרים">
+                  {mats.map((mt, i) => (
+                    <li key={i}>
+                      <button type="button" aria-pressed={mat === i} onClick={() => setMat(mat === i ? null : i)}>
+                        <img src={`${import.meta.env.BASE_URL}${mt.photo.src}`} alt="" style={mt.photo.pos ? { objectPosition: mt.photo.pos } : undefined} />
+                        <span>{mt.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })()}
           {shown === 'drawing' && big === 'sheet' && detailsSheet.missingMarks.length > 0 && (
             <p className="item-missing">חסר בפיגמה: פריט {detailsSheet.missingMarks.join(', ')}</p>
           )}

@@ -7,6 +7,7 @@
 import { useId, useRef, useState } from 'react'
 import { type CatalogItem } from './catalogData'
 import { STREET } from './designSpecs'
+import { itemMaterials } from './itemMaterials'
 import { RULES, TREE_PIT, sources } from './streetRules'
 import { type Paving } from './pavings'
 
@@ -142,7 +143,7 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
   const S = c.width
   const mid = (g.walk[0] + g.walk[1]) / 2
   const two = g.free >= 1.5
-  const hit = (s: SpotId) => (onSpot ? { className: `plan-spot${active === s ? ' is-on' : ''}`, onClick: (e: React.MouseEvent) => { e.stopPropagation(); onSpot(s, e) } } : {})
+  const hit = (s: SpotId) => (onSpot ? { 'data-spot': s, className: `plan-spot${active === s ? ' is-on' : ''}`, onClick: (e: React.MouseEvent) => { e.stopPropagation(); onSpot(s, e) } } : {})
   const dim = (y0: number, y1: number, t: string, red = false) => (
     <g key={t + y0}>
       <path d={`M ${L - 0.5} ${y0 + 0.05} V ${y1 - 0.05} M ${L - 0.65} ${y0 + 0.05} H ${L - 0.35} M ${L - 0.65} ${y1 - 0.05} H ${L - 0.35}`} fill="none" {...ink} stroke={red ? '#c4473a' : 'var(--ink)'} strokeWidth={big ? 1.4 : 1} />
@@ -254,22 +255,26 @@ const matName = (what: SpotId, item: CatalogItem) => {
 /** the parts that have a material to show, in the order of the street from the building to the road */
 const MENU: SpotId[] = ['paving', 'tree', 'extension', 'curb', 'road']
 
-/** the magnifier: a round photo of the material, its name on a small paper label under it */
-function Lens({ what, item, x, y }: { what: SpotId; item: CatalogItem; x: number; y: number }) {
+type LensData = { name: string; src: string | null; credit?: string; url?: string; pos?: string; drawing?: boolean }
+const streetLens = (what: SpotId, item: CatalogItem): LensData => {
   const ph = PHOTO[what]
-  const src = ph ? ph.src : what === 'detail' ? item.image : null
+  return { name: matName(what, item), src: ph ? ph.src : what === 'detail' ? item.image : null, credit: ph?.credit, url: ph?.url, drawing: what === 'detail' }
+}
+/** the magnifier: a round photo of the material, its name on a small paper label under it */
+function Lens({ d, x, y }: { d: LensData; x: number; y: number }) {
   return (
-    <div className="lens" style={{ left: x, top: y }} role="dialog" aria-label={matName(what, item)}>
-      <div className={`lens-view${what === 'detail' ? ' is-drawing' : ''}`}>{src && <img src={`${import.meta.env.BASE_URL}${src}`} alt="" />}</div>
-      <span className="lens-name">{matName(what, item)}</span>
-      {ph && (
-        <a className="lens-credit" href={ph.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-          {ph.credit}
+    <div className="lens" style={{ left: x, top: y }} role="dialog" aria-label={d.name}>
+      <div className={`lens-view${d.drawing ? ' is-drawing' : ''}`}>{d.src && <img src={`${import.meta.env.BASE_URL}${d.src}`} alt="" style={d.pos ? { objectPosition: d.pos } : undefined} />}</div>
+      <span className="lens-name">{d.name}</span>
+      {d.credit && (
+        <a className="lens-credit" href={d.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+          {d.credit}
         </a>
       )}
     </div>
   )
 }
+
 
 
 /** The section: a cut across the street seen from the side, with the heights from the Figma file and the eye band. */
@@ -345,7 +350,8 @@ const SHORT_WIDTHS: { w: number; label: string; title: string }[] = [
 export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice; set: (p: Partial<Choice>) => void }) {
   const { spot } = SPOT[item.n]
   const wrap = useRef<HTMLDivElement>(null)
-  const [lens, setLens] = useState<{ what: SpotId; x: number; y: number } | null>(null)
+  const [lens, setLens] = useState<{ what: SpotId; key: string; d: LensData; x: number; y: number } | null>(null)
+  const mats = itemMaterials(item.n)
   const g = layout(c, spot)
   /** where a part sits on the drawing, in pixels: the middle of its band */
   const at = (what: SpotId) => {
@@ -355,9 +361,15 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
     const xm = what === 'tree' ? 13 + TREE_PIT / 2 : 10
     return { x: (xm / L) * b.width, y: ((ym + STREET.front) / H) * b.height }
   }
-  const show = (what: SpotId, p: { x: number; y: number }) => {
+  /** the item itself on the drawing: the middle of its drawn mark */
+  const atItem = () => {
     const b = wrap.current!.getBoundingClientRect()
-    setLens({ what, x: Math.max(100, Math.min(b.width - 100, p.x)), y: Math.max(95, Math.min(b.height - 95, p.y)) })
+    const r = wrap.current!.querySelector('[data-spot="detail"]')?.getBoundingClientRect()
+    return r && r.width ? { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top } : { x: b.width / 2, y: b.height / 2 }
+  }
+  const show = (what: SpotId, p: { x: number; y: number }, d: LensData = streetLens(what, item), key: string = what) => {
+    const b = wrap.current!.getBoundingClientRect()
+    setLens({ what, key, d, x: Math.max(100, Math.min(b.width - 100, p.x)), y: Math.max(95, Math.min(b.height - 95, p.y)) })
   }
   return (
     <div className="opt-preview">
@@ -384,8 +396,23 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
         </button>
         <div className="opt-pick opt-materials" role="group" aria-label="החומרים">
           {MENU.filter((w) => w !== 'tree' || c.trees).map((w) => (
-            <button key={w} type="button" className="opt-swatch opt-mat" title={matName(w, item)} aria-label={matName(w, item)} aria-pressed={lens?.what === w} onClick={() => (lens?.what === w ? setLens(null) : show(w, at(w)))}>
+            <button key={w} type="button" className="opt-swatch opt-mat" title={matName(w, item)} aria-label={matName(w, item)} aria-pressed={lens?.key === w} onClick={() => (lens?.key === w ? setLens(null) : show(w, at(w)))}>
               <img src={`${import.meta.env.BASE_URL}${PHOTO[w]!.src}`} alt="" />
+            </button>
+          ))}
+          {mats.map((mt, i) => (
+            <button
+              key={'m' + i}
+              type="button"
+              className="opt-swatch opt-mat is-item"
+              title={mt.name}
+              aria-label={mt.name}
+              aria-pressed={lens?.key === 'm' + i}
+              onClick={() =>
+                lens?.key === 'm' + i ? setLens(null) : show('detail', atItem(), { name: mt.name, src: mt.photo.src, credit: mt.photo.credit, url: mt.photo.url, pos: mt.photo.pos }, 'm' + i)
+              }
+            >
+              <img src={`${import.meta.env.BASE_URL}${mt.photo.src}`} alt="" style={mt.photo.pos ? { objectPosition: mt.photo.pos } : undefined} />
             </button>
           ))}
         </div>
@@ -411,7 +438,7 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
             show(what, { x: e.clientX - b.left, y: e.clientY - b.top })
           }}
         />
-        {lens && <Lens what={lens.what} item={item} x={lens.x} y={lens.y} />}
+        {lens && <Lens d={lens.d} x={lens.x} y={lens.y} />}
       </div>
       <Section c={c} item={item} spot={spot} />
     </div>

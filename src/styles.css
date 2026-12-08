@@ -2776,3 +2776,17 @@ b, strong, th { font-weight: 500; }
 .lens { width: 14rem; }
 .lens-name { white-space: nowrap; }
 .item-inset { background: none; }
+
+/* ---------- the item's own materials, as photos ---------- */
+.opt-mat:not(.is-item) + .opt-mat.is-item { margin-inline-start: 1rem; }
+.item-mats { display: grid; gap: 0.8rem; }
+.item-mats ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem 0.6rem; margin: 0; padding: 0; list-style: none; }
+.item-mats li button { display: grid; justify-items: center; gap: 0.3rem; width: 100%; padding: 0; font: inherit; font-size: 0.8rem; line-height: 1.25; text-align: center; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.item-mats li img { width: 4.2rem; height: 4.2rem; border-radius: 50%; object-fit: cover; filter: saturate(0.25); transition: filter 0.15s; }
+.item-mats li button:hover img, .item-mats li button[aria-pressed='true'] img { filter: none; }
+.item-mats li button[aria-pressed='true'] { color: var(--ink); }
+.item-mat-big { display: grid; grid-template-columns: 7rem 1fr; gap: 0.8rem; align-items: center; margin: 0; }
+.item-mat-big img { width: 7rem; height: 7rem; border-radius: 50%; object-fit: cover; }
+.item-mat-big figcaption { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.item-mat-big strong { font-size: 1rem; font-weight: 500; color: var(--ink); }
+.item-mat-big a { font-size: 0.65rem; color: var(--muted); text-decoration: none; }
