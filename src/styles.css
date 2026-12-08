@@ -2,7 +2,7 @@
    To swap: put files in public/fonts, add @font-face here, and change these three variables.
    Colours come from src/theme.ts. */
 :root {
-  --font-display: 'Karantina', 'Arial Hebrew', sans-serif; /* titles, station names, clock times */
+  --font-display: 'Rubik', 'Heebo', 'Arial Hebrew', sans-serif; /* titles, station names, clock times: rounded and easy to read */
   /* one text font for everything that is not a title */
   --font-hand: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
   --font-text: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
@@ -62,7 +62,7 @@ button {
 }
 .display {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 500;
   line-height: 0.95;
   letter-spacing: 0.01em;
 }
@@ -117,7 +117,7 @@ button {
   cursor: pointer;
   font-family: var(--font-display);
   font-size: 2.1rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
 }
 .board-toggle button:hover:not([aria-pressed='true']) {
@@ -212,7 +212,7 @@ button {
 }
 .cell-n {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 500;
   font-size: 20px;
   line-height: 1;
 }
@@ -221,7 +221,7 @@ button {
   font-size: 34px;
 }
 .cell-text {
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
 }
 .station-n {
@@ -235,7 +235,7 @@ button {
   border-radius: 52% 46% 50% 48% / 48% 52% 46% 50%;
   border: var(--line) solid var(--ink);
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 500;
   font-size: 26px;
   line-height: 1;
 }
@@ -254,7 +254,7 @@ button {
 }
 .station-name {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 500;
   line-height: 0.95;
   margin-top: 4px;
 }
@@ -284,7 +284,7 @@ button {
 .time {
   font-family: var(--font-display);
   font-size: 76px;
-  font-weight: 700;
+  font-weight: 500;
   fill: var(--accent);
   direction: ltr;
 }
@@ -318,7 +318,7 @@ button {
 .card-station {
   justify-self: start;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 500;
   padding: 0.05rem 0.6rem;
   border-radius: 999px;
   background: var(--yellow);
@@ -336,7 +336,7 @@ button {
 }
 .square-text {
   font-family: var(--font-hand);
-  font-weight: 600;
+  font-weight: 500;
   font-size: 1.3rem;
   line-height: 1.35;
 }
@@ -347,7 +347,7 @@ button {
   border-top: 1.2px dashed var(--ink);
 }
 .why-title {
-  font-weight: 800;
+  font-weight: 500;
 }
 .muted,
 .note {
@@ -365,7 +365,7 @@ button {
   border: 1.2px solid var(--ink);
 }
 .tag {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 0.85rem;
   white-space: nowrap;
 }
@@ -379,7 +379,7 @@ button {
 .step-count {
   font-family: var(--font-display);
   font-size: 1.8rem;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .btn {
@@ -391,7 +391,7 @@ button {
   cursor: pointer;
   font-family: var(--font-display);
   font-size: 1.6rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
 }
 .btn:hover:not(:disabled) {
@@ -563,7 +563,7 @@ button {
   font: inherit;
   font-family: var(--font-text);
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink);
   background: none;
   border: 1.4px solid var(--ink);
@@ -646,7 +646,7 @@ button {
   margin: 0.2rem 0 -0.45rem;
   font-family: var(--font-display);
   font-size: 1.45rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
 }
 .layer-card {
@@ -941,7 +941,7 @@ button {
   min-height: 80px;
   font-family: var(--font-display);
   font-size: 4.2rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
   color: var(--accent);
   transform: rotate(-4deg);
@@ -975,7 +975,7 @@ button {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.55rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.05;
 }
 .stamp:nth-child(3n + 1) .stamp-card {
@@ -1376,7 +1376,7 @@ button {
 .mode-stamp {
   font-family: var(--font-display);
   font-size: 92px;
-  font-weight: 700;
+  font-weight: 500;
   fill: var(--accent);
 }
 .mode-night .mode-stamp {
@@ -1464,7 +1464,7 @@ button {
   grid-area: sub;
   margin: 0;
   font-family: var(--font-map);
-  font-weight: 700;
+  font-weight: 500;
   font-size: 0.9rem;
   color: #2f2c2a;
 }
@@ -1512,14 +1512,14 @@ button {
 }
 .map-streets text {
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 500;
   fill: #6f665d;
   text-anchor: middle;
 }
 .mark-bang,
 .mark-num,
 .mark-tag {
-  font-weight: 700;
+  font-weight: 500;
   text-anchor: middle;
 }
 .mark-bang {
@@ -1555,7 +1555,7 @@ button {
   height: 41px;
   padding: 0 12px;
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 41px;
   color: #fff;
 }
@@ -1570,7 +1570,7 @@ button {
 }
 .legend-head {
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 500;
   fill: #fff;
   text-anchor: start;
   direction: rtl;
@@ -1670,7 +1670,7 @@ button {
   display: inline-block;
   padding: 0.05rem 0.35rem;
   font-family: var(--font-map);
-  font-weight: 700;
+  font-weight: 500;
   font-size: 0.85em;
   line-height: 1.3;
   color: #fff;
@@ -1766,7 +1766,7 @@ button {
 }
 .iso-name {
   font-family: var(--font-map);
-  font-weight: 700;
+  font-weight: 500;
   font-size: 0.95rem;
   line-height: 1.2;
 }
@@ -2089,7 +2089,7 @@ button {
 .callout-dot:hover circle:nth-of-type(2), .callout-dot:hover circle:nth-of-type(3) { filter: brightness(0.85); }
 .callout-dot:focus-visible { outline: none; }
 .callout-dot:focus-visible circle:last-of-type { stroke: var(--ink); }
-.callout-num { fill: #fff; font-family: var(--font-map, sans-serif); font-weight: 700; text-anchor: middle; pointer-events: none; }
+.callout-num { fill: #fff; font-family: var(--font-map, sans-serif); font-weight: 500; text-anchor: middle; pointer-events: none; }
 .callout-pop {
   position: absolute;
   z-index: 4;
@@ -2114,7 +2114,7 @@ button {
   line-height: 1.25;
 }
 .callout-pop-head strong { flex: 1; }
-.callout-pop-n { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; border-radius: 50%; background: #fff; color: #c4473a; font-weight: 700; font-size: 0.85rem; }
+.callout-pop-n { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; border-radius: 50%; background: #fff; color: #c4473a; font-weight: 500; font-size: 0.85rem; }
 .callout-pop-x { flex: none; width: 1.7rem; height: 1.7rem; font: inherit; font-size: 1.3rem; line-height: 1; color: #fff; background: none; border: 1px solid #fff; border-radius: 50%; cursor: pointer; }
 .callout-pop p { margin: 0; padding: 0.55rem 0.7rem 0.65rem; font-size: 1rem; line-height: 1.45; }
 .map-item-n { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-inline-end: 0.3rem; border-radius: 50%; background: #c4473a; color: #fff; font-size: 0.78rem; }
@@ -2131,7 +2131,7 @@ button {
 .sheet-mark { cursor: pointer; }
 .sheet-mark:hover circle:nth-of-type(2), .sheet-mark:focus-visible circle:last-of-type { stroke: #c4473a; }
 .sheet-mark:focus-visible { outline: none; }
-.sheet-num { text-anchor: middle; font-family: var(--font-map, sans-serif); font-weight: 700; pointer-events: none; }
+.sheet-num { text-anchor: middle; font-family: var(--font-map, sans-serif); font-weight: 500; pointer-events: none; }
 .sheet-pop {
   position: absolute;
   inset-inline-start: 0.8rem;
@@ -2148,7 +2148,7 @@ button {
   font-size: 1.05rem;
   line-height: 1.4;
 }
-.sheet-pop-n, .sheet-legend-n { display: grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1.4px solid var(--ink); background: var(--ink); color: #fff; font-weight: 700; font-size: 0.85rem; }
+.sheet-pop-n, .sheet-legend-n { display: grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1.4px solid var(--ink); background: var(--ink); color: #fff; font-weight: 500; font-size: 0.85rem; }
 .sheet-legend { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.3rem; }
 .sheet-legend button { display: flex; gap: 0.55rem; align-items: center; width: 100%; padding: 0.35rem 0.4rem; font: inherit; font-size: 0.95rem; line-height: 1.35; text-align: start; color: var(--ink); background: none; border: 1.2px solid transparent; border-radius: 6px; cursor: pointer; }
 .sheet-legend button:hover { border-color: var(--ink); }
@@ -2179,7 +2179,7 @@ button {
 .opt-preview { display: grid; gap: 0.5rem; }
 .plan.is-big { max-height: 330px; }
 .opt-strip { align-items: end; }
-.plan-dim { font-size: 0.3px; font-weight: 700; fill: var(--ink); direction: rtl; }
+.plan-dim { font-size: 0.3px; font-weight: 500; fill: var(--ink); direction: rtl; }
 .plan-label { font-size: 0.24px; }
 .plan .plan-foot { font-size: 0.22px; }
 .section { display: block; width: 100%; height: auto; max-height: 140px; border: 1.4px solid var(--ink); border-radius: 4px; background: var(--paper); }
@@ -2193,7 +2193,7 @@ button {
 .opt-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; font-size: 0.8rem; line-height: 1.3; }
 .opt-checks li { display: grid; grid-template-columns: 1.1rem 1fr auto; gap: 0.35rem; align-items: baseline; }
 .opt-checks li.is-no { opacity: 0.55; }
-.opt-check { font-weight: 700; }
+.opt-check { font-weight: 500; }
 .opt-checks li.is-no .opt-check { color: #a33a2f; }
 .opt-src { display: flex; gap: 0.3rem; font-size: 0.7rem; }
 .opt-src a { color: var(--ink); }
@@ -2215,7 +2215,7 @@ button {
 .opt-ladder li.is-ok { background: #fff; }
 .opt-ladder li.is-no { color: rgba(43,38,36,0.55); }
 .opt-ladder li.is-ok .opt-rung::before { content: '✓ '; color: #4d7a2a; }
-.opt-rung { font-weight: 700; white-space: nowrap; }
+.opt-rung { font-weight: 500; white-space: nowrap; }
 .opt-ladder .opt-src { font-size: 0.68rem; opacity: 0.8; }
 .opt-here { position: absolute; inset-inline: -0.3rem; top: -3px; height: 0; border-top: 2.5px solid var(--accent); }
 .opt-here-row { padding: 0 !important; height: 4px; background: none !important; }
@@ -2263,7 +2263,7 @@ button {
 .opt-where { margin: 0.4rem 0 0; font-size: 0.85rem; line-height: 1.35; }
 .opt-ladder li { font-size: 0.82rem; padding: 0.12rem 0.45rem; }
 .opt-verdict-num { font-size: 2rem; }
-.opt-spec summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+.opt-spec summary { cursor: pointer; font-weight: 500; font-size: 0.9rem; }
 .opt-spec[open] { padding-bottom: 0.3rem; }
 .paving-swatch { display: block; width: 100%; height: auto; border: 1px solid var(--ink); border-radius: 3px; }
 .opt-side .opt span { line-height: 1.2; }
@@ -2280,10 +2280,10 @@ button {
 /* design options: controls sit on the drawing they change; results beside it */
 .opt-controls { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
 .seg { display: inline-flex; align-items: center; gap: 0; border: 1.4px solid var(--ink); border-radius: 999px; overflow: hidden; background: #fff; }
-.seg-label { padding: 0.25rem 0.7rem; font-size: 0.8rem; font-weight: 700; border-inline-end: 1.4px solid var(--ink); background: var(--paper); }
+.seg-label { padding: 0.25rem 0.7rem; font-size: 0.8rem; font-weight: 500; border-inline-end: 1.4px solid var(--ink); background: var(--paper); }
 .seg button { font: inherit; font-size: 0.8rem; padding: 0.25rem 0.7rem; color: var(--ink); background: none; border: 0; border-inline-end: 1px solid rgba(43,38,36,0.3); cursor: pointer; }
 .seg button:last-child { border-inline-end: 0; }
-.seg button[aria-pressed='true'] { background: var(--path); font-weight: 700; }
+.seg button[aria-pressed='true'] { background: var(--path); font-weight: 500; }
 .seg button:focus-visible { outline: 2px dashed var(--ink); outline-offset: -3px; }
 .opt-body { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.1rem; }
 .opt-side { max-height: none; overflow: visible; gap: 0.6rem; }
@@ -2296,7 +2296,7 @@ button {
 .sheet-intro { margin: 0 0 0.6rem; font-size: 1rem; }
 .sheet-question { margin: 0.4rem 0 0.8rem; padding: 0.5rem 0.7rem; background: #f6d9d3; border: 1.3px solid var(--ink); border-radius: 6px; }
 .sheet-question h3 { margin: 0 0 0.2rem; font-size: 0.85rem; }
-.sheet-question p { margin: 0; font-weight: 700; }
+.sheet-question p { margin: 0; font-weight: 500; }
 .sheet-palette { margin: 0; font-size: 0.85rem; }
 .sheet-palette span { opacity: 0.75; }
 
@@ -2312,7 +2312,7 @@ button {
 .seg-label, .lgd-title, .iso-count, .card-body h3, .map-card .card-body h3, .iso-card .card-body h3, .sheet-card h3 {
   font-family: var(--font-text);
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--muted);
   letter-spacing: 0;
   margin: 0 0 0.3rem;
@@ -2337,7 +2337,7 @@ button {
 .iso-filter button[aria-pressed='true'], .direction-filter button[aria-pressed='true'], .mode-tabs button[aria-pressed='true'],
 .chip[aria-pressed='true'], .seg button[aria-pressed='true'], .iso-item[aria-pressed='true'] .iso-name {
   background: none;
-  font-weight: 700;
+  font-weight: 500;
   text-decoration: underline;
   text-decoration-color: var(--path);
   text-decoration-thickness: 0.45em;
@@ -2356,7 +2356,7 @@ button {
   padding: 0.3rem 1.1rem;
   font-family: var(--font-text);
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.2;
   color: var(--ink);
   background: var(--paper);
@@ -2400,10 +2400,10 @@ button {
 /* the open question, as drawn in Figma */
 .sheet-question { margin: 0.4rem 0 0.8rem; padding: 0.6rem 0.8rem; background: #f6ddd5; border: 2px solid var(--ink); border-radius: 6px; }
 .sheet-question h3 { color: var(--ink); }
-.sheet-question p { margin: 0; font-weight: 700; }
+.sheet-question p { margin: 0; font-weight: 500; }
 .sheet-intro { margin: 0; color: var(--muted); }
 .sheet-palette { margin-top: 0.6rem; font-size: 0.85rem; }
-.sheet-palette summary { cursor: pointer; font-weight: 700; }
+.sheet-palette summary { cursor: pointer; font-weight: 500; }
 .sheet-palette p { margin: 0.3rem 0 0; }
 
 /* the legend: one quiet line under its drawing */
@@ -2412,9 +2412,9 @@ button {
 .lgd-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; flex: 1 1 0; min-width: 0; }
 .lgd-item { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; line-height: 1.2; white-space: nowrap; }
 .lgd-sym { width: 30px; height: 20px; flex: none; }
-.lgd-tag { font: 700 9px var(--font-text); fill: #fff; text-anchor: middle; }
-.lgd-num { font: 700 10px var(--font-text); fill: var(--ink); text-anchor: middle; }
-.lgd-time { font: 700 13px var(--font-display); fill: var(--accent); text-anchor: middle; }
+.lgd-tag { font: 500 9px var(--font-text); fill: #fff; text-anchor: middle; }
+.lgd-num { font: 500 10px var(--font-text); fill: var(--ink); text-anchor: middle; }
+.lgd-time { font: 500 13px var(--font-display); fill: var(--accent); text-anchor: middle; }
 .lgd-note { flex-basis: 100%; margin: 0; font-size: 0.75rem; color: var(--muted); }
 .map-legend-panel { border: 0; border-top: 1px solid color-mix(in oklab, var(--ink) 25%, transparent); border-radius: 0; background: none; }
 
@@ -2438,5 +2438,31 @@ button {
 }
 
 /* the map legend's title is a label, like every legend */
-.legend-bar h3 { font-family: var(--font-text); font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.legend-bar h3 { font-family: var(--font-text); font-size: 0.78rem; font-weight: 500; color: var(--muted); }
 .legend-min { font-family: var(--font-text); font-size: 0.75rem; color: var(--muted); }
+
+/* ---------- readable titles (Rubik replaces the narrow Karantina), and bold only where it means something ---------- */
+b, strong, th { font-weight: 500; }
+.title { font-size: clamp(1.9rem, 2.8vw, 2.5rem); letter-spacing: -0.01em; }
+.display, .card h2 { font-weight: 500; }
+.card h2 { font-size: 1.6rem; line-height: 1.2; }
+.history-head h2 { font-size: 1.9rem; }
+.opt-head h2 { font-size: 1.35rem; line-height: 1.25; }
+.history-link { font-size: 1rem; }
+.board-toggle button { font-size: 1.1rem; }
+.time { font-size: 44px; }
+.mode-stamp { font-size: 56px; }
+.cell-n { font-size: 13px; }
+.station-n { font-size: 16px; }
+.step-count { font-size: 1.1rem; }
+.layer-card h3 { font-size: 1.05rem; }
+.layer-square-n { font-size: 0.8rem; }
+.stamp-date { font-size: 2.4rem; }
+.stamp-card h3 { font-size: 1.05rem; line-height: 1.3; }
+.sources summary { font-size: 0.85rem; font-family: var(--font-text); }
+.catalog h3 { font-size: 1rem; }
+.place-states figcaption { font-size: 0.8rem; }
+.catalog-title { font-size: 1.05rem; }
+.key-title .key { font-size: 1.15rem; }
+.opt-verdict-num { font-size: 1.5rem; }
+.lgd-time { font-size: 9px; }
