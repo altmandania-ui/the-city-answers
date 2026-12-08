@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { untag } from '../components/Note'
+import { SourceList, tagsIn } from '../components/Sources'
 import { cells, data, stationById, type Board as BoardState, type Cell, type Direction, type Mode } from '../data'
 import { grain, misregistration } from '../theme'
 import { EditHandles } from './EditHandles'
@@ -50,9 +52,8 @@ type Props = {
   layout: Layout
   board: BoardState
   current: number
-  /** "למה?" at the end of the child's sentence opens the note line for her square */
-  onWhy?: () => void
-  whyOpen?: boolean
+  /** what is said about a square when "למה?" is asked: Aya's sentence, then her full text and sources; null when nothing */
+  why?: (i: number) => { title: string; lead: string[]; full: string[]; tags: string[] } | null
   onSelect: (i: number) => void
   /** squares where today stopped the child on this walk: a red chalk mark stays */
   marks?: Set<number>
@@ -66,11 +67,9 @@ type Props = {
   direction?: Direction
   /** edit mode: draggable path points; called with the new path while dragging */
   onPathChange?: (d: string) => void
-  /** clicking a drawing opens its details */
-  onPlace?: (id: string) => void
 }
 
-export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, onPlace, onWhy, whyOpen, marks, held }: Props) {
+export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, why, marks, held }: Props) {
   const placeLabel = (i: number) => {
     const c = cells[i]
     return c.kind === 'station' ? stationById.get(c.stationId)?.name : c.kind === 'square' ? `משבצת ${c.number}` : ''
@@ -100,6 +99,26 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   // hover (and keyboard focus) only lifts a square; only the child speaks, on her own square
   const [hover, setHover] = useState<number | null>(null)
   const focus = current
+  // the square whose "למה?" is open: the child's (in her bubble) or a drawing's (beside the drawing)
+  const [whyAt, setWhyAt] = useState<number | null>(null)
+  const [whyMore, setWhyMore] = useState(false)
+  useEffect(() => {
+    setWhyAt(null)
+    setWhyMore(false)
+  }, [current, board, dir])
+  useEffect(() => setWhyMore(false), [whyAt])
+  useEffect(() => {
+    if (whyAt === null) return
+    const k = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation()
+        setWhyAt(null)
+      }
+    }
+    window.addEventListener('keydown', k, true)
+    return () => window.removeEventListener('keydown', k, true)
+  }, [whyAt])
+  const toggleWhy = (i: number) => setWhyAt((w) => (w === i ? null : i))
   // the path is one tab stop: the child's square; when she moves, keyboard focus moves with her
   const svgRef = useRef<SVGSVGElement>(null)
   useEffect(() => {
@@ -298,18 +317,19 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
           ) : (
             <g
               key={file}
-              className={`vignette vignette-${v.size}${focus === v.cellIndex ? ' is-focus' : ''}${inLayer(v.cellIndex) ? ' in-layer' : ''}${faded(v.cellIndex) ? ' is-faded' : ''}${onPlace ? ' is-link' : ''}`}
-              role={onPlace ? 'button' : undefined}
-              tabIndex={onPlace ? 0 : undefined}
-              aria-label={onPlace ? `פרטים: ${placeLabel(v.cellIndex)}` : undefined}
-              aria-hidden={onPlace ? undefined : true}
-              onClick={onPlace ? () => onPlace(v.id) : undefined}
+              className={`vignette vignette-${v.size}${focus === v.cellIndex ? ' is-focus' : ''}${inLayer(v.cellIndex) ? ' in-layer' : ''}${faded(v.cellIndex) ? ' is-faded' : ''}${why ? ' is-link' : ''}`}
+              role={why ? 'button' : undefined}
+              tabIndex={why ? 0 : undefined}
+              aria-label={why ? `למה: ${placeLabel(v.cellIndex)}` : undefined}
+              aria-expanded={why ? whyAt === v.cellIndex : undefined}
+              aria-hidden={why ? undefined : true}
+              onClick={why ? () => toggleWhy(v.cellIndex) : undefined}
               onKeyDown={
-                onPlace
+                why
                   ? (e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
-                        onPlace(v.id)
+                        toggleWhy(v.cellIndex)
                       }
                     }
                   : undefined
@@ -369,29 +389,64 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         </g>
       )}
 
-      {/* only the child speaks: her square's sentence on a paper pill above her head, "למה?" at its end */}
+      {/* the child's bubble: her square's sentence and "למה?"; asked, the answer opens in the same bubble */}
       {!dragging && (() => {
         const pc = placed.cells[current]
         const c = pc.cell
         const st = c.kind === 'walk' ? null : stationById.get(c.stationId)
         const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' ? (board === 'today' ? st?.childExperience : '') : ''
-        const hasWhy = !!onWhy && c.kind !== 'walk'
-        if (!words && !hasWhy) return null
-        const W = 640
-        const H = 220
+        const w = why?.(current) ?? null
+        if (!words && !w) return null
+        const open = whyAt === current && w
+        const W = 680
+        const H = 720
         const anchor = { x: tokenAt.x, y: tokenAt.y - FIG_H * 0.95 }
         const x = Math.max(4, Math.min(layout.width - W - 4, anchor.x - W / 2))
-        const y = Math.max(-40, anchor.y - H)
+        const y = anchor.y - H
         return (
           <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
             <div className="say is-child" style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
-              <span className="say-words" aria-live="polite">
-                {words}
-                {hasWhy && (
-                  <button type="button" className="why say-why" aria-expanded={!!whyOpen} onClick={onWhy}>
-                    למה?
+              <span className={`say-words${open ? ' is-open' : ''}`} aria-live="polite">
+                <span className="say-line">
+                  {words}
+                  {w && (
+                    <button type="button" className="why say-why" aria-expanded={!!open} onClick={() => toggleWhy(current)}>
+                      {open ? 'סגירה' : 'למה?'}
+                    </button>
+                  )}
+                </span>
+                {open && <WhyText w={w} more={whyMore} setMore={setWhyMore} />}
+              </span>
+              <span className="say-tip" aria-hidden="true" />
+            </div>
+          </foreignObject>
+        )
+      })()}
+
+      {/* a drawing asked "למה?": its answer opens on a paper note right above the drawing */}
+      {!dragging && whyAt !== null && whyAt !== current && (() => {
+        const w = why?.(whyAt)
+        const v = placed.vignettes.find((pv) => pv.cellIndex === whyAt)
+        if (!w || !v) return null
+        const c = placed.cells[whyAt].cell
+        const words = c.kind === 'square' ? cellText(c, board, dir) : ''
+        const W = 620
+        const H = 720
+        const ax = v.box.x + v.box.w / 2
+        const x = Math.max(4, Math.min(layout.width - W - 4, ax - W / 2))
+        const y = v.box.y + 6 - H
+        return (
+          <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
+            <div className="say is-place" style={{ ['--tip' as string]: `${ax - x}px` }}>
+              <span className="say-words is-open" role="dialog" aria-label={w.title}>
+                <span className="say-line">
+                  <strong className="say-title">{w.title}</strong>
+                  <button type="button" className="why say-why" onClick={() => setWhyAt(null)}>
+                    סגירה
                   </button>
-                )}
+                </span>
+                {words && <span className="say-sub">{words}</span>}
+                <WhyText w={w} more={whyMore} setMore={setWhyMore} />
               </span>
               <span className="say-tip" aria-hidden="true" />
             </div>
@@ -399,5 +454,31 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         )
       })()}
     </svg>
+  )
+}
+
+/** the answer to "למה?": Aya's leading sentence; her full text and sources wait behind a quiet link */
+function WhyText({ w, more, setMore }: { w: { lead: string[]; full: string[]; tags: string[] }; more: boolean; setMore: (m: boolean) => void }) {
+  const tags = [...new Set([...w.tags, ...w.full.flatMap(tagsIn)])]
+  return (
+    <span className="say-why-text">
+      {w.lead.filter(Boolean).map((l) => (
+        <span key={l} className="say-lead">
+          {l}
+        </span>
+      ))}
+      {more &&
+        w.full.map((f) => (
+          <span key={f} className="say-full">
+            {untag(f)}
+          </span>
+        ))}
+      {more && tags.length > 0 && <SourceList tags={tags} />}
+      {(w.full.length > 0 || tags.length > 0) && (
+        <button type="button" className="say-more-link" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? 'פחות' : 'המלא ומקורות'}
+        </button>
+      )}
+    </span>
   )
 }

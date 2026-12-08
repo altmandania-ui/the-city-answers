@@ -1,6 +1,6 @@
 import { ItemView } from './catalog/ItemView'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Board } from './board/Board'
+import { Board, cellText } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
 import { tagsIn } from './components/Sources'
@@ -9,7 +9,7 @@ import { LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
 import { IsoCatalog } from './catalog/IsoCatalog'
-import { Catalog, PlaceCard, placeById } from './components/Place'
+import { Catalog, PlaceCard } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
 import { applyPalette, day, night, shabbat } from './theme'
 
@@ -70,7 +70,7 @@ export default function App() {
   // night and Shabbat colour only the board; every other page keeps the day paper
   useEffect(() => applyPalette(view === 'board' && shownMode === 'night' ? night : view === 'board' && shownMode === 'shabbat' ? shabbat : day), [shownMode, view])
   // one note at a time, in one place: the time mode, the direction, the layer, or the child's square
-  const [note, setNote] = useState<'mode' | 'dir' | 'layer' | 'square' | null>(null)
+  const [note, setNote] = useState<'mode' | 'dir' | 'layer' | null>(null)
   const [place, setPlace] = useState<string | null>(null)
   // the details catalog: which tab, which item is open, which map code it is filtered by
   const [catalogTab, setCatalogTab] = useState<'iso' | 'places'>('iso')
@@ -215,22 +215,30 @@ export default function App() {
         />
       )
     }
-    if (note === 'square') {
-      const c = cells[current]
-      if (c.kind === 'walk') return null
-      const st = data.stations.find((x) => x.id === c.stationId)
-      const step = c.kind === 'square' ? data.scenarios.find((x) => x.id === c.step?.[0])?.steps.find((x) => x.n === Number(c.step?.slice(1))) : undefined
-      const tags = c.kind === 'square' ? c.sources : st ? [...st.sources, ...tagsIn(st.sourceNote ?? '')] : []
-      // everything is read where it was clicked: no button here leads to another page
-      const action = null
-      if (c.kind === 'station' && st)
-        return <Note title={st.name} lead={[board === 'today' ? st.today : '']} full={st.sourceNote ? [st.sourceNote] : []} tags={tags} action={action} />
-      if (board === 'responsive' && step)
-        return <Note title={untag(step.title).replace(/\.$/, '')} lead={[firstSentence(step.whatHappens)]} full={step.why.map((w) => w.text)} tags={tags} action={action} />
-      return <Note title={st?.name ?? ''} full={[]} tags={tags} action={action} />
-    }
     return null
   })()
+
+  // the answer to "למה?" for a square, read where it was asked (in the child's bubble or beside a drawing)
+  const whyFor = (i: number) => {
+    const c = cells[i]
+    if (c.kind === 'walk') return null
+    const st = data.stations.find((x) => x.id === c.stationId)
+    const step = c.kind === 'square' ? data.scenarios.find((x) => x.id === c.step?.[0])?.steps.find((x) => x.n === Number(c.step?.slice(1))) : undefined
+    const tags = c.kind === 'square' ? c.sources : st ? [...st.sources, ...tagsIn(st.sourceNote ?? '')] : []
+    const title = st?.name ?? ''
+    if (c.kind === 'station' && st) {
+      if (board === 'today') return { title, lead: [st.today].filter(Boolean), full: st.sourceNote ? [st.sourceNote] : [], tags }
+      // the city's answers at this station: its squares' own sentences, as written
+      const sq = cells.filter((x) => x.kind === 'square' && x.stationId === st.id)
+      const lead = [...new Set(sq.map((x) => cellText(x, 'responsive', shownDirection)).filter(Boolean))]
+      const steps = sq.flatMap((x) => (x.kind === 'square' && x.step ? [data.scenarios.find((y) => y.id === x.step![0])?.steps.find((y) => y.n === Number(x.step!.slice(1)))] : []))
+      const full = [...new Set(steps.flatMap((y) => y?.why.map((w) => w.text) ?? []))]
+      return { title, lead, full, tags: [...tags, ...sq.flatMap((x) => (x.kind === 'square' ? x.sources : []))] }
+    }
+    if (board === 'responsive' && step) return { title: untag(step.title).replace(/\.$/, ''), lead: [firstSentence(step.whatHappens)], full: step.why.map((w) => w.text), tags }
+    if (tags.length === 0) return null
+    return { title, lead: [], full: [], tags }
+  }
 
   return (
     <div className={`app is-${board} mode-${shownMode}`}>
@@ -365,9 +373,8 @@ export default function App() {
           <div className="note-line" aria-live="polite">
             {noteContent}
           </div>
-          <Board layout={layout} board={board} current={current} onSelect={walkTo} marks={marks} held={held} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={(id) => go(placeById.get(id)!.cellIndex)}
-            onWhy={() => setNote(note === 'square' ? null : 'square')}
-            whyOpen={note === 'square'}
+          <Board layout={layout} board={board} current={current} onSelect={walkTo} marks={marks} held={held} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined}
+            why={whyFor}
           />
         </div>
       </main>

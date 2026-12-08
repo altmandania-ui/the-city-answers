@@ -3200,3 +3200,26 @@ html, body { overflow-x: hidden; }
 .pop-mats { display: flex; gap: 12px; list-style: none; margin: 0; padding: 0; }
 .pop-mats li { display: grid; justify-items: center; gap: 4px; width: 72px; font-size: 13px; line-height: 1.2; text-align: center; }
 .pop-mats .mat-circle { width: 48px; height: 48px; }
+
+/* "למה?" answers where it was asked: in the child's bubble, or on a paper note above the drawing */
+.say-fo .say-words { pointer-events: auto; }
+.say-words { flex-direction: column; align-items: center; }
+.say-line { display: inline-flex; align-items: baseline; gap: 10px; }
+.say-words.is-open { max-width: 620px; padding: 16px 26px 14px; border-radius: 22px; }
+.say-why-text { display: grid; gap: 8px; justify-items: center; margin-top: 10px; padding-top: 10px; border-top: 1.5px solid #E7E1D7; font-size: 23px; font-weight: 400; line-height: 1.45; text-align: center; }
+.say-lead { color: var(--ink); }
+.say-full { font-size: 21px; text-align: start; color: var(--ink); }
+.say-why-text .source-list { font-size: 18px; color: #6f6a64; text-align: start; justify-self: stretch; }
+.say-more-link { font: inherit; font-size: 19px; color: #6f6a64; background: none; border: 0; border-bottom: 1px dashed currentColor; padding: 0; cursor: pointer; }
+.say-title { font-size: 28px; font-weight: 600; }
+.say-sub { font-size: 23px; font-weight: 500; margin-top: 4px; }
+.say.is-place .say-words { font-size: 23px !important; }
+.say-words .why[aria-expanded='true'], .say.is-place .say-why { background: #F2EEE7; font-weight: 500; }
+.board .vignette.is-link { cursor: pointer; }
+.mode-night .say-why-text { border-top-color: #5d6270; }
+.mode-night .say-lead, .mode-night .say-full { color: #F2EEE7; }
+/* a drawing has no frame on hover or click; it lifts a little; keyboard focus alone shows a ring */
+.vignette.is-link:hover .vignette-hit { stroke: none; fill: transparent; }
+.vignette.is-link image { transition: transform 0.15s; }
+.vignette.is-link:hover image, .vignette.is-link[aria-expanded='true'] image { transform: translateY(-4px); }
+@media (prefers-reduced-motion: reduce) { .vignette.is-link image { transition: none; transform: none !important; } }
