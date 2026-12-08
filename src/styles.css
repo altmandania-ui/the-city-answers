@@ -2267,3 +2267,11 @@ button {
 .paving-swatch { display: block; width: 100%; height: auto; border: 1px solid var(--ink); border-radius: 3px; }
 .opt-side .opt span { line-height: 1.2; }
 .plan.is-big { max-height: 300px; } .opt-side { gap: 0.4rem; }
+.opt-count { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.6rem; align-items: center; padding: 0.4rem; border: 1.2px solid var(--ink); border-radius: 6px; background: #fff; }
+.opt-count p { margin: 0; font-size: 0.8rem; line-height: 1.4; }
+.opt-count .muted { font-size: 0.72rem; opacity: 0.7; }
+.paving-module { display: block; width: 100%; height: auto; border: 1px solid var(--ink); border-radius: 3px; }
+.opt-side { max-height: calc(100vh - 235px); overflow-y: auto; padding-inline-end: 0.2rem; }
+.section { max-height: 180px; }
+.opt-side .opt { width: 6.4rem; }
+.section { max-height: 165px; }

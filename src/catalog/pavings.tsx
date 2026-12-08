@@ -68,3 +68,44 @@ export function PavingSwatch({ id, paving }: { id: string; paving: Paving }) {
     </svg>
   )
 }
+
+/** The repeating unit of each pattern (the tile of its SVG pattern): which pavers make it, and how big it is.
+ *  pieces: [count, size]. Patterns cut by hand from irregular stone have no fixed unit, so they are not counted. */
+export type Module = { w: number; h: number; rot?: number; pieces: [number, string][] } | null
+export const MODULES: Record<Paving, Module> = {
+  bond: { w: 0.4, h: 0.2, pieces: [[4, '20×10']] }, // two rows, the second shifted half a paver (two halves = one paver)
+  basket: { w: 0.4, h: 0.4, pieces: [[8, '20×10']] },
+  mock: { w: 0.4, h: 0.4, rot: 45, pieces: [[8, '20×10']] },
+  pinwheel: { w: 0.3, h: 0.3, pieces: [[4, '20×10'], [1, '10×10']] },
+  square: { w: 0.3, h: 0.3, pieces: [[1, '30×30']] },
+  stacked: { w: 0.1, h: 0.2, pieces: [[1, '20×10']] },
+  diamond: { w: 0.3, h: 0.3, pieces: [[1, 'מתומן 30'], [1, 'ריבוע קטן']] },
+  cobble: { w: 0.48, h: 0.24, pieces: [[8, 'אבנים של 7–13 ס״מ']] },
+  ashlar: { w: 0.9, h: 0.6, pieces: [[9, 'לוחות בשישה גדלים']] },
+  fish: null,
+  flag: null,
+}
+
+/** the pattern with one repeating unit marked, at real scale (1.6 × 1.0 m) */
+export function PavingModule({ id, paving }: { id: string; paving: Paving }) {
+  const md = MODULES[paving]
+  return (
+    <svg className="paving-module" viewBox="0 0 1.6 1.0" role="img" aria-label="המודול שחוזר על עצמו">
+      <PavingPatterns id={id} />
+      <rect width={1.6} height={1.0} fill={`url(#${id}-${paving})`} />
+      {md && (
+        <rect
+          x={0}
+          y={0}
+          width={md.w}
+          height={md.h}
+          transform={md.rot ? `rotate(${md.rot})` : `translate(${0.8 - (0.8 % md.w)} ${0.4 - (0.4 % md.h)})`}
+          fill="var(--accent)"
+          fillOpacity={0.45}
+          stroke="var(--ink)"
+          strokeWidth={0.015}
+        />
+      )}
+    </svg>
+  )
+}

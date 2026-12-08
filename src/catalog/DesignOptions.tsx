@@ -8,7 +8,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { catalogItems, type CatalogItem } from './catalogData'
 import { SPECS, STREET } from './designSpecs'
 import { RULES, TREE_PIT, sources } from './streetRules'
-import { PAVINGS, PavingPatterns, PavingSwatch, type Paving } from './pavings'
+import { MODULES, PAVINGS, PavingModule, PavingPatterns, PavingSwatch, type Paving } from './pavings'
 
 type Place = 'fence' | 'curb'
 type Choice = { width: number; trees: boolean; place: Place; paving: Paving }
@@ -244,6 +244,40 @@ function Strip<T extends string>({ title, options, value, onPick, preview }: { t
   )
 }
 
+/** How the chosen paving is put together, and how many pavers 10 m of this sidewalk takes. */
+function PavingCount({ c }: { c: Choice }) {
+  const md = MODULES[c.paving]
+  const name = PAVINGS.find((p) => p.id === c.paving)!.label
+  if (!md)
+    return (
+      <div className="opt-count">
+        <PavingModule id="mod" paving={c.paving} />
+        <p>
+          <b>{name}:</b> אבנים לא סדירות, בלי מודול שחוזר. אי אפשר לספור מראש, מזמינים לפי מ״ר.
+        </p>
+      </div>
+    )
+  const area = md.w * md.h
+  const perModule = md.pieces.reduce((a, [n]) => a + n, 0)
+  const perM2 = perModule / area
+  // 10 m of sidewalk; tree pits (one every 4.2 m, as drawn) are not paved; 5% more for cuts at the edges
+  const pits = c.trees ? (10 / 4.2) * TREE_PIT * TREE_PIT : 0
+  const paved = c.width * 10 - pits
+  const total = Math.ceil(Math.round(paved * perM2 * 1.05 * 1000) / 10000) * 10 // round away float noise, then up to the next 10
+  const fmt = (n: number) => n.toLocaleString('he-IL', { maximumFractionDigits: 1 })
+  return (
+    <div className="opt-count">
+      <PavingModule id="mod" paving={c.paving} />
+      <p>
+        <b>המודול:</b> {md.pieces.map(([n, size]) => `${n} × ${size}`).join(' + ')}, יחידה של {Math.round(md.w * 100)}×{Math.round(md.h * 100)} ס״מ שחוזרת על עצמה.
+        <br />
+        <b>{fmt(perM2)}</b> יחידות למ״ר · ל־10 מ׳ מדרכה של {m(c.width)}: <b>כ־{fmt(total)}</b> {c.trees ? '(בלי בורות העצים) ' : ''}
+        <span className="muted">כולל 5% לחיתוכים</span>
+      </p>
+    </div>
+  )
+}
+
 const SAY = (free: number) =>
   free >= 2.4 ? 'ילד ומבוגר הולכים זה לצד זה, ויש מקום לעגלה ולמי שעוקף.' : free >= 1.5 ? 'ילד ומבוגר הולכים זה לצד זה, אבל צפוף.' : 'צר: הילד והמבוגר הולכים בטור.'
 
@@ -341,6 +375,7 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
             <Strip title="איפה הפרט עומד (לא נקבע)" options={PLACES} value={c.place} onPick={(place) => set({ place })} preview={(place) => <Plan c={{ ...c, place }} name={item.name} spot={spot} />} />
           )}
           <Strip title="ריצוף המדרכה" options={PAVINGS} value={c.paving} onPick={(paving) => set({ paving })} preview={(paving) => <PavingSwatch id={`sw-${paving}`} paving={paving} />} />
+          <PavingCount c={c} />
           <details className="opt-spec">
             <summary>{spec ? `חומרים ומידות (${spec.lines.length})` : 'חומרים ומידות'}</summary>
             {spec ? (
