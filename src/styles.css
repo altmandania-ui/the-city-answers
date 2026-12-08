@@ -2243,3 +2243,8 @@ button {
 .plan.is-big { max-height: 380px; }
 .opt .plan { max-height: 80px; }
 .opt-rows { gap: 0.8rem; }
+.opt-spec h4 { margin: 0.2rem 0 0.25rem; font-size: 0.95rem; }
+.opt-spec ul { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: 0.15rem; font-size: 0.88rem; line-height: 1.35; }
+.opt-spec .opt-size { margin-top: 0.35rem; font-size: 0.78rem; }
+.opt-body { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.plan.is-big { max-height: 420px; }
