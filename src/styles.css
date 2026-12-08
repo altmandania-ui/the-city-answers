@@ -2216,7 +2216,7 @@ button {
 .opt-ladder li.is-ok .opt-rung::before { content: '✓ '; color: #4d7a2a; }
 .opt-rung { font-weight: 700; white-space: nowrap; }
 .opt-ladder .opt-src { font-size: 0.68rem; opacity: 0.8; }
-.opt-here { position: absolute; inset-inline: -0.3rem; top: -5px; height: 0; border-top: 2.5px solid var(--accent); font-size: 0; }
+.opt-here { position: absolute; inset-inline: -0.3rem; top: -3px; height: 0; border-top: 2.5px solid var(--accent); }
 .opt-here-row { padding: 0 !important; height: 4px; background: none !important; }
 .opt-here-row .opt-here { top: 0; }
 
@@ -2248,3 +2248,22 @@ button {
 .opt-spec .opt-size { margin-top: 0.35rem; font-size: 0.78rem; }
 .opt-body { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 .plan.is-big { max-height: 420px; }
+
+/* design options: real street + checks, combined */
+.opt-body { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.opt-preview { display: grid; gap: 0.5rem; }
+.plan.is-big { max-height: 360px; }
+.section { max-height: 210px; }
+.section .plan-label { font-size: 0.13px; }
+.opt-side { display: grid; gap: 0.55rem; align-content: start; min-width: 0; }
+.opt-side .opt-row h4 { margin: 0 0 0.15rem; font-size: 0.85rem; }
+.opt-side .opt { width: 7.6rem; font-size: 0.75rem; }
+.opt-side .opt .plan { max-height: 58px; }
+.opt-where { margin: 0.4rem 0 0; font-size: 0.85rem; line-height: 1.35; }
+.opt-ladder li { font-size: 0.82rem; padding: 0.12rem 0.45rem; }
+.opt-verdict-num { font-size: 2rem; }
+.opt-spec summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+.opt-spec[open] { padding-bottom: 0.3rem; }
+.paving-swatch { display: block; width: 100%; height: auto; border: 1px solid var(--ink); border-radius: 3px; }
+.opt-side .opt span { line-height: 1.2; }
+.plan.is-big { max-height: 300px; } .opt-side { gap: 0.4rem; }
