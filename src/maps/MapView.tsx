@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { cells, stationById } from '../data'
 import { itemsForCode } from '../catalog/catalogData'
-import { legend, legendPeople, mapInk, mapFrames, type Callout, type MapFrame } from './mapData'
+import { legend, legendPeople, mapInk, mapFrames, type Callout, type MapFrame, type Pt } from './mapData'
 
 type Box = { x: number; y: number; w: number; h: number }
 type Show = { risks: boolean; crossings: boolean; tags: boolean; callouts: boolean }
@@ -30,17 +30,21 @@ export function KeyTitle({ text, id }: { text: string; id: string }) {
   )
 }
 
-/** The leader line starts at the header band's inner edge, half-way down it (as in the frame). */
-const lineStart = (c: Callout, mapW: number) => [c.x + c.w / 2 < mapW / 2 ? c.x + c.w : c.x, c.y + 20.5] as const
+/** A risk point is shown only where it belongs: at a junction, next to a pedestrian crossing (Dania's rule).
+ *  The others stay in the data, as they are in Figma, but are not drawn. */
+const NEAR_CROSSING = 260
+const nearCrossing = (frame: MapFrame, [x, y]: Pt) => frame.crossings.some(({ at: [cx, cy] }) => Math.hypot(x + 15 - cx - 20, y + 40 - cy - 20) <= NEAR_CROSSING)
 
-function CalloutMark({ c, mapW, active, dim, onPick }: { c: Callout; mapW: number; active: boolean; dim: boolean; onPick: () => void }) {
-  const [sx, sy] = lineStart(c, mapW)
+/** A note on the map: a small numbered marker at its place. The text opens only when the marker is clicked. */
+function CalloutDot({ c, n, k, active, onPick }: { c: Callout; n: number; k: number; active: boolean; onPick: () => void }) {
+  const r = 13 * k
   return (
     <g
-      className={`callout${active ? ' is-active' : ''}${dim ? ' is-dim' : ''}`}
+      className={`callout-dot${active ? ' is-active' : ''}`}
       role="button"
       tabIndex={0}
       aria-pressed={active}
+      aria-label={`${n}. ${c.title}`}
       onClick={onPick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -49,21 +53,30 @@ function CalloutMark({ c, mapW, active, dim, onPick }: { c: Callout; mapW: numbe
         }
       }}
     >
-      <line x1={sx} y1={sy} x2={c.dot[0]} y2={c.dot[1]} stroke={RED} strokeWidth={active ? 4 : 1.4} />
-      <rect x={c.dot[0] - 5} y={c.dot[1] - 5} width={10} height={10} fill={RED} />
-      {active && <circle cx={c.dot[0]} cy={c.dot[1]} r={26} fill="none" stroke={RED} strokeWidth={4} />}
-      <rect x={c.x} y={c.y} width={c.w} height={41} fill={active ? INK : RED} />
-      <foreignObject x={c.x} y={c.y} width={c.w} height={41 + (c.bodyH ?? 0)}>
-        <div className="callout-text">
-          <div className="callout-head">{c.title}</div>
-          {c.body && (
-            <div className="callout-body" style={{ height: c.bodyH }}>
-              {c.body}
-            </div>
-          )}
-        </div>
-      </foreignObject>
+      <circle cx={c.dot[0]} cy={c.dot[1]} r={r * 1.9} fill="transparent" />
+      {active && <circle cx={c.dot[0]} cy={c.dot[1]} r={r * 1.7} fill="none" stroke={RED} strokeWidth={3 * k} />}
+      <circle cx={c.dot[0]} cy={c.dot[1]} r={r} fill={active ? INK : RED} stroke="#fff" strokeWidth={2.5 * k} />
+      <text x={c.dot[0]} y={c.dot[1] + 5 * k} className="callout-num" style={{ fontSize: 14 * k }}>
+        {n}
+      </text>
     </g>
+  )
+}
+
+/** The open note, in screen pixels so it stays the same readable size at every zoom. */
+function CalloutPopup({ c, n, left, top, onClose }: { c: Callout; n: number; left: number; top: number; onClose: () => void }) {
+  const below = top < 170
+  return (
+    <div className={`callout-pop${below ? ' is-below' : ''}`} style={{ left, top }} role="dialog" aria-label={c.title}>
+      <div className="callout-pop-head">
+        <span className="callout-pop-n">{n}</span>
+        <strong>{c.title}</strong>
+        <button type="button" className="callout-pop-x" onClick={onClose} aria-label="סגירה">
+          ×
+        </button>
+      </div>
+      {c.body && <p>{c.body}</p>}
+    </div>
   )
 }
 
@@ -372,7 +385,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
 
         {show.risks && (
           <g className="map-risks" aria-hidden="true">
-            {frame.risks.map(([x, y], i) => (
+            {frame.risks.filter((r) => nearCrossing(frame, r)).map(([x, y], i) => (
               <g key={i}>
                 <line x1={x + 15} y1={y + 26} x2={x + 15} y2={y + 56} stroke={INK} strokeWidth={1.2} />
                 <path d={`M ${x + 15} ${y} L ${x + 30} ${y + 26} L ${x} ${y + 26} Z`} fill={RED} stroke="#fff" strokeWidth={2} />
@@ -429,14 +442,23 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         {show.callouts && (
           <g className="map-callouts">
             {frame.callouts.map((c, i) => (
-              <CalloutMark key={i} c={c} mapW={frame.w} active={picked === i} dim={picked !== null && picked !== i} onPick={() => onPick(picked === i ? null : i)} />
+              <CalloutDot key={i} c={c} n={i + 1} k={vb.w / boxW} active={picked === i} onPick={() => onPick(picked === i ? null : i)} />
             ))}
           </g>
         )}
       </svg>
+      {show.callouts && picked !== null && frame.callouts[picked] && (
+        <CalloutPopup
+          c={frame.callouts[picked]}
+          n={picked + 1}
+          left={((frame.callouts[picked].dot[0] - vb.x) * boxW) / vb.w}
+          top={((frame.callouts[picked].dot[1] - vb.y) * boxW) / vb.w}
+          onClose={() => onPick(null)}
+        />
+      )}
       <p className="map-credit">{frame.footnote.text}</p>
       <MapLegend show={show} setShow={setShow} />
-      <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על תווית מקרבת אליה, ולחיצה על סמל במקרא מסתירה או מציגה אותו.</p>
+      <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על עיגול ממוספר פותחת את ההערה שלו, ולחיצה על סמל במקרא מסתירה או מציגה אותו.</p>
     </div>
   )
 }
@@ -513,8 +535,10 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
             {frame.callouts.map((c, i) => (
               <li key={i}>
                 <button type="button" className="map-item" aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}>
-                  <strong>{c.title}</strong>
-                  {c.body && <span>{c.body}</span>}
+                  <strong>
+                    <span className="map-item-n">{i + 1}</span> {c.title}
+                  </strong>
+                  {c.body && picked === i && <span>{c.body}</span>}
                 </button>
               </li>
             ))}
