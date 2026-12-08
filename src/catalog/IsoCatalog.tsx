@@ -111,24 +111,15 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, opti
     if (!big && d.open) d.close()
   }, [big])
 
-  if (!item)
-    return (
-      <section className="card iso-card">
-        <div className="card-head">
-          <p className="card-station">קטלוג</p>
-          <h2 className="display">{catalogSubtitle}</h2>
-        </div>
-        <div className="card-body">
-          <p>בחרו פרט כדי לראות אותו בגדול ולמצוא אותו על המפה.</p>
-          <p className="muted">אפשר לעבור בין הפרטים בחיצים במקלדת, ולסנן לפי הסימון שלהם במפה (א1–א6).</p>
-        </div>
-      </section>
-    )
+  if (!item) return null
 
   const siblings = item.codes.flatMap((c) => itemsForCode(c)).filter((x) => x.n !== item.n)
   return (
-    <section className="card iso-card" aria-labelledby="iso-card-title">
-      <div className="card-head">
+    <section className="iso-detail" aria-labelledby="iso-card-title">
+      <button type="button" className="iso-back" onClick={() => onOpen(null)}>
+        כל הפרטים
+      </button>
+      <div className="iso-detail-head">
         <p className="card-station">
           פרט {item.n} מתוך {catalogItems.length}
         </p>
@@ -136,11 +127,12 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, opti
           {item.name}
         </h2>
       </div>
-      <div className="card-body" aria-live="polite">
+      <div className="iso-detail-body" aria-live="polite">
         <button type="button" className="iso-big" onClick={() => setBig(true)} aria-label={`הגדלה: ${item.name}`}>
           <img src={src(item)} alt="" />
           <span className="iso-zoom">הגדלה</span>
         </button>
+        <div className="iso-detail-info">
         {/* the catalog's caption, word for word: map codes become tags, the rest is the note */}
         {note(item) && <p className="iso-note">{note(item)}</p>}
         <button type="button" className={`btn opt-open${optionsOpen ? ' is-on' : ''}`} aria-pressed={optionsOpen} onClick={onOptions}>
@@ -186,6 +178,7 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, opti
             </ul>
           </section>
         )}
+        </div>
       </div>
       <div className="step-nav">
         <button type="button" className="btn" onClick={() => onOpen(Math.max(1, item.n - 1))} disabled={item.n === 1}>

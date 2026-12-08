@@ -197,7 +197,7 @@ export default function App() {
           <History onBack={() => setView('board')} />
         </main>
       ) : view === 'catalog' ? (
-        <main className="stage stage-catalog">
+        <main className={`stage stage-catalog${catalogTab === 'iso' ? ' is-full' : ''}`}>
           <div className="catalog-main">
             <div className="map-tabs catalog-tabs" role="group" aria-label="איזה קטלוג">
               <button type="button" aria-pressed={catalogTab === 'iso'} onClick={() => setCatalogTab('iso')}>
@@ -220,7 +220,24 @@ export default function App() {
             ) : catalogTab === 'vignettes' ? (
               <DetailSheet sheet={vignettesSheet} detail={vigDetail} onDetail={setVigDetail} mark={vigMark} onMark={setVigMark} />
             ) : catalogTab === 'iso' ? (
-              <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
+              isoOpen ? (
+                <IsoCard
+                  open={isoOpen}
+                  onOpen={setIsoOpen}
+                  onShowOnMap={(code) => {
+                    setMapStart({ map: 'route', code })
+                    setView('map')
+                  }}
+                  onOptions={() => setIsoOptions(!isoOptions)}
+                  optionsOpen={isoOptions}
+                  onOpenGate={() => {
+                    setMapStart({ map: 'gate', code: null })
+                    setView('map')
+                  }}
+                />
+              ) : (
+                <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
+              )
             ) : (
               <Catalog active={place} onOpen={setPlace} />
             )}
@@ -238,22 +255,7 @@ export default function App() {
                 setCatalogTab('iso')
               }}
             />
-          ) : catalogTab === 'iso' ? (
-            <IsoCard
-              open={isoOpen}
-              onOpen={setIsoOpen}
-              onShowOnMap={(code) => {
-                setMapStart({ map: 'route', code })
-                setView('map')
-              }}
-              onOptions={() => setIsoOptions(!isoOptions)}
-              optionsOpen={isoOptions}
-              onOpenGate={() => {
-                setMapStart({ map: 'gate', code: null })
-                setView('map')
-              }}
-            />
-          ) : place ? (
+          ) : catalogTab === 'iso' ? null : place ? (
             <PlaceCard
               id={place}
               onSelect={(i) => {

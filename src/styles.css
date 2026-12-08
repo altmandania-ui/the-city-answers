@@ -2,10 +2,10 @@
    To swap: put files in public/fonts, add @font-face here, and change these three variables.
    Colours come from src/theme.ts. */
 :root {
-  --font-display: 'Rubik', 'Heebo', 'Arial Hebrew', sans-serif; /* titles, station names, clock times: rounded and easy to read */
+  --font-display: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif; /* Ploni, the font of the Figma frames; Heebo where it is not installed */
   /* one text font for everything that is not a title */
-  --font-hand: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
-  --font-text: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
+  --font-hand: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
+  --font-text: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
   --tap: 44px;
   --line: 1.6px;
 }
@@ -1395,7 +1395,7 @@ button {
 /* ---------- map frames (from Figma: "מפה · הדרך לבית הספר" and "השער · תקריב") ---------- */
 :root {
   /* the frames are set in Ploni; if it is not installed, a plain Hebrew sans stands in */
-  --font-map: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
+  --font-map: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
 }
 .stage-map {
   align-items: start;
@@ -2471,3 +2471,16 @@ b, strong, th { font-weight: 500; }
 .page-title { grid-area: title; margin: 0; font-family: var(--font-display); font-size: 1.7rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
 .iso-head .page-title { grid-area: auto; }
 #catalog-title, .history-head h2 { font-size: 1.7rem; }
+
+/* ---------- catalog without a side panel: the grid uses the full width, an item opens in its place ---------- */
+.stage.is-full { grid-template-columns: minmax(0, 1fr); }
+.iso-detail { display: grid; gap: 1rem; }
+.iso-back { justify-self: start; padding: 0; font: inherit; font-size: 0.9rem; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.iso-back:hover { color: var(--ink); }
+.iso-detail-head { display: grid; gap: 0.3rem; padding-bottom: 0.8rem; border-bottom: 2px solid var(--ink); }
+.iso-detail-head h2 { margin: 0; font-size: 1.7rem; }
+.iso-detail-body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.iso-detail .iso-big { max-height: calc(100vh - 330px); }
+.iso-detail .iso-big img { max-height: calc(100vh - 340px); width: 100%; object-fit: contain; }
+.iso-detail-info { display: grid; gap: 1.2rem; }
+.iso-detail .step-nav { justify-content: start; gap: 1.2rem; }
