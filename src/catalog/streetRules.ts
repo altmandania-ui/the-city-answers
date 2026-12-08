@@ -32,11 +32,11 @@ export const sources: Record<Source['id'], Source> = {
 
 /** the thresholds, in metres, of the clear walking path that is left */
 export const RULES = [
-  { min: 2.4, text: 'מעבר מומלץ (2.4 מ׳), וגם הרוחב המינימלי למדרכה ליד בית ספר', src: ['GDCI', 'FHWA'] as const },
-  { min: 1.8, text: 'מינימום מוחלט למעבר חופשי (1.8 מ׳): שני כיסאות גלגלים עוברים זה ליד זה', src: ['GDCI'] as const },
-  { min: 1.5, text: 'מינימום לשני אנשים שהולכים יחד (1.5 מ׳): ילד ומלווה זה לצד זה', src: ['FHWA'] as const },
-  { min: 1.1, text: 'היצרות מותרת עד 1.10 מ׳, רק לאורך 5 מ׳ לכל היותר', src: ['ISR'] as const },
-  { min: 0.9, text: 'פחות מזה אסור; עד 0.90 מ׳ רק באישור מהנדס הרשות ולאורך 1.5 מ׳', src: ['ISR'] as const },
+  { min: 2.4, short: 'מומלץ, ומינימום ליד בית ספר', text: 'מעבר מומלץ (2.4 מ׳), וגם הרוחב המינימלי למדרכה ליד בית ספר', src: ['GDCI', 'FHWA'] as const },
+  { min: 1.8, short: 'שני כיסאות גלגלים עוברים', text: 'מינימום מוחלט למעבר חופשי (1.8 מ׳): שני כיסאות גלגלים עוברים זה ליד זה', src: ['GDCI'] as const },
+  { min: 1.5, short: 'ילד ומלווה הולכים זה לצד זה', text: 'מינימום לשני אנשים שהולכים יחד (1.5 מ׳): ילד ומלווה זה לצד זה', src: ['FHWA'] as const },
+  { min: 1.1, short: 'מותר רק להיצרות של עד 5 מ׳', text: 'היצרות מותרת עד 1.10 מ׳, רק לאורך 5 מ׳ לכל היותר', src: ['ISR'] as const },
+  { min: 0.9, short: 'רק באישור מהנדס, עד 1.5 מ׳ אורך', text: 'פחות מזה אסור; עד 0.90 מ׳ רק באישור מהנדס הרשות ולאורך 1.5 מ׳', src: ['ISR'] as const },
 ]
 
 /** the eye level the project designs for */

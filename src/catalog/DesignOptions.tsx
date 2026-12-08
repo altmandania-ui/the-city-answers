@@ -44,9 +44,15 @@ function layout(c: Choice) {
   return { treeStrip, walkTo, y0, y1, walk, clear: Math.round(clear * 100) / 100 }
 }
 
+const SAY = {
+  good: () => 'ילד ומבוגר הולכים זה לצד זה, ונשאר מקום לעגלה ולמי שעוקף.',
+  ok: () => 'ילד ומבוגר הולכים זה לצד זה, אבל צפוף.',
+  bad: (c: number) => (c >= 1.1 ? 'צר: הילד והמבוגר הולכים בטור.' : 'צר מדי: לא עומד בתקנות הנגישות.'),
+}
+
 function grade(clear: number) {
   const met = RULES.find((r) => clear >= r.min)
-  const tone = clear >= 2.4 ? 'good' : clear >= 1.5 ? 'ok' : 'bad'
+  const tone: keyof typeof SAY = clear >= 2.4 ? 'good' : clear >= 1.5 ? 'ok' : 'bad'
   return { met, tone }
 }
 
@@ -285,20 +291,24 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
           <Section c={c} name={item.name} />
           <div className={`opt-verdict-box is-${v.tone}`} aria-live="polite">
             <p className="opt-verdict-head">
-              נשאר מעבר פנוי של <strong>{m(g.clear)}</strong>
+              <strong className="opt-verdict-num">{m(g.clear)}</strong>
+              <span>
+                פנויים להליכה. <b>{SAY[v.tone](g.clear)}</b>
+              </span>
             </p>
-            <ul className="opt-checks">
-              {RULES.map((r) => {
+            {/* a ladder of the rules, widest at the top; the pink line is where this design stands */}
+            <ol className="opt-ladder" aria-label="הכללים, מהרחב לצר">
+              {RULES.map((r, i) => {
                 const ok = g.clear >= r.min
+                const here = ok && (i === 0 || g.clear < RULES[i - 1].min)
                 return (
-                  <li key={r.min} className={ok ? 'is-ok' : 'is-no'}>
-                    <span className="opt-check" aria-label={ok ? 'עומד' : 'לא עומד'}>
-                      {ok ? '✓' : '✗'}
-                    </span>
-                    <span>{r.text}</span>
+                  <li key={r.min} className={ok ? 'is-ok' : 'is-no'} title={r.text}>
+                    {here && i > 0 && <span className="opt-here">כאן: {m(g.clear)}</span>}
+                    <span className="opt-rung">{m(r.min)}</span>
+                    <span className="opt-rule">{r.short}</span>
                     <span className="opt-src">
                       {r.src.map((s) => (
-                        <a key={s} href={sources[s].url} target="_blank" rel="noreferrer">
+                        <a key={s} href={sources[s].url} target="_blank" rel="noreferrer" title={sources[s].name}>
                           {s}
                         </a>
                       ))}
@@ -306,7 +316,8 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
                   </li>
                 )
               })}
-            </ul>
+              {g.clear < RULES[RULES.length - 1].min && <li className="opt-here-row"><span className="opt-here">כאן: {m(g.clear)}</span></li>}
+            </ol>
           </div>
         </div>
         <div className="opt-rows">
