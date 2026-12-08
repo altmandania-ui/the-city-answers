@@ -80,6 +80,10 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
     return c.kind === 'square' && ((dir === 'A' && c.direction === 'B') || (dir === 'B' && c.direction === 'A'))
   }
   const m: Mode = board === 'today' ? 'weekday' : mode
+  // where the city answers on a weekday, a place shows the catalog's own drawing of its detail (public/catalog/<n>.svg)
+  const CATALOG_FOR: Record<string, number> = { door: 2, 'character-corner': 4, 'tama-fence': 7, 'hopscotch-crossing': 1, 'school-gate': 12 }
+  const vignetteHref = (id: string, file: string) =>
+    board === 'responsive' && m === 'weekday' && dir !== 'C' && CATALOG_FOR[id] ? `${import.meta.env.BASE_URL}catalog/${CATALOG_FOR[id]}.svg` : `${ILLUSTRATIONS}${file}.svg`
   // which drawing file a vignette shows: its state, then the weekday responsive one, then a grey box
   const vignetteFile = (id: string) => {
     const want = board === 'today' ? ['today'] : dir === 'C' ? ['c', 'today'] : m === 'weekday' ? ['responsive'] : [m, 'responsive']
@@ -177,6 +181,12 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         </filter>
       </defs>
 
+      {/* the squares as the catalog draws a slab: a side under every face */}
+      <g className="slabs" aria-hidden="true">
+        {placed.cells.map((pc) => (
+          <polygon key={pc.index} className={`slab${pc.cell.kind === 'station' ? ' is-station' : ''}`} points={pc.points.map((p) => `${p.x},${p.y + 9}`).join(' ')} />
+        ))}
+      </g>
       {/* dashed ties from each vignette to its square, under everything */}
       <g className="ties" aria-hidden="true">
         {placed.vignettes.map((v, i) => (
@@ -218,7 +228,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
             >
               {/* invisible exact shape for clicks and the focus ring; the drawn shape is wobbly */}
               <polygon className="hit" points={pc.points.map((p) => `${p.x},${p.y}`).join(' ')} />
-              <path className="fill" d={sketches.cells[pc.index].fill} transform={shift(cell.kind === 'station' ? 'station' : 'path')} filter={riso} />
+              <polygon className="face" points={pc.points.map((p) => `${p.x},${p.y}`).join(' ')} />
               {m === 'shabbat' && sketches.chalk[pc.index] && <path className="chalk" d={sketches.chalk[pc.index]!} aria-hidden="true" />}
               <path className="line" d={sketches.cells[pc.index].line} style={{ ['--lw' as string]: 1.5 + ((pc.index * 7) % 5) * 0.15 }} />
               <foreignObject x={pc.text.x} y={pc.text.y} width={pc.text.w} height={pc.text.h}>
@@ -314,7 +324,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
             >
               <rect className="vignette-hit" x={v.box.x - 4} y={v.box.y - 4} width={v.box.w + 8} height={v.box.h + 8} rx={8} />
               <image
-                href={`${ILLUSTRATIONS}${file}.svg`}
+                href={vignetteHref(v.id, file)}
                 x={v.box.x}
                 y={v.box.y}
                 width={v.box.w}
@@ -358,11 +368,11 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
       {token && (
         <g className={`token${held ? ' is-held' : ''}`} style={{ transform: `translate(${tokenAt.x}px, ${tokenAt.y}px)` }} aria-hidden="true">
           <image
-            href={`${ILLUSTRATIONS}child-token.svg`}
-            x={-tokenSize / 2}
-            y={-tokenSize * 0.92}
-            width={tokenSize}
-            height={tokenSize}
+            href={`${ILLUSTRATIONS}child-catalog.svg`}
+            x={-tokenSize * 0.3}
+            y={-tokenSize * 1.25}
+            width={tokenSize * 0.6}
+            height={tokenSize * 1.35}
           />
         </g>
       )}

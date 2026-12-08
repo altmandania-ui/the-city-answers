@@ -3052,3 +3052,26 @@ html, body { overflow-x: hidden; }
 .item-insets { position: absolute; inset-inline-end: 0; bottom: 0; display: flex; gap: 0.4rem; }
 .item-insets .item-inset { position: static; }
 .item-pair .item-img { max-height: calc(100vh - 260px); }
+
+/* =========================================================================
+   THE BOARD IN THE CATALOG'S LANGUAGE: every square a slab with a clean warm-grey line, flat fills, a side
+   underneath; no riso grain, no wobble. Catalog pinks: face #F2C3C6, station #EAA3A8, side #DC7880.
+   ========================================================================= */
+.board { --line: #5B5752; --face: #F6D3D5; --face-station: #EAA3A8; --side: #DC7880; }
+.board .cell .line, .board .cell .fill { display: none; }
+.board .face { fill: var(--face); stroke: var(--line); stroke-width: 1.8; stroke-linejoin: round; transition: fill 0.15s; }
+.board .cell-station .face { fill: var(--face-station); }
+.board .slab { fill: var(--side); stroke: var(--line); stroke-width: 1.8; stroke-linejoin: round; }
+.board .cell:hover .face { fill: #FBE3E4; }
+.board .cell-station:hover .face { fill: #F2C3C6; }
+.board .cell.is-current .face { stroke-width: 3.2; }
+.board .vignette .fill { filter: none; }
+/* the city answers: the squares that answer turn the catalog's yellow */
+.board.is-responsive { --face: #FBF9F4; --face-station: #FBE58B; --side: #E7E1D7; }
+.board.is-responsive .cell-station .face { fill: var(--face-station); }
+.board.is-responsive .cell:hover .face { fill: #FFFFFF; }
+/* night and Shabbat keep their own palettes, drawn the same way */
+.board.mode-night { --face: #4B505C; --face-station: #5A606C; --side: #393E49; --line: #B7BCC6; }
+.board.mode-shabbat { --face: #E7E1D7; --face-station: #D8D1C4; --side: #C9C3B8; }
+/* the token is the catalog's child: tall, narrow, standing on the square */
+.board .token image { overflow: visible; }
