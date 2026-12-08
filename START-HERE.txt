@@ -1,0 +1,12 @@
+איך מתחילים
+
+1. פותחים את התיקייה haeir-ona.
+2. פותחים בה את Claude Code:
+   - בטרמינל: מקלידים cd ורווח, גוררים את התיקייה לחלון הטרמינל, לוחצים Enter, ואז מקלידים claude ולוחצים Enter.
+   - או, אם באפליקציית Claude שלך יש Claude Code: פותחים אותו ובוחרים את התיקייה haeir-ona.
+3. מדביקים את השורה הזו:
+
+Read CLAUDE.md and BRIEF.md, then do step 1 of the working order: set up the project and build the board skeleton. Show me screenshots when it is done.
+
+כש־Claude Code מבקש אישור להריץ פקודה או לכתוב קובץ, מאשרים.
+כשהשלב נגמר, הוא יראה צילומי מסך. אם השלד נראה טוב, כותבים לו: Go on to step 2.

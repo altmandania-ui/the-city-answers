@@ -1,0 +1,496 @@
+// The map frames from Figma, live: "מפה · הדרך לבית הספר (לרוחב)" and "השער · תקריב".
+// The picture is the frame's own ground and buildings layers. The markings (labels, risk points, crossings,
+// route elements, street names, legend, footnote) are drawn here from mapData.ts, so they stay sharp,
+// can be clicked, and can be switched on and off. Zoom with the buttons or the mouse wheel; drag to move.
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { cells, stationById } from '../data'
+import { itemsForCode } from '../catalog/catalogData'
+import { legend, legendBox, legendPeople, mapInk, mapFrames, type Callout, type MapFrame } from './mapData'
+
+type Box = { x: number; y: number; w: number; h: number }
+type Show = { risks: boolean; crossings: boolean; tags: boolean; callouts: boolean }
+
+const RED = mapInk.red
+const INK = mapInk.ink
+
+/** The title in key-cap tiles, as in the frames. */
+export function KeyTitle({ text, id }: { text: string; id: string }) {
+  return (
+    <h2 id={id} className="key-title" aria-label={text}>
+      {text.split(' ').map((word, i) => (
+        <span key={i} className="key-word" aria-hidden="true">
+          {[...word].map((ch, j) => (
+            <span key={j} className="key">
+              {ch}
+            </span>
+          ))}
+        </span>
+      ))}
+    </h2>
+  )
+}
+
+/** The leader line starts at the header band's inner edge, half-way down it (as in the frame). */
+const lineStart = (c: Callout, mapW: number) => [c.x + c.w / 2 < mapW / 2 ? c.x + c.w : c.x, c.y + 20.5] as const
+
+function CalloutMark({ c, mapW, active, dim, onPick }: { c: Callout; mapW: number; active: boolean; dim: boolean; onPick: () => void }) {
+  const [sx, sy] = lineStart(c, mapW)
+  return (
+    <g
+      className={`callout${active ? ' is-active' : ''}${dim ? ' is-dim' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={active}
+      onClick={onPick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onPick()
+        }
+      }}
+    >
+      <line x1={sx} y1={sy} x2={c.dot[0]} y2={c.dot[1]} stroke={RED} strokeWidth={active ? 4 : 1.4} />
+      <rect x={c.dot[0] - 5} y={c.dot[1] - 5} width={10} height={10} fill={RED} />
+      {active && <circle cx={c.dot[0]} cy={c.dot[1]} r={26} fill="none" stroke={RED} strokeWidth={4} />}
+      <rect x={c.x} y={c.y} width={c.w} height={41} fill={active ? INK : RED} />
+      <foreignObject x={c.x} y={c.y} width={c.w} height={41 + (c.bodyH ?? 0)}>
+        <div className="callout-text">
+          <div className="callout-head">{c.title}</div>
+          {c.body && (
+            <div className="callout-body" style={{ height: c.bodyH }}>
+              {c.body}
+            </div>
+          )}
+        </div>
+      </foreignObject>
+    </g>
+  )
+}
+
+function Legend({ show, onToggle }: { show: Show; onToggle: (k: 'risks' | 'crossings' | 'tags') => void }) {
+  const b = legendBox
+  return (
+    <g className="map-legend">
+      <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#fff" stroke={RED} strokeWidth={1.5} />
+      <rect x={b.x} y={b.y} width={b.w} height={b.head} fill={RED} />
+      <text x={b.x + b.w - 16} y={b.y + 30} className="legend-head">
+        מקרא
+      </text>
+      {legend.map((it) => {
+        const sw = it.swatch
+        const swatch =
+          sw.kind === 'line' ? (
+            <line x1={sw.x} y1={sw.y} x2={sw.x + sw.w} y2={sw.y} stroke={sw.colour} strokeWidth={sw.width} strokeDasharray={sw.dash} />
+          ) : sw.kind === 'crossing' ? (
+            <>
+              <circle cx={sw.x + sw.d / 2} cy={sw.y + sw.d / 2} r={sw.d / 2} fill="#fff" stroke={INK} strokeWidth={2.5} />
+              <text x={sw.x + sw.d / 2} y={sw.y + sw.d / 2 + 7} className="mark-num" style={{ fontSize: 19 }}>
+                1
+              </text>
+            </>
+          ) : sw.kind === 'triangle' ? (
+            <path d={`M ${sw.x + sw.w / 2} ${sw.y} L ${sw.x + sw.w} ${sw.y + sw.h} L ${sw.x} ${sw.y + sw.h} Z`} fill={RED} />
+          ) : sw.kind === 'tag' ? (
+            <>
+              <rect x={sw.x} y={sw.y} width={sw.w} height={sw.h} fill={RED} />
+              <text x={sw.x + sw.w / 2} y={sw.y + 22} className="mark-tag" style={{ fontSize: 20 }}>
+                א1
+              </text>
+            </>
+          ) : sw.kind === 'ellipse' ? (
+            <circle cx={sw.x + sw.d / 2} cy={sw.y + sw.d / 2} r={sw.d / 2} fill={sw.fill} stroke={sw.stroke} strokeWidth={sw.width} strokeDasharray={sw.dash} />
+          ) : sw.kind === 'rect' ? (
+            <rect x={sw.x} y={sw.y} width={sw.w} height={sw.h} rx={sw.r} fill={sw.fill} stroke={sw.stroke} strokeWidth={sw.width} strokeDasharray={sw.dash} />
+          ) : (
+            legendPeople.map((p, i) => <path key={i} transform={`translate(${p.x} ${p.y})`} d={p.d} fill={p.fill} stroke="#fff" strokeWidth={0.8} />)
+          )
+        const label = (
+          <foreignObject x={it.tx - 244} y={it.ty - 2} width={244} height={52}>
+            <div className="legend-label">{it.label}</div>
+          </foreignObject>
+        )
+        if (!it.toggles) {
+          return (
+            <g key={it.label}>
+              {swatch}
+              {label}
+            </g>
+          )
+        }
+        const k = it.toggles
+        return (
+          <g
+            key={it.label}
+            className={`legend-toggle${show[k] ? '' : ' is-off'}`}
+            role="button"
+            tabIndex={0}
+            aria-pressed={show[k]}
+            onClick={() => onToggle(k)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onToggle(k)
+              }
+            }}
+          >
+            <rect className="legend-hit" x={it.tx - 250} y={it.ty - 10} width={it.tx === 1034 ? 335 : 330} height={48} />
+            {swatch}
+            {label}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+type SvgProps = {
+  frame: MapFrame
+  picked: number | null
+  onPick: (i: number | null) => void
+  show: Show
+  setShow: (s: Show) => void
+  /** a route-element code (א1–א6) to point out on the map */
+  code: string | null
+  onTag: (code: string) => void
+}
+export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: SvgProps) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const drag = useRef<{ x: number; y: number; vb: Box; moved: boolean } | null>(null)
+  // the view keeps the box's own proportions, so the map fills it
+  const [aspect, setAspect] = useState(1.5)
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const ro = new ResizeObserver(() => setAspect(svg.clientWidth / Math.max(1, svg.clientHeight)))
+    ro.observe(svg)
+    return () => ro.disconnect()
+  }, [])
+  const maxW = Math.max(frame.w, frame.h * aspect)
+  const clamp = useCallback(
+    (b: Box): Box => {
+      const w = Math.min(maxW, Math.max(frame.w / 8, b.w))
+      const h = w / aspect
+      const lim = (v: number, size: number, total: number) => (size >= total ? (total - size) / 2 : Math.min(total - size, Math.max(0, v)))
+      return { w, h, x: lim(b.x, w, frame.w), y: lim(b.y, h, frame.h) }
+    },
+    [maxW, aspect, frame],
+  )
+  const full = useMemo(() => clamp({ x: 0, y: 0, w: maxW, h: 0 }), [clamp, maxW])
+  // where the map opens: the whole map, or for a tall frame the width of it, centred on its labels
+  const start = useMemo(() => {
+    if (frame.w >= frame.h * aspect) return full
+    const ys = frame.callouts.flatMap((c) => [c.y, c.dot[1]])
+    const mid = (Math.min(...ys) + Math.max(...ys)) / 2
+    return clamp({ x: 0, w: frame.w, h: 0, y: mid - frame.w / aspect / 2 })
+  }, [frame, aspect, full, clamp])
+  const [vb, setVb] = useState<Box>(start)
+  useEffect(() => setVb(start), [start])
+  const zoomAt = useCallback(
+    (factor: number, cx: number, cy: number) =>
+      setVb((v) => clamp({ w: v.w * factor, h: v.h * factor, x: cx - (cx - v.x) * factor, y: cy - (cy - v.y) * factor })),
+    [clamp],
+  )
+  const toMap = (clientX: number, clientY: number) => {
+    const svg = svgRef.current
+    const m = svg?.getScreenCTM()
+    if (!svg || !m) return { x: 0, y: 0 }
+    const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse())
+    return { x: p.x, y: p.y }
+  }
+
+  // the wheel zooms around the pointer (a native listener, so the page itself does not scroll)
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const p = toMap(e.clientX, e.clientY)
+      zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y)
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+  }, [zoomAt])
+
+  // picking a label brings its place on the map into view
+  useEffect(() => {
+    if (picked === null) return
+    const c = frame.callouts[picked]
+    const w = Math.min(frame.w, frame.h * aspect) * 0.55
+    const h = w / aspect
+    setVb(clamp({ w, h, x: c.dot[0] - w / 2, y: c.dot[1] - h / 2 }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked])
+
+  // pointing out a code: bring all its tags into view
+  useEffect(() => {
+    if (!code) return
+    const at = frame.tags.filter((t) => t.label === code).map((t) => t.at)
+    if (!at.length) return
+    const xs = at.map((p) => p[0])
+    const ys = at.map((p) => p[1])
+    const pad = 500
+    const w0 = Math.max(...xs) - Math.min(...xs) + 54 + pad * 2
+    const h0 = Math.max(...ys) - Math.min(...ys) + 32 + pad * 2
+    const w = Math.max(w0, h0 * aspect, Math.min(frame.w, frame.h * aspect) * 0.4)
+    const h = w / aspect
+    const cx = (Math.min(...xs) + Math.max(...xs) + 54) / 2
+    const cy = (Math.min(...ys) + Math.max(...ys) + 32) / 2
+    setVb(clamp({ w, h, x: cx - w / 2, y: cy - h / 2 }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, aspect])
+
+  const onDown = (e: RPointerEvent<SVGSVGElement>) => {
+    if ((e.target as Element).closest('[role="button"]')) return
+    drag.current = { x: e.clientX, y: e.clientY, vb, moved: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onMove = (e: RPointerEvent<SVGSVGElement>) => {
+    const d = drag.current
+    const m = svgRef.current?.getScreenCTM()
+    if (!d || !m) return
+    const dx = (e.clientX - d.x) / m.a
+    const dy = (e.clientY - d.y) / m.d
+    if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true
+    setVb(clamp({ ...d.vb, x: d.vb.x - dx, y: d.vb.y - dy }))
+  }
+  const onUp = () => {
+    if (drag.current && !drag.current.moved) onPick(null)
+    drag.current = null
+  }
+
+  const zoomed = Math.abs(vb.w - start.w) > 1 || Math.abs(vb.x - start.x) > 1 || Math.abs(vb.y - start.y) > 1
+  const canZoomOut = vb.w < maxW - 1
+  const centre = () => ({ x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 })
+  return (
+    <div className={`map-frame map-${frame.id}`}>
+      <div className="map-tools" role="group" aria-label="תצוגת המפה">
+        <button type="button" className="btn" onClick={() => zoomAt(1 / 1.5, centre().x, centre().y)} aria-label="קירוב">
+          +
+        </button>
+        <button type="button" className="btn" onClick={() => zoomAt(1.5, centre().x, centre().y)} aria-label="התרחקות" disabled={!canZoomOut}>
+          −
+        </button>
+        <button type="button" className="btn" onClick={() => setVb(start)} disabled={!zoomed}>
+          {start === full ? 'כל המפה' : 'חזרה'}
+        </button>
+        <button type="button" className="btn" aria-pressed={show.callouts} onClick={() => setShow({ ...show, callouts: !show.callouts })}>
+          תוויות
+        </button>
+      </div>
+      <svg
+        ref={svgRef}
+        className={`map-svg${drag.current ? ' is-dragging' : ''}`}
+        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+        role="group"
+        aria-label={`${frame.title}: ${frame.subtitle}`}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        <image href={`${import.meta.env.BASE_URL}${frame.image}`} x={0} y={0} width={frame.w} height={frame.h} />
+
+        <g className="map-streets" aria-hidden="true">
+          {frame.streets.map((s) => (
+            <text key={s.name} transform={`translate(${s.at[0]} ${s.at[1]}) rotate(${-s.rot})`} x={s.w / 2} y={18}>
+              {s.name}
+            </text>
+          ))}
+        </g>
+
+        {show.risks && (
+          <g className="map-risks" aria-hidden="true">
+            {frame.risks.map(([x, y], i) => (
+              <g key={i}>
+                <line x1={x + 15} y1={y + 26} x2={x + 15} y2={y + 56} stroke={INK} strokeWidth={1.2} />
+                <path d={`M ${x + 15} ${y} L ${x + 30} ${y + 26} L ${x} ${y + 26} Z`} fill={RED} stroke="#fff" strokeWidth={2} />
+                <text x={x + 15} y={y + 22} className="mark-bang">
+                  !
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
+
+        {show.crossings && (
+          <g className="map-crossings" aria-hidden="true">
+            {frame.crossings.map(({ n, at: [x, y] }) => (
+              <g key={n}>
+                <circle cx={x + 20} cy={y + 20} r={20} fill="#fff" stroke={INK} strokeWidth={2.5} />
+                <text x={x + 20} y={y + 28} className="mark-num">
+                  {n}
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
+
+        {show.tags && (
+          <g className="map-tags">
+            {frame.tags.map(({ label, at: [x, y] }, i) => (
+              <g
+                key={i}
+                className={`map-tag${code === label ? ' is-focus' : ''}${code && code !== label ? ' is-dim' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${label}: ${itemsForCode(label).map((it) => it.name).join(', ') || 'פתיחה בקטלוג'}`}
+                onClick={() => onTag(label)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onTag(label)
+                  }
+                }}
+              >
+                {code === label && <circle cx={x + 27} cy={y + 16} r={58} fill="none" stroke={RED} strokeWidth={5} className="tag-ring" />}
+                <rect className="tag-hit" x={x - 14} y={y - 14} width={82} height={86} />
+                <line x1={x + 27} y1={y + 32} x2={x + 27} y2={y + 58} stroke={RED} strokeWidth={1.2} />
+                <rect x={x} y={y} width={54} height={32} fill={code === label ? INK : RED} />
+                <text x={x + 27} y={y + 24} className="mark-tag">
+                  {label}
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
+
+        {show.callouts && (
+          <g className="map-callouts">
+            {frame.callouts.map((c, i) => (
+              <CalloutMark key={i} c={c} mapW={frame.w} active={picked === i} dim={picked !== null && picked !== i} onPick={() => onPick(picked === i ? null : i)} />
+            ))}
+          </g>
+        )}
+
+        {frame.legend && <Legend show={show} onToggle={(k) => setShow({ ...show, [k]: !show[k] })} />}
+
+        <foreignObject x={frame.footnote.x} y={frame.footnote.y} width={frame.footnote.w} height={60} aria-hidden="true">
+          <div className="map-footnote">{frame.footnote.text}</div>
+        </foreignObject>
+      </svg>
+      <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על תווית מקרבת אליה.</p>
+    </div>
+  )
+}
+
+const gateIndex = cells.findIndex((c) => c.kind === 'station' && stationById.get(c.stationId)?.name === 'השער')
+
+/** The map view: the map, and a card with its labels as a readable list. */
+type ViewProps = {
+  onOpenStation: (i: number) => void
+  /** open the catalog at the items carrying this code */
+  onOpenCode: (code: string) => void
+  /** where the map opens: which frame and which code to point out */
+  start?: { map: MapFrame['id']; code: string | null } | null
+}
+export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
+  const [which, setWhich] = useState<MapFrame['id']>(() => start?.map ?? (location.hash === '#gate' ? 'gate' : 'route'))
+  const [code, setCode] = useState<string | null>(start?.code ?? null)
+  const frame = mapFrames.find((f) => f.id === which)!
+  const [picked, setPicked] = useState<number | null>(null)
+  const [show, setShow] = useState<Show>({ risks: true, crossings: true, tags: true, callouts: true })
+  useEffect(() => {
+    history.replaceState(null, '', which === 'gate' ? '#gate' : '#map')
+  }, [which])
+  // leaving the map: take its address off the page
+  useEffect(() => () => history.replaceState(null, '', location.pathname + location.search), [])
+  const tagLabels = [...new Set(frame.tags.map((t) => t.label))].sort()
+
+  return (
+    <main className="stage stage-map">
+      <section className="map-main" aria-labelledby="map-title">
+        <div className="map-head">
+          <div className="map-tabs" role="group" aria-label="איזו מפה">
+            {mapFrames.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={which === f.id}
+                onClick={() => {
+                  setPicked(null)
+                  setWhich(f.id)
+                }}
+              >
+                {f.tab}
+              </button>
+            ))}
+          </div>
+          <KeyTitle text={frame.title} id="map-title" />
+          <p className="map-subtitle">{frame.subtitle}</p>
+        </div>
+        <MapSvg
+          key={frame.id}
+          frame={frame}
+          picked={picked}
+          onPick={(i) => {
+            setPicked(i)
+            if (i !== null) setCode(null)
+          }}
+          show={show}
+          setShow={(s) => setShow(s)}
+          code={code}
+          onTag={(c) => (code === c ? onOpenCode(c) : (setCode(c), setPicked(null)))}
+        />
+      </section>
+
+      <section className="card map-card" aria-labelledby="map-card-title">
+        <div className="card-head">
+          <p className="card-station">מפה</p>
+          <h2 id="map-card-title" className="display">
+            מה רואים כאן
+          </h2>
+        </div>
+        <div className="card-body">
+          <ul className="map-list">
+            {frame.callouts.map((c, i) => (
+              <li key={i}>
+                <button type="button" className="map-item" aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}>
+                  <strong>{c.title}</strong>
+                  {c.body && <span>{c.body}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <h3>אלמנטים במסלול</h3>
+          <p className="muted">מה כל סימון א׳ על המפה, לפי קטלוג הפרטים. לחיצה מסמנת אותו במפה; לחיצה נוספת פותחת אותו בקטלוג.</p>
+          <ul className="map-codes">
+            {tagLabels.map((c) => (
+              <li key={c}>
+                <button type="button" className="map-code" aria-pressed={code === c} onClick={() => (code === c ? onOpenCode(c) : (setCode(c), setPicked(null)))}>
+                  <span className="code-tag">{c}</span>
+                  <span>{itemsForCode(c).map((it) => `${it.n} ${it.name}`).join(' · ') || 'אין פרט בקטלוג'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {code && (
+            <button type="button" className="btn" onClick={() => onOpenCode(code)}>
+              {code} בקטלוג הפרטים
+            </button>
+          )}
+
+          {which === 'gate' ? (
+            <button type="button" className="btn" onClick={() => onOpenStation(gateIndex)}>
+              לתחנה 5 בלוח: השער
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setPicked(null)
+                setWhich('gate')
+              }}
+            >
+              תקריב על השער
+            </button>
+          )}
+
+          <h3>מקורות המפה</h3>
+          <p className="map-sources">{frame.footnote.text}</p>
+        </div>
+      </section>
+    </main>
+  )
+}
