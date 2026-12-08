@@ -75,7 +75,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
               <img className="item-img" src={itemSrc(item)} alt={item.name} />
             ))}
           {shown === 'sheet' && sheet && <DetailSheet compact labelled sheet={detailsSheet} detail={sheet.id} onDetail={() => {}} mark={mark} onMark={setMark} />}
-          {shown === 'options' && <OptionsDrawing item={item} c={c} />}
+          {shown === 'options' && <OptionsDrawing item={item} c={c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />}
         </div>
 
         <aside className="item-side">
@@ -96,7 +96,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
               )}
             </>
           )}
-          {shown === 'options' && <OptionsSide item={item} c={c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />}
+          {shown === 'options' && <OptionsSide item={item} c={c} />}
 
           {shown !== 'options' && (
             <>
