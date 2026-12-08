@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { cells, stationById } from '../data'
 import { itemsForCode } from '../catalog/catalogData'
-import { legend, legendBox, legendPeople, mapInk, mapFrames, type Callout, type MapFrame } from './mapData'
+import { legend, legendPeople, mapInk, mapFrames, type Callout, type MapFrame } from './mapData'
 
 type Box = { x: number; y: number; w: number; h: number }
 type Show = { risks: boolean; crossings: boolean; tags: boolean; callouts: boolean }
@@ -67,79 +67,91 @@ function CalloutMark({ c, mapW, active, dim, onPick }: { c: Callout; mapW: numbe
   )
 }
 
-function Legend({ show, onToggle }: { show: Show; onToggle: (k: 'risks' | 'crossings' | 'tags') => void }) {
-  const b = legendBox
+type Swatch = (typeof legend)[number]['swatch']
+/** a legend symbol, drawn as in the frame, in its own small box */
+function SwatchSvg({ sw }: { sw: Swatch }) {
+  const box =
+    sw.kind === 'line' ? [sw.x, sw.y - 13, sw.w, 26] : sw.kind === 'crossing' || sw.kind === 'ellipse' ? [sw.x, sw.y, sw.d, sw.d] : sw.kind === 'people' ? [344, 2754, 36, 36] : [sw.x, sw.y, sw.w, sw.h]
+  const pad = 3
+  const shape =
+    sw.kind === 'line' ? (
+      <line x1={sw.x} y1={sw.y} x2={sw.x + sw.w} y2={sw.y} stroke={sw.colour} strokeWidth={sw.width} strokeDasharray={sw.dash} />
+    ) : sw.kind === 'crossing' ? (
+      <>
+        <circle cx={sw.x + sw.d / 2} cy={sw.y + sw.d / 2} r={sw.d / 2 - 1} fill="#fff" stroke={INK} strokeWidth={2.5} />
+        <text x={sw.x + sw.d / 2} y={sw.y + sw.d / 2 + 7} className="mark-num" style={{ fontSize: 19 }}>
+          1
+        </text>
+      </>
+    ) : sw.kind === 'triangle' ? (
+      <path d={`M ${sw.x + sw.w / 2} ${sw.y} L ${sw.x + sw.w} ${sw.y + sw.h} L ${sw.x} ${sw.y + sw.h} Z`} fill={RED} />
+    ) : sw.kind === 'tag' ? (
+      <>
+        <rect x={sw.x} y={sw.y} width={sw.w} height={sw.h} fill={RED} />
+        <text x={sw.x + sw.w / 2} y={sw.y + 22} className="mark-tag" style={{ fontSize: 20 }}>
+          א1
+        </text>
+      </>
+    ) : sw.kind === 'ellipse' ? (
+      <circle cx={sw.x + sw.d / 2} cy={sw.y + sw.d / 2} r={sw.d / 2 - 1} fill={sw.fill} stroke={sw.stroke} strokeWidth={sw.width} strokeDasharray={sw.dash} />
+    ) : sw.kind === 'rect' ? (
+      <rect x={sw.x} y={sw.y} width={sw.w} height={sw.h} rx={sw.r} fill={sw.fill} stroke={sw.stroke} strokeWidth={sw.width} strokeDasharray={sw.dash} />
+    ) : (
+      legendPeople.map((pp, i) => <path key={i} transform={`translate(${pp.x} ${pp.y})`} d={pp.d} fill={pp.fill} stroke="#fff" strokeWidth={0.8} />)
+    )
   return (
-    <g className="map-legend">
-      <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#fff" stroke={RED} strokeWidth={1.5} />
-      <rect x={b.x} y={b.y} width={b.w} height={b.head} fill={RED} />
-      <text x={b.x + b.w - 16} y={b.y + 30} className="legend-head">
-        מקרא
-      </text>
-      {legend.map((it) => {
-        const sw = it.swatch
-        const swatch =
-          sw.kind === 'line' ? (
-            <line x1={sw.x} y1={sw.y} x2={sw.x + sw.w} y2={sw.y} stroke={sw.colour} strokeWidth={sw.width} strokeDasharray={sw.dash} />
-          ) : sw.kind === 'crossing' ? (
-            <>
-              <circle cx={sw.x + sw.d / 2} cy={sw.y + sw.d / 2} r={sw.d / 2} fill="#fff" stroke={INK} strokeWidth={2.5} />
-              <text x={sw.x + sw.d / 2} y={sw.y + sw.d / 2 + 7} className="mark-num" style={{ fontSize: 19 }}>
-                1
-              </text>
-            </>
-          ) : sw.kind === 'triangle' ? (
-            <path d={`M ${sw.x + sw.w / 2} ${sw.y} L ${sw.x + sw.w} ${sw.y + sw.h} L ${sw.x} ${sw.y + sw.h} Z`} fill={RED} />
-          ) : sw.kind === 'tag' ? (
-            <>
-              <rect x={sw.x} y={sw.y} width={sw.w} height={sw.h} fill={RED} />
-              <text x={sw.x + sw.w / 2} y={sw.y + 22} className="mark-tag" style={{ fontSize: 20 }}>
-                א1
-              </text>
-            </>
-          ) : sw.kind === 'ellipse' ? (
-            <circle cx={sw.x + sw.d / 2} cy={sw.y + sw.d / 2} r={sw.d / 2} fill={sw.fill} stroke={sw.stroke} strokeWidth={sw.width} strokeDasharray={sw.dash} />
-          ) : sw.kind === 'rect' ? (
-            <rect x={sw.x} y={sw.y} width={sw.w} height={sw.h} rx={sw.r} fill={sw.fill} stroke={sw.stroke} strokeWidth={sw.width} strokeDasharray={sw.dash} />
-          ) : (
-            legendPeople.map((p, i) => <path key={i} transform={`translate(${p.x} ${p.y})`} d={p.d} fill={p.fill} stroke="#fff" strokeWidth={0.8} />)
-          )
-        const label = (
-          <foreignObject x={it.tx - 244} y={it.ty - 2} width={244} height={52}>
-            <div className="legend-label">{it.label}</div>
-          </foreignObject>
-        )
-        if (!it.toggles) {
-          return (
-            <g key={it.label}>
-              {swatch}
-              {label}
-            </g>
-          )
-        }
-        const k = it.toggles
-        return (
-          <g
-            key={it.label}
-            className={`legend-toggle${show[k] ? '' : ' is-off'}`}
-            role="button"
-            tabIndex={0}
-            aria-pressed={show[k]}
-            onClick={() => onToggle(k)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                onToggle(k)
-              }
-            }}
-          >
-            <rect className="legend-hit" x={it.tx - 250} y={it.ty - 10} width={it.tx === 1034 ? 335 : 330} height={48} />
-            {swatch}
-            {label}
-          </g>
-        )
-      })}
-    </g>
+    <svg className="swatch" viewBox={`${box[0] - pad} ${box[1] - pad} ${box[2] + pad * 2} ${box[3] + pad * 2}`} aria-hidden="true">
+      {shape}
+    </svg>
+  )
+}
+
+/** The legend ("מקרא"), always on screen over the map, the same size at every zoom.
+ *  The symbols of the markings drawn here (risk points, crossings, route elements, labels) switch on and off. */
+function MapLegend({ show, setShow }: { show: Show; setShow: (s: Show) => void }) {
+  const [small, setSmall] = useState(false)
+  return (
+    <section className={`map-legend-panel${small ? ' is-small' : ''}`} aria-labelledby="legend-title">
+      <div className="legend-bar">
+        <h3 id="legend-title">מקרא</h3>
+        <button type="button" className="legend-min" aria-expanded={!small} onClick={() => setSmall(!small)}>
+          {small ? 'הצגה' : 'צמצום'}
+        </button>
+      </div>
+      {!small && (
+        <>
+          <ul className="legend-list">
+            {legend.map((it) => {
+              const k = it.toggles
+              return (
+                <li key={it.label}>
+                  {k ? (
+                    <button type="button" className="legend-item is-toggle" aria-pressed={show[k]} onClick={() => setShow({ ...show, [k]: !show[k] })}>
+                      <SwatchSvg sw={it.swatch} />
+                      <span>{it.label}</span>
+                    </button>
+                  ) : (
+                    <span className="legend-item">
+                      <SwatchSvg sw={it.swatch} />
+                      <span>{it.label}</span>
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+            <li>
+              <button type="button" className="legend-item is-toggle" aria-pressed={show.callouts} onClick={() => setShow({ ...show, callouts: !show.callouts })}>
+                <svg className="swatch" viewBox="0 0 60 26" aria-hidden="true">
+                  <rect x={2} y={4} width={56} height={18} fill={RED} />
+                </svg>
+                <span>תוויות הסבר</span>
+              </button>
+            </li>
+          </ul>
+          <p className="legend-note">לחיצה על סמל מסומן מסתירה או מציגה אותו במפה.</p>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -273,9 +285,6 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         <button type="button" className="btn" onClick={() => setVb(start)} disabled={!zoomed}>
           {start === full ? 'כל המפה' : 'חזרה'}
         </button>
-        <button type="button" className="btn" aria-pressed={show.callouts} onClick={() => setShow({ ...show, callouts: !show.callouts })}>
-          תוויות
-        </button>
       </div>
       <svg
         ref={svgRef}
@@ -362,12 +371,12 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
           </g>
         )}
 
-        {frame.legend && <Legend show={show} onToggle={(k) => setShow({ ...show, [k]: !show[k] })} />}
 
         <foreignObject x={frame.footnote.x} y={frame.footnote.y} width={frame.footnote.w} height={60} aria-hidden="true">
           <div className="map-footnote">{frame.footnote.text}</div>
         </foreignObject>
       </svg>
+      <MapLegend show={show} setShow={setShow} />
       <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על תווית מקרבת אליה.</p>
     </div>
   )

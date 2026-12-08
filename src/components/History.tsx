@@ -1,4 +1,4 @@
-// "How we got here": a short path in the board's style, with dates instead of clock times.
+// "How we got here": a short path in the board's style, in the order of the brief's milestones (no dates, at Dania's request).
 // The stamps come from data.history (exact quotes from project.md, see scripts/build-data.mjs).
 import { useMemo } from 'react'
 import rough from 'roughjs'
@@ -37,7 +37,7 @@ export function History({ onBack }: { onBack: () => void }) {
           חזרה ללוח
         </button>
       </div>
-      <p className="history-note">הסדר לפי רשימת אבני הדרך בבריף. רק שני תאריכים מופיעים במסמך; בשאר כתוב שהתאריך חסר.</p>
+      <p className="history-note">הסדר לפי רשימת אבני הדרך בבריף.</p>
 
       <div className="history-path">
         <svg className="history-band" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
@@ -47,16 +47,6 @@ export function History({ onBack }: { onBack: () => void }) {
         <ol className="stamps">
           {stamps.map((s, i) => (
             <li key={i} className={`stamp ${i % 2 ? 'is-low' : 'is-high'}`}>
-              <p className={`stamp-date${s.date ? '' : ' is-missing'}`}>
-                {s.date ? (
-                  <>
-                    <span className="visually-hidden">תאריך: </span>
-                    {s.date}
-                  </>
-                ) : (
-                  'תאריך חסר'
-                )}
-              </p>
               <div className="stamp-card">
                 <h3>{s.title}</h3>
                 <p>

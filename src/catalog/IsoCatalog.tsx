@@ -17,6 +17,7 @@ type Props = {
   onFilter: (f: string | null) => void
   onShowOnMap: (code: string) => void
   onOpenGate: () => void
+  onOptions: () => void
 }
 
 const matches = (i: CatalogItem, f: string | null) => f === null || (f === NONE ? i.codes.length === 0 : i.codes.includes(f))
@@ -72,7 +73,7 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
 }
 
 /** The card for one item: the drawing (which can be enlarged), its caption, and where it sits on the map. */
-export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate }: Pick<Props, 'open' | 'onOpen' | 'onShowOnMap' | 'onOpenGate'>) {
+export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions }: Pick<Props, 'open' | 'onOpen' | 'onShowOnMap' | 'onOpenGate' | 'onOptions'>) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [big, setBig] = useState(false)
   const item = open ? catalogItems.find((i) => i.n === open)! : null
@@ -130,6 +131,9 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate }: Pick<Props, '
           <span className="iso-zoom">הגדלה</span>
         </button>
         <p className="iso-card-caption">{item.caption}</p>
+        <button type="button" className="btn opt-open" onClick={onOptions}>
+          אפשרויות עיצוב: רוחב, מיקום וריצוף
+        </button>
 
         <h3>על המפה</h3>
         {item.codes.length ? (

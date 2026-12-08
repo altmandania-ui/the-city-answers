@@ -1,3 +1,5 @@
+import { DesignOptions } from './catalog/DesignOptions'
+import { catalogItems } from './catalog/catalogData'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
@@ -72,6 +74,7 @@ export default function App() {
   // the details catalog: which tab, which item is open, which map code it is filtered by
   const [catalogTab, setCatalogTab] = useState<'iso' | 'places'>('iso')
   const [isoOpen, setIsoOpen] = useState<number | null>(null)
+  const [isoOptions, setIsoOptions] = useState(false)
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
   // where the map opens when another view sends us there
   const [mapStart, setMapStart] = useState<{ map: 'route' | 'gate'; code: string | null } | null>(null)
@@ -126,6 +129,31 @@ export default function App() {
     <div className={`app is-${board} mode-${shownMode}`}>
       <header className="top">
         <h1 className="display title">{data.intro.title}</h1>
+        <nav className="main-nav" aria-label="חלקי האתר">
+          {(
+            [
+              ['board', 'הלוח'],
+              ['map', 'מפה'],
+              ['catalog', 'פרטים'],
+              ['history', 'איך הגענו לכאן'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              className="history-link"
+              aria-current={view === v ? 'page' : undefined}
+              onClick={() => {
+                if (v === 'map') setMapStart(null)
+                setView(v)
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        {view === 'board' && (
+          <div className="board-controls">
         <div className="board-toggle" role="group" aria-label="איזה לוח">
           <button type="button" aria-pressed={board === 'today'} onClick={() => setBoard('today')}>
             היום
@@ -141,18 +169,8 @@ export default function App() {
             </button>
           ))}
         </div>
-        <button type="button" className="history-link" aria-pressed={view === 'map'} onClick={() => {
-            setMapStart(null)
-            setView(view === 'map' ? 'board' : 'map')
-          }}>
-          מפה
-        </button>
-        <button type="button" className="history-link" aria-pressed={view === 'catalog'} onClick={() => setView(view === 'catalog' ? 'board' : 'catalog')}>
-          פרטים
-        </button>
-        <button type="button" className="history-link" aria-pressed={view === 'history'} onClick={() => setView(view === 'history' ? 'board' : 'history')}>
-          איך הגענו לכאן
-        </button>
+          </div>
+        )}
       </header>
 
       {view === 'map' ? (
@@ -179,7 +197,9 @@ export default function App() {
                 המקומות בלוח
               </button>
             </div>
-            {catalogTab === 'iso' ? (
+            {catalogTab === 'iso' && isoOptions && isoOpen ? (
+              <DesignOptions item={catalogItems.find((i) => i.n === isoOpen)!} onPick={setIsoOpen} onBack={() => setIsoOptions(false)} />
+            ) : catalogTab === 'iso' ? (
               <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
             ) : (
               <Catalog active={place} onOpen={setPlace} />
@@ -193,6 +213,7 @@ export default function App() {
                 setMapStart({ map: 'route', code })
                 setView('map')
               }}
+              onOptions={() => setIsoOptions(true)}
               onOpenGate={() => {
                 setMapStart({ map: 'gate', code: null })
                 setView('map')
@@ -226,13 +247,21 @@ export default function App() {
             />
           )}
           <div className="direction-filter" role="group" aria-label="כיוון">
+            <span className="row-label" aria-hidden="true">
+              כיוון
+            </span>
             {DIRECTIONS.map((d) => (
               <button key={d.id} type="button" aria-pressed={shownDirection === d.id} onClick={() => setDirection(d.id)}>
                 {d.label}
               </button>
             ))}
           </div>
-          <LayerChips active={layer} onChange={setLayer} />
+          <div className="layer-row">
+            <span className="row-label" aria-hidden="true">
+              שכבות
+            </span>
+            <LayerChips active={layer} onChange={setLayer} />
+          </div>
           <Board layout={layout} board={board} current={current} onSelect={go} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={setPlace} />
           {shownDirection !== 'both' && (
             <div className="direction-note">
