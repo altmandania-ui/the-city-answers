@@ -10,8 +10,11 @@ export const legendTitle = 'מקרא'
 
 export type Mark = { n: number; text: string; at: readonly [number, number] }
 export type Detail = {
-  id: 1 | 2 | 3
+  id: number
   title: string
+  /** the moment's one-line description and its open question (only in "פרטים · הדמיה") */
+  intro?: string
+  question?: string
   image: string
   w: number
   h: number
@@ -71,3 +74,14 @@ export const details: Detail[] = [
 
 /** the legend's numbers run 1–12; this one is not in the frame */
 export const missingMarks = [9]
+
+/** one sheet of numbered drawings: "פרטים · 1:20" or "פרטים · הדמיה" */
+export type Sheet = {
+  title: string
+  subtitle: string
+  legendTitle: string
+  details: Detail[]
+  missingMarks: number[]
+  palette?: { title: string; text: string; names: string[] }
+}
+export const detailsSheet: Sheet = { title: sheetTitle, subtitle: sheetSubtitle, legendTitle, details, missingMarks }

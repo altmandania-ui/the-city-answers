@@ -4,19 +4,21 @@
 import { useEffect } from 'react'
 import { KeyTitle } from '../maps/MapView'
 import { catalogItems } from '../catalog/catalogData'
-import { details, legendTitle, missingMarks, sheetSubtitle, sheetTitle, type Detail } from './detailsData'
+import type { Sheet } from './detailsData'
 
 const base = import.meta.env.BASE_URL
 const INK = '#2f2c2a'
 
 type Props = {
-  detail: Detail['id']
-  onDetail: (d: Detail['id']) => void
+  sheet: Sheet
+  detail: number
+  onDetail: (d: number) => void
   mark: number | null
   onMark: (n: number | null) => void
 }
 
-export function DetailSheet({ detail, onDetail, mark, onMark }: Props) {
+export function DetailSheet({ sheet, detail, onDetail, mark, onMark }: Props) {
+  const { details } = sheet
   const d = details.find((x) => x.id === detail)!
   const open = d.marks.find((m) => m.n === mark) ?? null
 
@@ -34,13 +36,13 @@ export function DetailSheet({ detail, onDetail, mark, onMark }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [detail, onDetail, onMark])
+  }, [details, detail, onDetail, onMark])
 
   return (
     <section className="sheet" aria-labelledby="sheet-title">
       <div className="iso-head">
-        <KeyTitle text={sheetTitle} id="sheet-title" />
-        <p className="map-subtitle">{sheetSubtitle}</p>
+        <KeyTitle text={sheet.title} id="sheet-title" />
+        <p className="map-subtitle">{sheet.subtitle}</p>
       </div>
       <div className="sheet-tabs" role="group" aria-label="איזה פרט">
         {details.map((x) => (
@@ -102,12 +104,18 @@ export function DetailSheet({ detail, onDetail, mark, onMark }: Props) {
           </figcaption>
         )}
       </figure>
+      {sheet.palette && (
+        <p className="sheet-palette">
+          <b>{sheet.palette.title}:</b> {sheet.palette.names.join(' · ')}. <span>{sheet.palette.text}</span>
+        </p>
+      )}
       <p className="map-hint">לחיצה על מספר בציור מסמנת את החלק ומראה ממה הוא עשוי. החיצים במקלדת עוברים בין הפרטים.</p>
     </section>
   )
 }
 
-export function DetailCard({ detail, mark, onMark, onOpenCatalog }: Pick<Props, 'detail' | 'mark' | 'onMark'> & { onOpenCatalog: (n: number) => void }) {
+export function DetailCard({ sheet, detail, mark, onMark, onOpenCatalog }: Pick<Props, 'sheet' | 'detail' | 'mark' | 'onMark'> & { onOpenCatalog: (n: number) => void }) {
+  const { details, missingMarks, legendTitle } = sheet
   const d = details.find((x) => x.id === detail)!
   return (
     <section className="card sheet-card" aria-labelledby="sheet-card-title">
@@ -120,6 +128,7 @@ export function DetailCard({ detail, mark, onMark, onOpenCatalog }: Pick<Props, 
         </h2>
       </div>
       <div className="card-body">
+        {d.intro && <p className="sheet-intro">{d.intro}</p>}
         <h3>{legendTitle}</h3>
         <ol className="sheet-legend">
           {d.marks.map((m) => (
@@ -131,6 +140,12 @@ export function DetailCard({ detail, mark, onMark, onOpenCatalog }: Pick<Props, 
             </li>
           ))}
         </ol>
+        {d.question && (
+          <div className="sheet-question">
+            <h3>שאלה פתוחה</h3>
+            <p>{d.question}</p>
+          </div>
+        )}
         {missingMarks.length > 0 && (
           <p className="missing">
             חסר: פריט {missingMarks.join(', ')} במקרא. הוא לא מופיע במסגרת בפיגמה, לא במקרא ולא על הציורים.

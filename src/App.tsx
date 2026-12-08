@@ -1,4 +1,6 @@
 import { DetailCard, DetailSheet } from './details/DetailSheet'
+import { detailsSheet } from './details/detailsData'
+import { vignettesSheet } from './details/vignettesData'
 import { DesignOptions } from './catalog/DesignOptions'
 import { catalogItems } from './catalog/catalogData'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -73,10 +75,13 @@ export default function App() {
   // the place whose details are open (a drawing that was clicked)
   const [place, setPlace] = useState<string | null>(null)
   // the details catalog: which tab, which item is open, which map code it is filtered by
-  const [catalogTab, setCatalogTab] = useState<'iso' | 'sheet' | 'places'>(() => (location.hash === '#details' ? 'sheet' : 'iso'))
+  const [catalogTab, setCatalogTab] = useState<'iso' | 'sheet' | 'vignettes' | 'places'>(() => (location.hash === '#details' ? 'sheet' : 'iso'))
   // "פרטים · 1:20": which of the three details, and which numbered part is marked
-  const [sheetDetail, setSheetDetail] = useState<1 | 2 | 3>(1)
+  const [sheetDetail, setSheetDetail] = useState(1)
   const [sheetMark, setSheetMark] = useState<number | null>(null)
+  // "פרטים · הדמיה": which of the five moments, and which numbered part is marked
+  const [vigDetail, setVigDetail] = useState(1)
+  const [vigMark, setVigMark] = useState<number | null>(null)
   const [isoOpen, setIsoOpen] = useState<number | null>(null)
   const [isoOptions, setIsoOptions] = useState(false)
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
@@ -200,6 +205,9 @@ export default function App() {
               <button type="button" aria-pressed={catalogTab === 'sheet'} onClick={() => setCatalogTab('sheet')}>
                 פרטים 1:20
               </button>
+              <button type="button" aria-pressed={catalogTab === 'vignettes'} onClick={() => setCatalogTab('vignettes')}>
+                הדמיה וחומרים
+              </button>
               <button type="button" aria-pressed={catalogTab === 'places'} onClick={() => setCatalogTab('places')}>
                 המקומות בלוח
               </button>
@@ -207,18 +215,21 @@ export default function App() {
             {catalogTab === 'iso' && isoOptions && isoOpen ? (
               <DesignOptions item={catalogItems.find((i) => i.n === isoOpen)!} onPick={setIsoOpen} onBack={() => setIsoOptions(false)} />
             ) : catalogTab === 'sheet' ? (
-              <DetailSheet detail={sheetDetail} onDetail={setSheetDetail} mark={sheetMark} onMark={setSheetMark} />
+              <DetailSheet sheet={detailsSheet} detail={sheetDetail} onDetail={setSheetDetail} mark={sheetMark} onMark={setSheetMark} />
+            ) : catalogTab === 'vignettes' ? (
+              <DetailSheet sheet={vignettesSheet} detail={vigDetail} onDetail={setVigDetail} mark={vigMark} onMark={setVigMark} />
             ) : catalogTab === 'iso' ? (
               <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
             ) : (
               <Catalog active={place} onOpen={setPlace} />
             )}
           </div>
-          {catalogTab === 'sheet' ? (
+          {catalogTab === 'sheet' || catalogTab === 'vignettes' ? (
             <DetailCard
-              detail={sheetDetail}
-              mark={sheetMark}
-              onMark={setSheetMark}
+              sheet={catalogTab === 'sheet' ? detailsSheet : vignettesSheet}
+              detail={catalogTab === 'sheet' ? sheetDetail : vigDetail}
+              mark={catalogTab === 'sheet' ? sheetMark : vigMark}
+              onMark={catalogTab === 'sheet' ? setSheetMark : setVigMark}
               onOpenCatalog={(n) => {
                 setIsoOptions(false)
                 setIsoFilter(null)
