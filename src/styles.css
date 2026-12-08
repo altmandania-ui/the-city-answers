@@ -2330,3 +2330,52 @@ button {
 .sheet-palette summary { cursor: pointer; font-weight: 700; }
 .sheet-palette p { margin: 0.3rem 0 0; }
 .sheet-svg { height: calc(100vh - 320px); }
+
+/* ---------- no boxes: drawings sit on the paper, choices are plain words ----------
+   Borders stay only on things you press (.btn, the board toggle), on the side card,
+   and on the small pop-ups that float over a drawing. */
+
+/* drawings: no frame */
+.map-svg, .sheet-figure, .plan, .section, .iso-item, .iso-big, .catalog-item, .stamp-card,
+.paving-module, .iso-sibling, .opt-verdict-box, .sheet-question, .iso-fact {
+  border: 0;
+  border-radius: 0;
+}
+.sheet-figure, .iso-item, .iso-big, .catalog-item, .stamp-card { background: none; }
+.iso-item::before, .catalog-item::before { display: none; }
+.iso-item:hover, .iso-item:focus-visible { background: rgba(47, 44, 42, 0.04); }
+.opt-preview { gap: 0.6rem; }
+
+/* the map legend: a rule above it, like the other legends */
+.map-legend-panel { border: 0; border-top: 1px solid rgba(47, 44, 42, 0.25); border-radius: 0; background: none; }
+
+/* tabs, filters, layers, options: words; the chosen one is marked like a highlighter */
+.map-tabs button, .sheet-tabs button, .opt-items button, .iso-filter button, .direction-filter button,
+.mode-tabs button, .chip, .seg button, .map-chip {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding-inline: 0.35rem;
+}
+.map-tabs button::before, .direction-filter button::before, .mode-tabs button::before, .chip::before { display: none; }
+.seg { border: 0; border-radius: 0; background: none; gap: 0.1rem; overflow: visible; }
+.seg-label { border: 0; background: none; padding-inline: 0 0.3rem; }
+.seg button { border: 0; }
+.map-tabs button[aria-pressed='true'], .sheet-tabs button[aria-pressed='true'], .opt-items button[aria-pressed='true'],
+.iso-filter button[aria-pressed='true'], .direction-filter button[aria-pressed='true'], .mode-tabs button[aria-pressed='true'],
+.chip[aria-pressed='true'], .seg button[aria-pressed='true'] {
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--path);
+  text-decoration-thickness: 0.4em;
+  text-underline-offset: -0.15em;
+  text-decoration-skip-ink: none;
+}
+.map-tabs button:hover, .sheet-tabs button:hover, .opt-items button:hover, .iso-filter button:hover,
+.direction-filter button:hover, .mode-tabs button:hover, .chip:hover, .seg button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.map-tile { border: 0; border-radius: 0; background: none; } .map-tile:hover, .map-tile[aria-pressed='true'] { background: rgba(47, 44, 42, 0.06); }
