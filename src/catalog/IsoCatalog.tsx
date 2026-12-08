@@ -6,9 +6,11 @@ import { Key, SYM } from '../components/Key'
 import { routeMap, gateMap } from '../maps/mapData'
 import { KeyTitle } from '../maps/MapView'
 import { SPECS } from './designSpecs'
-import { catalogCodes, catalogItems, catalogSubtitle, catalogTitle, isGateItem, itemsForCode, type CatalogItem } from './catalogData'
+import { catalogItems, catalogSubtitle, catalogTitle, isGateItem, itemsForCode, type CatalogItem } from './catalogData'
 
 const NONE = 'none'
+/** the caption without its map codes: what is left is the catalog's own note about the detail */
+const note = (i: CatalogItem) => i.caption.split(' · ').filter((p) => !/^א\d$/.test(p)).join(' · ')
 const src = (i: CatalogItem) => `${import.meta.env.BASE_URL}${i.image}`
 const placesOnMap = (code: string) => routeMap.tags.filter((t) => t.label === code).length + gateMap.tags.filter((t) => t.label === code).length
 
@@ -35,22 +37,19 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
         <KeyTitle text={catalogTitle} id="iso-title" />
         <p className="map-subtitle">{catalogSubtitle}</p>
       </div>
-      <div className="iso-filter" role="group" aria-label="סינון לפי סימון במפה">
-        <button type="button" aria-pressed={filter === null} onClick={() => onFilter(null)}>
-          הכול
-        </button>
-        {catalogCodes.map((c) => (
-          <button key={c} type="button" aria-pressed={filter === c} onClick={() => onFilter(filter === c ? null : c)}>
-            <span className="code-tag">{c}</span> {itemsForCode(c).length === 1 ? itemsForCode(c)[0].name : `${itemsForCode(c).length} פרטים`}
-          </button>
-        ))}
-        <button type="button" aria-pressed={filter === NONE} onClick={() => onFilter(filter === NONE ? null : NONE)}>
-          בלי סימון במפה
-        </button>
-        <span className="iso-count" aria-live="polite">
-          {filter === null ? `${catalogItems.length} פרטים` : `${shown} מתוך ${catalogItems.length}`}
-        </span>
-      </div>
+      {/* filtering is a click on a tag under a drawing; the line below only says what is shown */}
+      <p className="iso-filter-state" aria-live="polite">
+        {filter ? (
+          <>
+            {filter === NONE ? 'בלי סימון במפה' : <span className="code-tag">{filter}</span>} · {shown} מתוך {catalogItems.length}{' '}
+            <button type="button" onClick={() => onFilter(null)}>
+              הצגת הכול
+            </button>
+          </>
+        ) : (
+          <span className="muted">לחיצה על סימון אדום מראה רק את הפרטים שלו</span>
+        )}
+      </p>
       <ul className="iso-grid">
         {catalogItems.map((i) => {
           const on = matches(i, filter)
@@ -61,14 +60,15 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
                 <span className="iso-name">
                   <span className="iso-n">{i.n}</span> {i.name}
                 </span>
-                <span className="iso-caption">
-                  {i.codes.length > 0 && i.caption === i.codes.join('') ? (
-                    <span className="code-tag">{i.caption}</span>
-                  ) : (
-                    i.caption
-                  )}
-                </span>
               </button>
+              <span className="iso-caption">
+                {i.codes.map((c) => (
+                  <button key={c} type="button" className="iso-tag" aria-pressed={filter === c} title={`רק ${c}`} onClick={() => onFilter(filter === c ? null : c)}>
+                    <span className="code-tag">{c}</span>
+                  </button>
+                ))}
+                {note(i) && <span className="iso-note-small">{note(i)}</span>}
+              </span>
             </li>
           )
         })}
@@ -85,7 +85,6 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
 
 /** The card for one item: the drawing (which can be enlarged), its caption, and where it sits on the map. */
 /** the caption without its map codes: what is left is the catalog's own note about the detail */
-const note = (i: CatalogItem) => i.caption.split(' · ').filter((p) => !/^א\d$/.test(p)).join(' · ')
 
 export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate }: Pick<Props, 'open' | 'onOpen' | 'onShowOnMap' | 'onOpenGate'>) {
   const dialog = useRef<HTMLDialogElement>(null)

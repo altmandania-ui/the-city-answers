@@ -8,7 +8,6 @@ import { useId, useRef, useState } from 'react'
 import { type CatalogItem } from './catalogData'
 import { SPECS, STREET } from './designSpecs'
 import { RULES, TREE_PIT, sources } from './streetRules'
-import { Key, SYM, type KeyItem } from '../components/Key'
 import { MODULES, type Paving } from './pavings'
 
 type Place = 'fence' | 'curb'
@@ -90,7 +89,7 @@ function Canopy({ cx, cy, r, w }: { cx: number; cy: number; r: number; w: number
   return (
     <g>
       {puffs.map(([dx, dy, rr], i) => (
-        <circle key={'o' + i} cx={cx + dx * r} cy={cy + dy * r} r={rr * r} fill="var(--ink)" stroke="var(--ink)" strokeWidth={w * 2} />
+        <circle key={'o' + i} cx={cx + dx * r} cy={cy + dy * r} r={rr * r} fill="#6f9a4c" stroke="#6f9a4c" strokeWidth={w * 2} />
       ))}
       {puffs.map(([dx, dy, rr], i) => (
         <circle key={'f' + i} cx={cx + dx * r} cy={cy + dy * r} r={rr * r} fill={i % 3 === 1 ? '#97c06a' : 'var(--green)'} />
@@ -161,9 +160,6 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
         {/* building front */}
         <g {...hit('front')}>
           <rect x={0} y={-F} width={L} height={F} fill="#eee2cb" />
-          {Array.from({ length: 10 }, (_, i) => 1 + i * 2).map((x) => (
-            <rect key={x} x={x} y={-F + 0.25} width={1.1} height={0.35} fill="#f7f0e2" stroke="var(--ink)" strokeOpacity={0.5} strokeWidth={0.02} />
-          ))}
           {big && <Label x={1.6} y={-0.12} t="חזית בניין / גדר" />}
         </g>
         <line x1={0} y1={0} x2={L} y2={0} {...ink} strokeWidth={2.4} />
@@ -172,7 +168,7 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
         {c.trees &&
           [0.4, 4.6, 8.8, 13, 17.2].map((x) => (
             <g key={x} {...hit('tree')}>
-              <rect x={x} y={S - TREE_PIT} width={TREE_PIT} height={TREE_PIT} fill={`url(#${id}-grate)`} {...ink} strokeWidth={1.2} />
+              <rect x={x} y={S - TREE_PIT} width={TREE_PIT} height={TREE_PIT} rx={0.2} fill={`url(#${id}-grate)`} />
               <Canopy cx={x + TREE_PIT / 2} cy={S - TREE_PIT / 2} r={1} w={0.02} />
             </g>
           ))}
@@ -184,9 +180,9 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
         )}
         {/* the curb: precast concrete blocks */}
         <g {...hit('curb')}>
-          <rect x={0} y={g.curb - 0.15} width={L} height={0.15} fill="#d6d0c4" {...ink} strokeWidth={1.2} />
+          <rect x={0} y={g.curb - 0.15} width={L} height={0.15} fill="#cfc8ba" />
           {Array.from({ length: 20 }, (_, i) => i + 1).map((x) => (
-            <line key={x} x1={x} y1={g.curb - 0.15} x2={x} y2={g.curb} {...ink} strokeWidth={0.8} />
+            <line key={x} x1={x} y1={g.curb - 0.15} x2={x} y2={g.curb} stroke="#b3ab9c" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
           ))}
         </g>
         <g {...hit('road')}>
@@ -198,19 +194,19 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
         <g {...hit('detail')}>
           {spot === 'wall' && (
             <g>
-              <rect x={4} y={-0.14} width={2.4} height={0.28} rx={0.04} fill="var(--path)" {...ink} strokeWidth={1.6} />
+              <rect x={4} y={-0.14} width={2.4} height={0.28} rx={0.14} fill="var(--path)" />
               {big && <Label x={5.2} y={-0.3} t={name} />}
             </g>
           )}
           {spot === 'path' &&
-            Array.from({ length: 33 }, (_, i) => 0.3 + i * 0.6).map((x) => <rect key={x} x={x} y={0.9} width={0.25} height={0.25} rx={0.03} fill="#c79a5a" {...ink} strokeWidth={0.8} />)}
+            Array.from({ length: 33 }, (_, i) => 0.3 + i * 0.6).map((x) => <rect key={x} x={x} y={0.9} width={0.25} height={0.25} rx={0.05} fill="#c79a5a" />)}
           {spot === 'path' && big && <Label x={5.2} y={0.75} t={name} />}
           {spot === 'crossing' && (
             <g>
               {[0, 1, 2, 3].map((i) => (
-                <rect key={i} x={5.6 + (i % 2) * 0.45} y={S + 0.15 + i * 0.45} width={0.4} height={0.4} rx={0.03} fill="var(--yellow)" {...ink} strokeWidth={1} />
+                <rect key={i} x={5.6 + (i % 2) * 0.45} y={S + 0.15 + i * 0.45} width={0.4} height={0.4} rx={0.03} fill="var(--yellow)" />
               ))}
-              <rect x={6.6} y={S + g.ext - 0.6} width={0.4} height={0.4} rx={0.03} fill="#e05a4f" {...ink} strokeWidth={1.2} />
+              <rect x={6.6} y={S + g.ext - 0.6} width={0.4} height={0.4} rx={0.03} fill="#e05a4f" />
               <circle cx={7.4} cy={S + g.ext - 0.3} r={0.12} fill="var(--ink)" />
               <line x1={0} y1={g.curb - 0.04} x2={L} y2={g.curb - 0.04} stroke="var(--yellow)" strokeWidth={big ? 3 : 2} vectorEffect="non-scaling-stroke" />
               {big && <Label x={3.2} y={S + g.ext / 2 + 0.1} t={name} />}
@@ -224,15 +220,15 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
           )}
           {spot === 'road' && (
             <g>
-              <rect x={5.2} y={g.curb + 0.05} width={0.22} height={ROAD - 0.1} fill="var(--path)" {...ink} strokeWidth={1.6} />
+              <rect x={5.2} y={g.curb + 0.05} width={0.22} height={ROAD - 0.1} rx={0.1} fill="var(--path)" />
               {big && <Label x={3.4} y={g.curb + 0.55} t={name} cls="plan-label is-light" />}
             </g>
           )}
         </g>
 
         {/* a child and an adult: side by side if there is room for two (1.5 m), one behind the other if not */}
-        <circle cx={two ? 8.2 : 7.8} cy={two ? mid - 0.3 : mid} r={0.17} fill="var(--yellow)" {...ink} strokeWidth={1} />
-        <circle cx={two ? 8.2 : 8.6} cy={two ? mid + 0.3 : mid} r={0.24} fill="var(--blue)" {...ink} strokeWidth={1} />
+        <circle cx={two ? 8.2 : 7.8} cy={two ? mid - 0.3 : mid} r={0.17} fill="#f2c94c" />
+        <circle cx={two ? 8.2 : 8.6} cy={two ? mid + 0.3 : mid} r={0.24} fill="#7fb3d5" />
       </g>
       {dim(-F, 0, m(F))}
       {c.trees ? dim(0, g.walk[1], `${m(g.free)} פנוי`, g.free < 2.4) : dim(0, S, m(S))}
@@ -243,7 +239,7 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
 }
 
 /** the magnifier: the material at the spot, drawn big, with its name and words from the Figma file */
-function Lens({ what, item, c, x, y, onClose }: { what: SpotId; item: CatalogItem; c: Choice; x: number; y: number; onClose: () => void }) {
+function Lens({ what, item, c, x, y }: { what: SpotId; item: CatalogItem; c: Choice; x: number; y: number }) {
   const id = useId().replace(/:/g, '')
   const base = STREET.base.split(' · ') // [חומרי בסיס, ריצוף אבן משתלבת קיים, אבן שפה מבטון טרומי, הרחבות המדרכה ביציקת בטון באותו גוון]
   const spec = SPECS[item.n]
@@ -283,14 +279,14 @@ function Lens({ what, item, c, x, y, onClose }: { what: SpotId; item: CatalogIte
           ) : what === 'curb' ? (
             <>
               <rect width={1} height={1} fill={`url(#${id}-asphalt)`} />
-              <rect x={0} y={0.3} width={1} height={0.4} fill="#d6d0c4" stroke="var(--ink)" strokeWidth={0.012} />
-              <line x1={0.5} y1={0.3} x2={0.5} y2={0.7} stroke="var(--ink)" strokeWidth={0.01} />
+              <rect x={0} y={0.3} width={1} height={0.4} fill="#cfc8ba" />
+              <line x1={0.5} y1={0.3} x2={0.5} y2={0.7} stroke="#b3ab9c" strokeWidth={0.01} />
             </>
           ) : (
             <rect width={1} height={1} fill={`url(#${id}-${fill[what]})`} />
           )}
         </g>
-        <circle cx={0.5} cy={0.5} r={0.48} fill="none" stroke="var(--ink)" strokeWidth={0.02} />
+        <circle cx={0.5} cy={0.5} r={0.48} fill="none" stroke="var(--paper)" strokeWidth={0.04} />
       </svg>
       <div className="lens-text">
         <strong>{t.title}</strong>
@@ -298,9 +294,6 @@ function Lens({ what, item, c, x, y, onClose }: { what: SpotId; item: CatalogIte
           <span key={l}>{l}</span>
         ))}
       </div>
-      <button type="button" className="lens-x" onClick={onClose} aria-label="סגירה">
-        ×
-      </button>
     </div>
   )
 }
@@ -325,7 +318,7 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
       {c.trees && (
         <g>
           <line x1={X(c.width - TREE_PIT / 2)} y1={y(0)} x2={X(c.width - TREE_PIT / 2)} y2={y(1.4)} {...ink} strokeWidth={2} />
-          <circle cx={X(c.width - TREE_PIT / 2)} cy={y(1.7)} r={0.4} fill="var(--green)" fillOpacity={0.4} {...ink} strokeWidth={1} />
+          <circle cx={X(c.width - TREE_PIT / 2)} cy={y(1.7)} r={0.45} fill="var(--green)" />
         </g>
       )}
       {/* the eye band, 95–130 cm */}
@@ -338,7 +331,7 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
         const x = mk.at === 'fence' ? F : X(g.curb) - 0.25
         return (
           <g key={mk.label}>
-            <rect x={x - 0.05} y={y(mk.y1)} width={0.1} height={Math.max(0.04, mk.y1 - mk.y0)} fill="var(--path)" {...ink} strokeWidth={1.4} />
+            <rect x={x - 0.05} y={y(mk.y1)} width={0.1} height={Math.max(0.04, mk.y1 - mk.y0)} rx={0.05} fill="var(--path)" />
             <text x={x + 0.12} y={y((mk.y0 + mk.y1) / 2) + 0.04} className="plan-label" textAnchor="start" style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}>
               {mk.label}
             </text>
@@ -349,8 +342,8 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
       {/* a child (about 1.15 m) and an adult (about 1.70 m) in the free path */}
       {g.free > 0.3 && (
         <g>
-          <rect x={kid - 0.12} y={y(1.15)} width={0.24} height={1.15} rx={0.1} fill="var(--yellow)" {...ink} strokeWidth={1} />
-          <rect x={kid + 0.35} y={y(1.7)} width={0.36} height={1.7} rx={0.13} fill="var(--blue)" {...ink} strokeWidth={1} />
+          <rect x={kid - 0.12} y={y(1.15)} width={0.24} height={1.15} rx={0.12} fill="#f2c94c" />
+          <rect x={kid + 0.35} y={y(1.7)} width={0.36} height={1.7} rx={0.18} fill="#7fb3d5" />
         </g>
       )}
       <path d={`M ${X(g.walk[0])} ${y(-0.1)} H ${X(g.walk[1])}`} stroke={g.free < 2.4 ? '#c4473a' : 'var(--ink)'} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
@@ -363,18 +356,6 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
 
 
 
-/** the legend of the two drawings: only the symbols that are drawn for this choice */
-function keyFor(c: Choice, g: ReturnType<typeof layout>): KeyItem[] {
-  // the strips (חזית, נתיב, the detail, the eye band) are named inside the drawings; only the rest is here
-  const k: KeyItem[] = [
-    { sym: SYM.dot('var(--yellow)', 3.5), label: 'ילד' },
-    { sym: SYM.dot('var(--blue)', 4.5), label: 'מבוגר' },
-    { sym: SYM.paving, label: 'אבן משתלבת קיימת' },
-  ]
-  if (c.trees) k.push({ sym: SYM.tree, label: `בור עץ ${m(TREE_PIT)}` })
-  if (c.trees && g.free < 2.4) k.push({ sym: SYM.measure(true), label: 'פחות מ־2.4 מ׳ פנויים' })
-  return k
-}
 
 export type { Choice }
 export const defaultChoice: Choice = { width: STREET.sidewalk, trees: false, place: 'fence', paving: 'bond' }
@@ -389,34 +370,35 @@ const SHORT_WIDTHS: { w: number; label: string; title: string }[] = [
 /** the drawings of the design options: choices on top, then the plan and the section at one width, and their legend */
 export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice; set: (p: Partial<Choice>) => void }) {
   const { spot } = SPOT[item.n]
-  const g = layout(c, spot)
   const wrap = useRef<HTMLDivElement>(null)
   const [lens, setLens] = useState<{ what: SpotId; x: number; y: number } | null>(null)
   return (
     <div className="opt-preview">
+      {/* the choices are little drawings: a strip of sidewalk at its real width, and a tree that is planted or not */}
       <div className="opt-bar">
         <div className="opt-pick" role="group" aria-label="רוחב המדרכה">
-          <span className="opt-pick-label">מדרכה (מ׳)</span>
           {SHORT_WIDTHS.map((o) => (
-            <button key={o.w} type="button" title={o.title} aria-pressed={c.width === o.w} onClick={() => set({ width: o.w })}>
-              {o.label}
+            <button key={o.w} type="button" className="opt-swatch" title={o.title} aria-label={`מדרכה ${m(o.w)}`} aria-pressed={c.width === o.w} onClick={() => set({ width: o.w })}>
+              <svg viewBox="0 0 5 5" aria-hidden="true">
+                <rect x={0} y={0} width={5} height={o.w} fill={STONE} />
+                <rect x={0} y={o.w} width={5} height={5 - o.w} fill={ASPHALT} />
+                <circle cx={2.1} cy={o.w / 2} r={0.3} fill="#f2c94c" />
+                <circle cx={2.9} cy={o.w / 2} r={0.4} fill="#7fb3d5" />
+              </svg>
+              <span>{o.w.toFixed(1)}</span>
             </button>
           ))}
         </div>
-        <div className="opt-pick" role="group" aria-label={`עצים בשפה (בור ${m(TREE_PIT)})`}>
-          <span className="opt-pick-label">עצים</span>
-          <button type="button" aria-pressed={!c.trees} onClick={() => set({ trees: false })}>
-            בלי
-          </button>
-          <button type="button" aria-pressed={c.trees} onClick={() => set({ trees: true })}>
-            עם
-          </button>
-        </div>
+        <button type="button" className="opt-swatch opt-tree" title={`עצים בשפת המדרכה (בור ${m(TREE_PIT)})`} aria-label="עצים" aria-pressed={c.trees} onClick={() => set({ trees: !c.trees })}>
+          <svg viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true">
+            <Canopy cx={0} cy={0} r={1} w={0.03} />
+          </svg>
+          <span>עצים</span>
+        </button>
         {spot === 'open' && (
           <div className="opt-pick" role="group" aria-label="איפה הפרט (לא נקבע)">
-            <span className="opt-pick-label">הפרט</span>
             {PLACES.map((o) => (
-              <button key={o.id} type="button" aria-pressed={c.place === o.id} onClick={() => set({ place: o.id })}>
+              <button key={o.id} type="button" className="opt-word" aria-pressed={c.place === o.id} onClick={() => set({ place: o.id })}>
                 {o.label}
               </button>
             ))}
@@ -437,11 +419,10 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
             setLens({ what, x, y })
           }}
         />
-        {lens && <Lens what={lens.what} item={item} c={c} x={lens.x} y={lens.y} onClose={() => setLens(null)} />}
+        {lens && <Lens what={lens.what} item={item} c={c} x={lens.x} y={lens.y} />}
         {!lens && <p className="plan-hint">לחיצה על הציור מראה את החומר</p>}
       </div>
       <Section c={c} item={item} spot={spot} />
-      <Key items={keyFor(c, g)} />
     </div>
   )
 }

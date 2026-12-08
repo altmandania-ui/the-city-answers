@@ -2721,3 +2721,36 @@ b, strong, th { font-weight: 500; }
 .lens-text strong { font-size: 1rem; font-weight: 500; }
 .lens-x { position: absolute; inset-inline-end: 0.3rem; top: 0.2rem; padding: 0 0.3rem; font: inherit; font-size: 1.2rem; color: var(--muted); background: none; border: 0; cursor: pointer; }
 .lens { transform: none; }
+
+/* ---------- no frames where they say nothing ---------- */
+.iso-filter-state { margin: 0; font-size: 0.9rem; display: flex; gap: 0.4rem; align-items: baseline; }
+.iso-filter-state button { padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.25em; }
+.iso-grid li { display: grid; align-content: start; gap: 0.15rem; }
+.iso-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; justify-content: flex-start; padding: 0 0.45rem; font-size: 0.8rem; color: var(--muted); }
+.iso-tag { padding: 0; background: none; border: 0; cursor: pointer; }
+.iso-tag .code-tag { transition: background 0.15s; }
+.iso-tag:hover .code-tag, .iso-tag[aria-pressed='true'] .code-tag { background: var(--ink); }
+.iso-item, .iso-item[aria-pressed='true'] { border: 0; }
+/* the magnifier: a circle with its words beside it, nothing around them */
+.lens { grid-template-columns: 8.5rem 15rem; padding: 0; background: none; border: 0; border-radius: 0; pointer-events: none; }
+.lens-view { width: 8.5rem; height: 8.5rem; }
+.lens-text { gap: 0.15rem; }
+.lens-text strong, .lens-text span { justify-self: start; padding: 0.1em 0.45em; background: var(--paper); border-radius: 0.3em; }
+/* the rules: plain dots, no rings */
+.opt-scale-dot { border: 0; background: #6f9a5e; }
+.opt-scale li.is-no .opt-scale-dot { background: #e8b4ac; }
+/* the open text of a part on a drawing: words on paper, no box line */
+.sheet-label-text { border: 0; }
+
+/* ---------- choices as small drawings ---------- */
+.opt-bar { gap: 0.4rem 1.6rem; align-items: end; }
+.opt-pick { gap: 0.6rem; align-items: end; }
+.opt-swatch { display: grid; justify-items: center; gap: 0.15rem; padding: 0; font: inherit; font-size: 0.8rem; color: var(--muted); background: none; border: 0; cursor: pointer; filter: saturate(0.15); opacity: 0.7; text-decoration: none !important; }
+.opt-swatch svg { width: 2.6rem; height: 2.6rem; border-radius: 50%; }
+.opt-swatch:hover, .opt-swatch[aria-pressed='true'] { filter: none; opacity: 1; color: var(--ink); }
+.opt-tree svg { border-radius: 0; }
+.opt-word { padding: 0; font: inherit; font-size: 0.95rem; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.opt-word[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-underline-offset: 0.3em; }
+/* the magnifier's words sit on the drawing without a box */
+.lens-text strong, .lens-text span { padding: 0; background: none; -webkit-text-stroke: 4px var(--paper); paint-order: stroke fill; }
+.plan-hint { padding: 0; background: none; border-radius: 0; -webkit-text-stroke: 4px var(--paper); paint-order: stroke fill; }
