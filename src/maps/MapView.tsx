@@ -18,7 +18,8 @@ export function KeyTitle({ text, id }: { text: string; id: string }) {
   return (
     <h2 id={id} className="key-title" aria-label={text}>
       {text.split(' ').map((word, i) => (
-        <span key={i} className="key-word" aria-hidden="true">
+        // a word with no Hebrew letters (like "1:20") keeps its left-to-right order, as in the frame
+        <span key={i} className="key-word" aria-hidden="true" dir={/[\u0590-\u05FF]/.test(word) ? undefined : 'ltr'}>
           {[...word].map((ch, j) => (
             <span key={j} className="key">
               {ch}

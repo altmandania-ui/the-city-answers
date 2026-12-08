@@ -1,3 +1,4 @@
+import { DetailCard, DetailSheet } from './details/DetailSheet'
 import { DesignOptions } from './catalog/DesignOptions'
 import { catalogItems } from './catalog/catalogData'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -67,12 +68,15 @@ export default function App() {
   const [current, setCurrent] = useState(0)
   const [layer, setLayer] = useState<string | null>(null)
   const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map'>(() =>
-    location.hash === '#history' ? 'history' : location.hash === '#catalog' ? 'catalog' : location.hash === '#map' || location.hash === '#gate' ? 'map' : 'board',
+    location.hash === '#history' ? 'history' : location.hash === '#catalog' || location.hash === '#details' ? 'catalog' : location.hash === '#map' || location.hash === '#gate' ? 'map' : 'board',
   )
   // the place whose details are open (a drawing that was clicked)
   const [place, setPlace] = useState<string | null>(null)
   // the details catalog: which tab, which item is open, which map code it is filtered by
-  const [catalogTab, setCatalogTab] = useState<'iso' | 'places'>('iso')
+  const [catalogTab, setCatalogTab] = useState<'iso' | 'sheet' | 'places'>(() => (location.hash === '#details' ? 'sheet' : 'iso'))
+  // "פרטים · 1:20": which of the three details, and which numbered part is marked
+  const [sheetDetail, setSheetDetail] = useState<1 | 2 | 3>(1)
+  const [sheetMark, setSheetMark] = useState<number | null>(null)
   const [isoOpen, setIsoOpen] = useState<number | null>(null)
   const [isoOptions, setIsoOptions] = useState(false)
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
@@ -193,19 +197,36 @@ export default function App() {
               <button type="button" aria-pressed={catalogTab === 'iso'} onClick={() => setCatalogTab('iso')}>
                 קטלוג הפרטים
               </button>
+              <button type="button" aria-pressed={catalogTab === 'sheet'} onClick={() => setCatalogTab('sheet')}>
+                פרטים 1:20
+              </button>
               <button type="button" aria-pressed={catalogTab === 'places'} onClick={() => setCatalogTab('places')}>
                 המקומות בלוח
               </button>
             </div>
             {catalogTab === 'iso' && isoOptions && isoOpen ? (
               <DesignOptions item={catalogItems.find((i) => i.n === isoOpen)!} onPick={setIsoOpen} onBack={() => setIsoOptions(false)} />
+            ) : catalogTab === 'sheet' ? (
+              <DetailSheet detail={sheetDetail} onDetail={setSheetDetail} mark={sheetMark} onMark={setSheetMark} />
             ) : catalogTab === 'iso' ? (
               <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
             ) : (
               <Catalog active={place} onOpen={setPlace} />
             )}
           </div>
-          {catalogTab === 'iso' ? (
+          {catalogTab === 'sheet' ? (
+            <DetailCard
+              detail={sheetDetail}
+              mark={sheetMark}
+              onMark={setSheetMark}
+              onOpenCatalog={(n) => {
+                setIsoOptions(false)
+                setIsoFilter(null)
+                setIsoOpen(n)
+                setCatalogTab('iso')
+              }}
+            />
+          ) : catalogTab === 'iso' ? (
             <IsoCard
               open={isoOpen}
               onOpen={setIsoOpen}
