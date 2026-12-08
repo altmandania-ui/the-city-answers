@@ -3020,8 +3020,6 @@ html, body { overflow-x: hidden; }
 .say-words::after { content: ''; position: absolute; bottom: -13px; left: calc(var(--tip) - 13px - (100% - 100%)); width: 0; height: 0; border: 13px solid transparent; border-bottom: 0; border-top-color: var(--paper); }
 .say-more .pill { font-size: 22px; padding: 6px 18px; }
 /* opened: the rest of the board steps back by light only; saturation on pink turns to mud */
-.board.has-focus .cell:not(.is-focus), .board.has-focus .vignette:not(.is-focus) { filter: none; opacity: 0.45; }
-.board:not(.has-focus) .cell, .board:not(.has-focus) .vignette { filter: none; opacity: 1; }
 /* 3: the path: no small text in the squares, only small signs */
 .board .cell-n { font-size: 15px; opacity: 0.45; }
 .cell-steps { opacity: 0.22; }
@@ -3093,3 +3091,95 @@ html, body { overflow-x: hidden; }
 .mode-night .note-pill-body, .board-page.mode-night .note-pill-body { background: #3F4652; }
 .note { width: 100%; }
 .say-more .note-pill-body { width: 26rem; }
+
+/* =========================================================================
+   ROUND 2 (after the review chain: designer → senior → accessibility → lecturer → infographic)
+   Type scale, Heebo: 36/700 title · 26/600 station names · 20/500 her sentence, toggle, note name · 16/400 notes ·
+   14/500 pills, nav, controls · 13/400 times, sources, "המלא". Nothing smaller than 13 px.
+   Line: drawings 1.8 #5B5752; the interface has no strokes. Colour roles: #E0A33A = the child only;
+   yellow discs = stations; #A8434F = go back. One pill: #F2EEE7, pressed #EAA3A8.
+   ========================================================================= */
+/* 1 · the board never moves: a fixed header, controls that keep their height on "today", the toggle pinned */
+.app .top { position: relative; min-height: 64px; }
+.app .top .board-toggle { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 0.4rem; }
+.app .top .board-toggle button { min-height: 44px; padding: 0.1rem 1.4rem 0; font-size: 20px; font-weight: 500; border: 0; border-radius: 999px; background: #F2EEE7; color: var(--ink); opacity: 1; }
+.app .top .board-toggle button[aria-pressed='true'] { background: #EAA3A8; }
+.app.is-responsive .top .board-toggle button[aria-pressed='true'] { background: #FBE58B; }
+.mode-night .top .board-toggle button { background: #424753; color: var(--ink); }
+.mode-night .top .board-toggle button[aria-pressed='true'] { background: #F0CF5A; color: #2b2624; }
+.controls { display: grid; gap: 6px; height: 72px; align-content: start; }
+.controls[aria-hidden='true'] { visibility: hidden; }
+.controls-row { display: flex; align-items: center; gap: 24px; flex-wrap: nowrap; }
+.controls .mode-tabs, .controls .direction-filter, .controls .layer-chips { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; margin: 0; }
+.controls button, .controls .layer-chips .chip { min-height: 30px; padding: 2px 12px; font-size: 14px; font-weight: 500; line-height: 1.2; color: var(--ink); background: #F2EEE7; border: 0; border-radius: 999px; box-shadow: none; text-decoration: none; opacity: 1; }
+.controls button::before { content: none !important; }
+.controls button[aria-pressed='true'], .controls .layer-chips .chip[aria-pressed='true'] { background: #EAA3A8; }
+.controls .direction-filter button { font-size: 13px; background: none; }
+.controls .direction-filter button[aria-pressed='true'] { background: #F2EEE7; }
+.controls .layer-chips .chip { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.controls .layer-chips .chip .chip-dot { width: 10px; height: 10px; }
+.mode-night .controls button, .mode-night .controls .layer-chips .chip { background: #424753; }
+.mode-night .controls button[aria-pressed='true'], .mode-night .controls .layer-chips .chip[aria-pressed='true'] { background: #F0CF5A; color: #2b2624; }
+/* the one "למה?": the same small pill everywhere */
+.why { min-height: 26px; padding: 1px 10px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: #FBE58B; border: 0; border-radius: 999px; cursor: pointer; }
+.why[aria-expanded='true'] { background: #F0CF5A; }
+
+/* 4 · one note line under the controls: no fill, name · lead · pills · "המלא ומקורות" */
+.note-line { min-height: 34px; position: relative; z-index: 5; }
+.note-line .note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; width: auto; max-width: 100%; }
+.note-line .note-title { font-size: 20px; font-weight: 600; }
+.note-line .note-lead { font-size: 16px; line-height: 1.4; }
+.note-line .note-chip { font-size: 14px; background: #F2EEE7; }
+.note-line .note-chip.is-action { font: inherit; font-size: 14px; border: 0; cursor: pointer; background: #EAA3A8; }
+.note-line .note-more { font-size: 13px; color: #6f6a64; }
+/* "המלא": the full text on the paper itself, over the board, which steps back to 15% */
+.note-line .note-full { position: absolute; top: 100%; inset-inline: 0; max-width: 46rem; padding: 18px 0 0; border: 0; font-size: 16px; line-height: 1.6; color: var(--ink); background: none; }
+.note-line .note-full .source-list { font-size: 13px; color: #6f6a64; }
+.app:has(.note-full) .board { opacity: 0.15; transition: opacity 0.2s; }
+
+/* the board takes what is left of the screen */
+.stage-board .board { width: min(100%, calc((100vh - 64px - 72px - 34px - 40px) * 1400 / 1000)); }
+
+/* 2 · the hero: her slab lifts, ink edge and an orange ring inside it */
+.board .cell.is-current { transform: translateY(-4px); }
+.board .cell.is-current .face { stroke: var(--line); stroke-width: 3.6; }
+.board .face-ring { fill: none; stroke: #E0A33A; stroke-width: 2; pointer-events: none; }
+.board .cell.is-hover:not(.is-current) { transform: translateY(-4px); }
+.board .cell { transition: transform 0.15s; }
+/* 3 · her voice: a paper pill with a tail, "למה?" at its end */
+.say-words { display: inline-flex; align-items: baseline; gap: 10px; font-size: 28px !important; font-weight: 500; background: #FBF9F4; padding: 10px 22px 12px; border-radius: 26px; }
+.say-tip { border-top-color: #FBF9F4; }
+.say-why { font-size: 20px; padding: 2px 12px; }
+
+/* 5 · squares: no numbers; the go-back arrow larger, deeper red */
+.board .cell-n { display: none; }
+.board .cell-penalty { width: 30px; height: 30px; }
+.board .cell-penalty path { stroke: #A8434F; stroke-width: 2.4; fill: none; }
+.board .cell-dots { display: none; }
+/* 6 · a chosen layer: its squares lift and carry one disc; other walk squares fade; the drawings stay */
+.board .cell-disc { display: block; width: 17px; height: 17px; margin: 0 auto; border-radius: 50%; background: var(--lc); outline: 1.5px solid #5B5752; }
+.board.has-layer .cell.in-layer { transform: translateY(-4px); }
+.board.has-layer .cell-walk, .board.has-layer .cell-square:not(.in-layer) { opacity: 0.35; }
+.board.has-layer .vignette, .board.has-layer .vignette:not(.in-layer) { opacity: 1; filter: none; }
+/* 7 · two clock times only, quiet */
+.board .time { font-size: 18px; font-variant-numeric: tabular-nums; fill: #6f6a64; opacity: 1; }
+/* 9 · night and Shabbat: station names at full strength */
+.mode-night .board .cell-station, .mode-shabbat .board .cell-station, .board .cell-station.is-silent { opacity: 1; }
+.mode-night .board .station-name, .mode-shabbat .board .station-name { opacity: 1; }
+
+/* 10 · keyboard focus: a dashed ink ring on the slab; reduced motion: nothing moves (kept last) */
+.board .cell:focus-visible .face { stroke-dasharray: 8 5; stroke-width: 3.6; }
+@media (prefers-reduced-motion: reduce) {
+  .board .cell, .board .cell.is-current, .board .cell.is-hover, .board.has-layer .cell.in-layer { transform: none !important; transition: none !important; }
+  .token, .token image, .marks path, .board .cell { animation: none !important; transition: none !important; }
+}
+.say-fo .say-why { pointer-events: auto; position: relative; z-index: 2; }
+.why, .mode-night .why { color: #2b2624; }
+.mode-night .say-words { background: #4B505C; color: #F2EEE7; }
+.mode-night .say-tip { border-top-color: #4B505C; }
+/* 11 · the history band in the drawings' line */
+.history-band .band-edge { stroke: #5B5752; stroke-width: 73.6; }
+.history-band .band-fill { stroke: #F2C3C6; stroke-width: 70; transform: none; }
+.history-dot { background: #FBE58B; }
+.history-stops button[aria-pressed='true'] .history-dot { background: #E0A33A; color: #2b2624; }
+.history-dot { border-color: #5B5752; }

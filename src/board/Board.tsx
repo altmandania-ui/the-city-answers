@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { cells, data, stationById, type Board as BoardState, type Cell, type Direction, type Mode } from '../data'
 import { grain, misregistration } from '../theme'
 import { EditHandles } from './EditHandles'
@@ -50,8 +50,9 @@ type Props = {
   layout: Layout
   board: BoardState
   current: number
-  /** the rest of what is said about a square, opened by clicking the child's square again */
-  more?: (i: number) => React.ReactNode
+  /** "למה?" at the end of the child's sentence opens the note line for her square */
+  onWhy?: () => void
+  whyOpen?: boolean
   onSelect: (i: number) => void
   /** squares where today stopped the child on this walk: a red chalk mark stays */
   marks?: Set<number>
@@ -69,7 +70,7 @@ type Props = {
   onPlace?: (id: string) => void
 }
 
-export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, onPlace, more, marks, held }: Props) {
+export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, onPlace, onWhy, whyOpen, marks, held }: Props) {
   const placeLabel = (i: number) => {
     const c = cells[i]
     return c.kind === 'station' ? stationById.get(c.stationId)?.name : c.kind === 'square' ? `משבצת ${c.number}` : ''
@@ -96,26 +97,16 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   const layerColour = layer ? `var(--${data.layers.find((l) => l.id === layer)?.colour})` : undefined
   const [dragging, setDragging] = useState(false)
   const placed = useMemo(() => placeBoard(layout, cells, dragging), [layout, dragging])
-  // the square under the pointer lifts so its words can be read; a click on the child's square opens the rest
+  // hover (and keyboard focus) only lifts a square; only the child speaks, on her own square
   const [hover, setHover] = useState<number | null>(null)
-  const [open, setOpen] = useState(false)
-  const isOpen = open && !!more
-  const focus = isOpen ? current : hover ?? current
-  // the square that was clicked opens when the child gets there
-  const [want, setWant] = useState<number | null>(null)
+  const focus = current
+  // the path is one tab stop: the child's square; when she moves, keyboard focus moves with her
+  const svgRef = useRef<SVGSVGElement>(null)
   useEffect(() => {
-    if (want !== null && current === want) {
-      setOpen(true)
-      setWant(null)
-    } else setOpen(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const el = svgRef.current
+    if (!el || !el.contains(document.activeElement)) return
+    el.querySelector<SVGGElement>(`.cell[data-index="${current}"]`)?.focus()
   }, [current])
-  useEffect(() => setOpen(false), [board])
-  useEffect(() => {
-    const k = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [])
   const [missing, setMissing] = useState<Set<string>>(() => new Set())
   // hand-drawn versions of every shape, computed once per layout
   const sketches = useMemo(
@@ -133,12 +124,13 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   const riso = grain.opacity > 0 ? `url(#riso-${layout.name})` : undefined
   const shift = (k: keyof typeof misregistration) => `translate(${misregistration[k][0]} ${misregistration[k][1]})`
   const token = placed.cells[current]
-  const tokenSize = layout.name === 'wide' ? 92 : 72
+  const FIG_H = layout.name === 'wide' ? 108 : 90
   // the token stands on the upper edge of its square, so the square's text stays readable
   const tokenAt = token
     ? (() => {
         const n = token.normal.y > 0 ? { x: -token.normal.x, y: -token.normal.y } : token.normal
-        const k = layout.band * 0.42
+        // her feet on the upper part of her slab, clear of the station's name
+        const k = layout.band * 0.2
         return { x: token.center.x + n.x * k, y: token.center.y + n.y * k }
       })()
     : { x: 0, y: 0 }
@@ -152,7 +144,8 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
 
   return (
     <svg
-      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}${isOpen ? ' has-focus' : ''}`}
+      ref={svgRef}
+      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}`}
       style={layerColour ? { ['--lc' as string]: layerColour } : undefined}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       role="group"
@@ -202,7 +195,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
           const isCurrent = pc.index === current
           // station squares on a straight horizontal run put the badge beside the name; elsewhere above it
           const sideBySide = layout.name === 'wide' && Math.abs(pc.tangent.x) > 0.8
-          const cls = ['cell', `cell-${cell.kind}`, isCurrent && 'is-current', cell.kind === 'square' && !text && 'is-empty', sideBySide && 'is-side', inLayer(pc.index) && 'in-layer', faded(pc.index) && 'is-faded', m === 'night' && Math.abs(pc.index - current) <= 1 && 'is-lit', m !== 'weekday' && SILENT[m](cell) && 'is-silent', cell.kind === 'square' && `chalk-${cell.number % 4}`, marks?.has(pc.index) && 'is-marked', focus === pc.index && 'is-focus']
+          const cls = ['cell', `cell-${cell.kind}`, isCurrent && 'is-current', cell.kind === 'square' && !text && 'is-empty', sideBySide && 'is-side', inLayer(pc.index) && 'in-layer', faded(pc.index) && 'is-faded', m === 'night' && Math.abs(pc.index - current) <= 1 && 'is-lit', m !== 'weekday' && SILENT[m](cell) && 'is-silent', cell.kind === 'square' && `chalk-${cell.number % 4}`, marks?.has(pc.index) && 'is-marked', hover === pc.index && 'is-hover']
             .filter(Boolean)
             .join(' ')
           const fs = cell.kind === 'station' ? (sideBySide ? fitFont(text, pc.text.w - 50, pc.text.h - 8, 40, 0.62, 0) : fitFont(text, pc.text.w - 10, pc.text.h - 34, layout.name === 'wide' ? 32 : 40, 0.62, 0)) : fitFont(text, pc.text.w - 4, pc.text.h - 14, 23)
@@ -211,24 +204,26 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
               key={`${board}-${cell.id}`}
               className={cls}
               role="button"
-              tabIndex={0}
+              tabIndex={pc.index === current ? 0 : -1}
+              data-index={pc.index}
               aria-current={isCurrent ? 'step' : undefined}
               style={{ ['--d' as string]: `${pc.index * 28}ms` }}
-              onClick={() => {
-                if (pc.index === current) setOpen((o) => !o)
-                else {
-                  setOpen(false)
-                  setWant(pc.index)
-                  onSelect(pc.index)
-                }
-              }}
+              onClick={() => onSelect(pc.index)}
               onMouseEnter={() => setHover(pc.index)}
+              onFocus={() => setHover(pc.index)}
+              onBlur={() => setHover((h) => (h === pc.index ? null : h))}
               onMouseLeave={() => setHover((h) => (h === pc.index ? null : h))}
               onKeyDown={onKey(pc.index)}
             >
               {/* invisible exact shape for clicks and the focus ring; the drawn shape is wobbly */}
               <polygon className="hit" points={pc.points.map((p) => `${p.x},${p.y}`).join(' ')} />
               <polygon className="face" points={pc.points.map((p) => `${p.x},${p.y}`).join(' ')} />
+              {isCurrent && (
+                <polygon
+                  className="face-ring"
+                  points={pc.points.map((p) => `${pc.center.x + (p.x - pc.center.x) * 0.9},${pc.center.y + (p.y - pc.center.y) * 0.88}`).join(' ')}
+                />
+              )}
               {m === 'shabbat' && sketches.chalk[pc.index] && <path className="chalk" d={sketches.chalk[pc.index]!} aria-hidden="true" />}
               <path className="line" d={sketches.cells[pc.index].line} style={{ ['--lw' as string]: 1.5 + ((pc.index * 7) % 5) * 0.15 }} />
               <foreignObject x={pc.text.x} y={pc.text.y} width={pc.text.w} height={pc.text.h}>
@@ -255,7 +250,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                           </svg>
                         </>
                       ) : (
-                        <span className="cell-n">{cell.number}</span>
+                        <span className="visually-hidden">{cell.number}</span>
                       )}
                       {text && <span className="visually-hidden">: </span>}
                       {text && (
@@ -263,16 +258,14 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                       )}
                       {/* pictures instead of words: a back arrow where today sends the child back, the layer colours where the city answers */}
                       {board === 'today' && cell.kind === 'square' && cell.penalty && (
-                        <svg className="cell-penalty" viewBox="0 0 24 24" aria-label="עצירה">
+                        <svg className="cell-penalty" viewBox="0 0 24 24" role="img" aria-label="עצירה">
                           <path d="M 5 12 A 7 7 0 1 0 8 6.5 M 8 2 V 6.5 H 12.5" />
                         </svg>
                       )}
-                      {board === 'responsive' && cell.kind === 'square' && text && cell.layerIds.length > 0 && (
-                        <span className="cell-dots" aria-hidden="true">
-                          {cell.layerIds.map((id) => (
-                            <i key={id} style={{ background: `var(--${data.layers.find((l) => l.id === id)?.colour})` }} />
-                          ))}
-                        </span>
+                      {/* the chosen layer: one disc on each of its squares; nothing by default */}
+                      {board === 'responsive' && layer && inLayer(pc.index) && <span className="cell-disc" aria-hidden="true" />}
+                      {board === 'responsive' && cell.kind === 'square' && cell.layerIds.length > 0 && (
+                        <span className="visually-hidden">{cell.layerIds.map((id) => data.layers.find((l) => l.id === id)?.name).join(', ')}</span>
                       )}
                     </>
                   )}
@@ -347,15 +340,14 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
 
       {/* the clock times are a weekday morning; other modes hide them */}
       <g className="times" aria-hidden="true" display={m === 'weekday' ? undefined : 'none'}>
-        {placed.times.map((t, i) => (
+        {placed.times.map((t, i) => (i !== 0 && i !== placed.times.length - 1) ? null : (
           <text
-            opacity={Math.hypot(t.box.x + t.box.w / 2 - tokenAt.x, t.box.y + t.box.h / 2 - tokenAt.y) < 90 ? 0.15 : undefined}
             key={t.time}
+            style={Math.hypot(t.box.x + t.box.w / 2 - tokenAt.x, t.box.y + t.box.h / 2 - tokenAt.y) < 120 ? { opacity: 0 } : undefined}
             x={t.box.x + t.box.w / 2}
             y={t.box.y + t.box.h * 0.78}
             textAnchor="middle"
             className="time"
-            transform={`rotate(${[-4, 3, -2, 4, -3][i % 5]} ${t.box.x + t.box.w / 2} ${t.box.y + t.box.h / 2})`}
           >
             {t.time}
           </text>
@@ -369,32 +361,39 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         <g className={`token${held ? ' is-held' : ''}`} style={{ transform: `translate(${tokenAt.x}px, ${tokenAt.y}px)` }} aria-hidden="true">
           <image
             href={`${ILLUSTRATIONS}child-catalog.svg`}
-            x={-tokenSize * 0.3}
-            y={-tokenSize * 1.62}
-            width={tokenSize * 0.6}
-            height={tokenSize * 1.7}
+            x={-FIG_H * 0.16}
+            y={-FIG_H * 0.92}
+            width={FIG_H * 0.32}
+            height={FIG_H}
           />
         </g>
       )}
 
-      {/* the square in focus says its sentence on a paper pill, like a name on a map; opened, it adds its sources and its place */}
-      {focus !== null && !dragging && (() => {
-        const pc = placed.cells[focus]
+      {/* only the child speaks: her square's sentence on a paper pill above her head, "למה?" at its end */}
+      {!dragging && (() => {
+        const pc = placed.cells[current]
         const c = pc.cell
         const st = c.kind === 'walk' ? null : stationById.get(c.stationId)
-        const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' && board === 'today' ? st?.childExperience : ''
-        if (!isOpen && !words) return null
-        const W = 620
-        const H = 300
-        const anchor = focus === current ? { x: tokenAt.x, y: tokenAt.y - tokenSize * 1.68 } : { x: pc.center.x, y: pc.center.y - layout.band * 0.5 }
+        const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' ? (board === 'today' ? st?.childExperience : '') : ''
+        const hasWhy = !!onWhy && c.kind !== 'walk'
+        if (!words && !hasWhy) return null
+        const W = 640
+        const H = 220
+        const anchor = { x: tokenAt.x, y: tokenAt.y - FIG_H * 0.95 }
         const x = Math.max(4, Math.min(layout.width - W - 4, anchor.x - W / 2))
         const y = Math.max(-40, anchor.y - H)
         return (
           <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
-            <div className={`say${isOpen ? ' is-open' : ''}${focus === current ? ' is-child' : ''}`} style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
-              {isOpen && <span className="say-more">{more!(focus)}</span>}
-              {words && <span className="say-words">{words}</span>}
-              {words && <span className="say-tip" aria-hidden="true" />}
+            <div className="say is-child" style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
+              <span className="say-words" aria-live="polite">
+                {words}
+                {hasWhy && (
+                  <button type="button" className="why say-why" aria-expanded={!!whyOpen} onClick={onWhy}>
+                    למה?
+                  </button>
+                )}
+              </span>
+              <span className="say-tip" aria-hidden="true" />
             </div>
           </foreignObject>
         )

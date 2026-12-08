@@ -2,7 +2,7 @@
 //   the name · one leading sentence · the ideas as pills · and, quiet at the bottom, the full text with its sources.
 // Every word is Aya's: the lead and the pills are selected from her text (sentences, list items), never rewritten;
 // the [tags] leave the reading text and wait, with the full text, behind "המלא ומקורות".
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { SourceList, tagsIn } from './Sources'
 
 /** Aya's text without its [tags], for reading */
@@ -14,7 +14,7 @@ export const firstSentence = (t = '') => {
   return (m ? m[0] : u).trim()
 }
 
-export function Note({ title, lead, pills, full, tags }: { title: string; lead?: string[]; pills?: string[]; full?: string[]; tags: string[] }) {
+export function Note({ title, lead, pills, full, tags, action }: { title: string; lead?: string[]; pills?: string[]; full?: string[]; tags: string[]; action?: ReactNode }) {
   const [more, setMore] = useState(false)
   const allTags = [...new Set([...tags, ...(full ?? []).flatMap(tagsIn)])]
   return (
@@ -34,6 +34,7 @@ export function Note({ title, lead, pills, full, tags }: { title: string; lead?:
           ))}
         </span>
       )}
+      {action}
       {(full?.length || allTags.length > 0) && (
         <button type="button" className="note-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
           {more ? 'פחות' : 'המלא ומקורות'}

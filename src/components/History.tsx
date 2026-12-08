@@ -25,7 +25,7 @@ function usePath() {
   }, [])
 }
 
-export function History({ onBack }: { onBack: () => void }) {
+export function History() {
   const d = usePath()
   const [open, setOpen] = useState(0)
   const s = stamps[open]
@@ -40,9 +40,6 @@ export function History({ onBack }: { onBack: () => void }) {
         <h2 id="history-title" className="display">
           איך הגענו לכאן
         </h2>
-        <button type="button" className="btn" onClick={onBack}>
-          חזרה ללוח
-        </button>
       </div>
 
       <div className="history-path">

@@ -3,8 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
-import { NotePill } from './components/NotePill'
-import { SourceList, tagsIn } from './components/Sources'
+import { tagsIn } from './components/Sources'
 import { Note, firstSentence, untag } from './components/Note'
 import { LayerChips } from './components/Layers'
 import { History } from './components/History'
@@ -62,13 +61,16 @@ export default function App() {
   }
   const shownDirection: Direction = board === 'today' ? 'both' : direction
   const shownMode: Mode = board === 'today' ? 'weekday' : mode
-  useEffect(() => applyPalette(shownMode === 'night' ? night : shownMode === 'shabbat' ? shabbat : day), [shownMode])
   const [current, setCurrent] = useState(0)
   const [layer, setLayer] = useState<string | null>(null)
   const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map'>(() =>
     location.hash === '#history' ? 'history' : location.hash === '#catalog' || location.hash === '#details' ? 'catalog' : location.hash === '#map' || location.hash === '#gate' ? 'map' : 'board',
   )
   // the place whose details are open (a drawing that was clicked)
+  // night and Shabbat colour only the board; every other page keeps the day paper
+  useEffect(() => applyPalette(view === 'board' && shownMode === 'night' ? night : view === 'board' && shownMode === 'shabbat' ? shabbat : day), [shownMode, view])
+  // one note at a time, in one place: the time mode, the direction, the layer, or the child's square
+  const [note, setNote] = useState<'mode' | 'dir' | 'layer' | 'square' | null>(null)
   const [place, setPlace] = useState<string | null>(null)
   // the details catalog: which tab, which item is open, which map code it is filtered by
   const [catalogTab, setCatalogTab] = useState<'iso' | 'places'>('iso')
@@ -154,7 +156,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return
       if (view !== 'board') return
-      if (e.key === 'Escape' && place) setPlace(null)
+      if (e.key === 'Escape' && note) setNote(null)
+      else if (e.key === 'Escape' && place) setPlace(null)
       else if (e.key === 'Escape' && layer) setLayer(null)
       else if (e.key === 'ArrowLeft') go(current + 1)
       else if (e.key === 'ArrowRight') go(current - 1)
@@ -163,7 +166,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [current, go, layer, place, view])
+  }, [current, go, layer, note, place, view])
 
   // On the phone the board scrolls: keep the token in view.
   const lastScrolled = useRef(current)
@@ -180,6 +183,63 @@ export default function App() {
     const top = window.scrollY + r.top + r.height / 2 - cardTop / 2
     window.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }, [current, isNarrow])
+
+  useEffect(() => setNote(null), [board, shownMode, shownDirection, layer, current, view])
+  const noteContent = (() => {
+    if (note === 'mode' && shownMode !== 'weekday')
+      return (
+        <Note
+          title={MODES.find((md) => md.id === shownMode)!.label}
+          lead={[untag(data.timeModes.rule.split(':')[1]?.split('.')[0] ?? '') + '.', firstSentence(data.timeModes[shownMode])]}
+          full={[data.timeModes.rule, data.timeModes[shownMode]]}
+          tags={[]}
+        />
+      )
+    if (note === 'dir' && shownDirection !== 'both') {
+      const sc = data.scenarios.find((x) => x.id === shownDirection)!
+      const [body, ideas] = sc.description.split('הרעיונות:')
+      return (
+        <Note
+          title={sc.name}
+          lead={[firstSentence(body)]}
+          pills={ideas ? untag(ideas).replace(/\.$/, '').split(/,\s*/).map((x) => x.replace(/^ו(?=ה)/, '').trim()) : undefined}
+          full={[sc.description]}
+          tags={[]}
+        />
+      )
+    }
+    if (note === 'layer' && layer) {
+      const l = data.layers.find((x) => x.id === layer)!
+      const list = l.whatCityDoes.includes(';')
+      return (
+        <Note
+          title={l.name}
+          lead={list ? [] : [l.whatCityDoes]}
+          pills={list ? l.whatCityDoes.split(/;\s*/) : l.ideas.split(/,\s*/)}
+          full={list ? [`רעיונות: ${l.ideas}`] : []}
+          tags={l.basis.map((b) => b.source)}
+        />
+      )
+    }
+    if (note === 'square') {
+      const c = cells[current]
+      if (c.kind === 'walk') return null
+      const st = data.stations.find((x) => x.id === c.stationId)
+      const step = c.kind === 'square' ? data.scenarios.find((x) => x.id === c.step?.[0])?.steps.find((x) => x.n === Number(c.step?.slice(1))) : undefined
+      const tags = c.kind === 'square' ? c.sources : st ? [...st.sources, ...tagsIn(st.sourceNote ?? '')] : []
+      const action = c.vignette ? (
+        <button type="button" className="note-chip is-action" onClick={() => { setCatalogTab('places'); setView('catalog') }}>
+          המקום בפרטים
+        </button>
+      ) : null
+      if (c.kind === 'station' && st)
+        return <Note title={st.name} lead={[board === 'today' ? st.today : '']} full={st.sourceNote ? [st.sourceNote] : []} tags={tags} action={action} />
+      if (board === 'responsive' && step)
+        return <Note title={untag(step.title).replace(/\.$/, '')} lead={[firstSentence(step.whatHappens)]} full={step.why.map((w) => w.text)} tags={tags} action={action} />
+      return <Note title={st?.name ?? ''} full={[]} tags={tags} action={action} />
+    }
+    return null
+  })()
 
   return (
     <div className={`app is-${board} mode-${shownMode}`}>
@@ -209,32 +269,13 @@ export default function App() {
           ))}
         </nav>
         {view === 'board' && (
-          <div className="board-controls">
-        <div className="board-toggle" role="group" aria-label="איזה לוח">
-          <button type="button" aria-pressed={board === 'today'} onClick={() => setBoard('today')}>
-            היום
-          </button>
-          <button type="button" aria-pressed={board === 'responsive'} onClick={() => setBoard('responsive')}>
-            העיר עונה
-          </button>
-        </div>
-        {board === 'responsive' && <div className="mode-tabs" role="group" aria-label="מתי">
-          {MODES.map((md) => (
-            <button key={md.id} type="button" title={md.id === 'weekday' ? undefined : plain(data.timeModes[md.id])} aria-pressed={shownMode === md.id && board === 'responsive'} onClick={() => setMode(md.id)}>
-              {md.label}
+          <div className="board-toggle" role="group" aria-label="איזה לוח">
+            <button type="button" aria-pressed={board === 'today'} onClick={() => setBoard('today')}>
+              היום
             </button>
-          ))}
-          {shownMode !== 'weekday' && (
-            <NotePill label="למה?">
-              <Note
-                title={MODES.find((md) => md.id === shownMode)!.label}
-                lead={[untag(data.timeModes.rule.split(':')[1]?.split('.')[0] ?? '') + '.', firstSentence(data.timeModes[shownMode])]}
-                full={[data.timeModes.rule, data.timeModes[shownMode]]}
-                tags={[]}
-              />
-            </NotePill>
-          )}
-        </div>}
+            <button type="button" aria-pressed={board === 'responsive'} onClick={() => setBoard('responsive')}>
+              העיר עונה
+            </button>
           </div>
         )}
       </header>
@@ -250,7 +291,7 @@ export default function App() {
         />
       ) : view === 'history' ? (
         <main className="stage stage-history">
-          <History onBack={() => setView('board')} />
+          <History />
         </main>
       ) : view === 'catalog' ? (
         <main className="stage stage-catalog is-full">
@@ -306,74 +347,37 @@ export default function App() {
               onReset={() => setPath(builtInPaths[base.name])}
             />
           )}
-          {board === 'responsive' && <div className="direction-filter" role="group" aria-label="כיוון">
-            <span className="row-label" aria-hidden="true">
-              כיוון
-            </span>
-            {DIRECTIONS.map((d) => (
-              <button key={d.id} type="button" title={plain(data.scenarios.find((s) => s.id === d.id)?.description)} aria-pressed={shownDirection === d.id} onClick={() => setDirection(d.id)}>
-                {d.label}
-              </button>
-            ))}
-            {shownDirection !== 'both' && (
-              <NotePill label="למה?">
-                {(() => {
-                  const sc = data.scenarios.find((x) => x.id === shownDirection)!
-                  const [body, ideas] = sc.description.split('הרעיונות:')
-                  return (
-                    <Note
-                      title={sc.name}
-                      lead={[firstSentence(body)]}
-                      pills={ideas ? untag(ideas).replace(/\.$/, '').split(/,\s*/).map((x) => x.replace(/^ו(?=ה)/, '').trim()) : undefined}
-                      full={[sc.description]}
-                      tags={[]}
-                    />
-                  )
-                })()}
-              </NotePill>
-            )}
-          </div>}
-          <div className="layer-row">
-            <span className="row-label" aria-hidden="true">
-              שכבות
-            </span>
-            <LayerChips active={layer} onChange={setLayer} />
-            {layer && (() => {
-              const l = data.layers.find((x) => x.id === layer)!
-              return (
-                <NotePill label="למה?">
-                  <Note
-                    title={l.name}
-                    lead={l.whatCityDoes.includes(';') ? [] : [l.whatCityDoes]}
-                    pills={l.whatCityDoes.includes(';') ? l.whatCityDoes.split(/;\s*/) : l.ideas.split(/,\s*/)}
-                    full={l.whatCityDoes.includes(';') ? [`רעיונות: ${l.ideas}`] : []}
-                    tags={l.basis.map((b) => b.source)}
-                  />
-                </NotePill>
-              )
-            })()}
+          <div className="controls" aria-hidden={board === 'today' || undefined} {...(board === 'today' ? { inert: true } : {})}>
+            <div className="controls-row">
+              <div className="mode-tabs" role="group" aria-label="מתי">
+                {MODES.map((md) => (
+                  <button key={md.id} type="button" aria-pressed={shownMode === md.id} onClick={() => setMode(md.id)}>
+                    {md.label}
+                  </button>
+                ))}
+                {shownMode !== 'weekday' && <Why on={note === 'mode'} onClick={() => setNote(note === 'mode' ? null : 'mode')} />}
+              </div>
+              <div className="direction-filter" role="group" aria-label="כיוון">
+                {DIRECTIONS.map((d) => (
+                  <button key={d.id} type="button" aria-pressed={shownDirection === d.id} onClick={() => setDirection(d.id)}>
+                    {d.label}
+                  </button>
+                ))}
+                {shownDirection !== 'both' && <Why on={note === 'dir'} onClick={() => setNote(note === 'dir' ? null : 'dir')} />}
+              </div>
+            </div>
+            <div className="controls-row">
+              <LayerChips active={layer} onChange={setLayer} />
+              {layer && <Why on={note === 'layer'} onClick={() => setNote(note === 'layer' ? null : 'layer')} />}
+            </div>
+          </div>
+          {/* one note line, the same place for every "למה?" */}
+          <div className="note-line" aria-live="polite">
+            {noteContent}
           </div>
           <Board layout={layout} board={board} current={current} onSelect={walkTo} marks={marks} held={held} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={(id) => go(placeById.get(id)!.cellIndex)}
-            more={(i) => {
-              const c = cells[i]
-              const st = c.kind === 'walk' ? null : data.stations.find((x) => x.id === c.stationId)
-              const tags = c.kind === 'square' ? c.sources : c.kind === 'station' && st ? [...st.sources, ...tagsIn(st.sourceNote ?? '')] : []
-              const placeId = c.kind !== 'walk' ? c.vignette : null
-              return (
-                <>
-                  {tags.length > 0 && (
-                    <NotePill label={`מקורות (${tags.length})`}>
-                      <SourceList tags={tags} />
-                    </NotePill>
-                  )}
-                  {placeId && (
-                    <button type="button" className="pill" onClick={() => { setCatalogTab('places'); setView('catalog') }}>
-                      המקום בפרטים
-                    </button>
-                  )}
-                </>
-              )
-            }}
+            onWhy={() => setNote(note === 'square' ? null : 'square')}
+            whyOpen={note === 'square'}
           />
         </div>
       </main>
@@ -382,7 +386,12 @@ export default function App() {
   )
 }
 
-/** a text for a tooltip: the same words, without the source tags in square brackets */
-function plain(t?: string) {
-  return t ? t.replace(/\s*\[[^\]]*\]/g, '').trim() : undefined
+/** the one "למה?" button: the same pill everywhere */
+function Why({ on, onClick }: { on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="why" aria-expanded={on} onClick={onClick}>
+      למה?
+    </button>
+  )
 }
+
