@@ -2,10 +2,10 @@
    To swap: put files in public/fonts, add @font-face here, and change these three variables.
    Colours come from src/theme.ts. */
 :root {
-  --font-display: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif; /* Ploni, the font of the Figma frames; Heebo where it is not installed */
+  --font-display: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
   /* one text font for everything that is not a title */
-  --font-hand: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
-  --font-text: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
+  --font-hand: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
+  --font-text: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
   --tap: 44px;
   --line: 1.6px;
 }
@@ -1395,7 +1395,7 @@ button {
 /* ---------- map frames (from Figma: "מפה · הדרך לבית הספר" and "השער · תקריב") ---------- */
 :root {
   /* the frames are set in Ploni; if it is not installed, a plain Hebrew sans stands in */
-  --font-map: 'Ploni ML v2 AAA', 'Ploni AAA', 'Ploni', 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
+  --font-map: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
 }
 .stage-map {
   align-items: start;
@@ -2484,3 +2484,23 @@ b, strong, th { font-weight: 500; }
 .iso-detail .iso-big img { max-height: calc(100vh - 340px); width: 100%; object-fit: contain; }
 .iso-detail-info { display: grid; gap: 1.2rem; }
 .iso-detail .step-nav { justify-content: start; gap: 1.2rem; }
+
+/* the numbered list sits beside its drawing, as on the Figma sheet: no separate panel, no repeated title */
+.sheet-row { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 2rem; align-items: start; }
+.sheet-row .sheet-card { padding: 0; border: 0; background: none; margin-top: 7.5rem; }
+.sheet-row .sheet-card .card-head { display: none; }
+/* an opened place fills the page: its drawings (2×2) on one side, what is there on the other */
+.catalog-main .place-card { padding: 0; border: 0; background: none; }
+.catalog-main .place-card .card-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 2.5rem; align-content: start; max-height: none; overflow: visible; }
+.catalog-main .place-card .card-body > * { grid-column: 2; }
+.catalog-main .place-card .place-states { grid-column: 1; grid-row: 1 / span 30; grid-template-columns: 1fr 1fr; align-self: start; }
+.catalog-main .place-card .place-states img { max-height: 210px; width: 100%; object-fit: contain; }
+.catalog-main .place-card .step-nav { justify-content: start; }
+.catalog-main .place-card .card-body { row-gap: 0; }
+.catalog-main .place-card .card-body > * { margin: 0 0 0.6rem; }
+.catalog-main .place-card .step-nav { display: none; }
+.iso-back { margin-bottom: 0.4rem; }
+.place-card > .iso-back { display: none; }
+.catalog-main .place-card > .iso-back { display: inline; }
+.catalog-main .place-card .place-states img { max-height: 180px; }
+.catalog-main .place-card .card-station { display: none; }

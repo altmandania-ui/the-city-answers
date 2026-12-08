@@ -56,6 +56,9 @@ export function PlaceCard({ id, onSelect, onClose }: { id: string; onSelect: (i:
 
   return (
     <section className="card place-card" aria-labelledby="place-title">
+      <button type="button" className="iso-back" onClick={onClose}>
+        כל המקומות
+      </button>
       <div className="card-head">
         <p className="card-station">פרטים</p>
         <h2 id="place-title" className="display">

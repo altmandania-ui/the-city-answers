@@ -197,7 +197,7 @@ export default function App() {
           <History onBack={() => setView('board')} />
         </main>
       ) : view === 'catalog' ? (
-        <main className={`stage stage-catalog${catalogTab === 'iso' ? ' is-full' : ''}`}>
+        <main className="stage stage-catalog is-full">
           <div className="catalog-main">
             <div className="map-tabs catalog-tabs" role="group" aria-label="איזה קטלוג">
               <button type="button" aria-pressed={catalogTab === 'iso'} onClick={() => setCatalogTab('iso')}>
@@ -215,10 +215,26 @@ export default function App() {
             </div>
             {catalogTab === 'iso' && isoOptions && isoOpen ? (
               <DesignOptions item={catalogItems.find((i) => i.n === isoOpen)!} onPick={setIsoOpen} onBack={() => setIsoOptions(false)} />
-            ) : catalogTab === 'sheet' ? (
-              <DetailSheet sheet={detailsSheet} detail={sheetDetail} onDetail={setSheetDetail} mark={sheetMark} onMark={setSheetMark} />
-            ) : catalogTab === 'vignettes' ? (
-              <DetailSheet sheet={vignettesSheet} detail={vigDetail} onDetail={setVigDetail} mark={vigMark} onMark={setVigMark} />
+            ) : catalogTab === 'sheet' || catalogTab === 'vignettes' ? (
+              <div className="sheet-row">
+                {catalogTab === 'sheet' ? (
+                  <DetailSheet sheet={detailsSheet} detail={sheetDetail} onDetail={setSheetDetail} mark={sheetMark} onMark={setSheetMark} />
+                ) : (
+                  <DetailSheet sheet={vignettesSheet} detail={vigDetail} onDetail={setVigDetail} mark={vigMark} onMark={setVigMark} />
+                )}
+            <DetailCard
+              sheet={catalogTab === 'sheet' ? detailsSheet : vignettesSheet}
+              detail={catalogTab === 'sheet' ? sheetDetail : vigDetail}
+              mark={catalogTab === 'sheet' ? sheetMark : vigMark}
+              onMark={catalogTab === 'sheet' ? setSheetMark : setVigMark}
+              onOpenCatalog={(n) => {
+                setIsoOptions(false)
+                setIsoFilter(null)
+                setIsoOpen(n)
+                setCatalogTab('iso')
+              }}
+            />
+              </div>
             ) : catalogTab === 'iso' ? (
               isoOpen ? (
                 <IsoCard
@@ -238,24 +254,7 @@ export default function App() {
               ) : (
                 <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
               )
-            ) : (
-              <Catalog active={place} onOpen={setPlace} />
-            )}
-          </div>
-          {catalogTab === 'sheet' || catalogTab === 'vignettes' ? (
-            <DetailCard
-              sheet={catalogTab === 'sheet' ? detailsSheet : vignettesSheet}
-              detail={catalogTab === 'sheet' ? sheetDetail : vigDetail}
-              mark={catalogTab === 'sheet' ? sheetMark : vigMark}
-              onMark={catalogTab === 'sheet' ? setSheetMark : setVigMark}
-              onOpenCatalog={(n) => {
-                setIsoOptions(false)
-                setIsoFilter(null)
-                setIsoOpen(n)
-                setCatalogTab('iso')
-              }}
-            />
-          ) : catalogTab === 'iso' ? null : place ? (
+            ) : place ? (
             <PlaceCard
               id={place}
               onSelect={(i) => {
@@ -265,11 +264,10 @@ export default function App() {
               }}
               onClose={() => setPlace(null)}
             />
-          ) : (
-            <section className="card">
-              <p className="muted">בחרו מקום מהקטלוג כדי לראות את הפרטים שלו.</p>
-            </section>
-          )}
+            ) : (
+              <Catalog active={place} onOpen={setPlace} />
+            )}
+          </div>
         </main>
       ) : (
       <main className="stage">
