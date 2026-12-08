@@ -20,6 +20,7 @@ LIT = ('#FFF2B3', '#FBE58B', '#F0CF5A')
 RED = '#DC7880'
 
 C30, S30 = math.cos(math.radians(30)), 0.5
+THIN = 0.55  # line weight on the board, to sit with the catalog's own drawings
 
 
 class Pic:
@@ -31,6 +32,7 @@ class Pic:
         return ((x - y) * C30, (x + y) * S30 - z)
 
     def _poly(self, pts, fill, stroke=True, dash=None, sw=1.0, op=1):
+        sw = sw * THIN
         d = ' '.join(f'{a:.2f},{b:.2f}' for a, b in pts)
         st = f' stroke="{self.pal["ink"]}" stroke-width="{sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round"' if stroke else ''
         if dash:
@@ -68,7 +70,7 @@ class Pic:
         self.box(x - 0.6, y - 0.6, 0, 1.2, 1.2, h - r * 0.6, (self.pal['side'], self.pal['side'], self.pal['side']))
         cx, cy = self.P(x, y, h)
         rr = r * 1.15
-        self.items.append((f'<ellipse cx="{cx:.2f}" cy="{cy:.2f}" rx="{rr:.2f}" ry="{rr * 0.86:.2f}" fill="{GREEN[1] if self.pal is DAY else "#4F6656"}" stroke="{self.pal["ink"]}" stroke-width="1" vector-effect="non-scaling-stroke"/>',
+        self.items.append((f'<ellipse cx="{cx:.2f}" cy="{cy:.2f}" rx="{rr:.2f}" ry="{rr * 0.86:.2f}" fill="{GREEN[1] if self.pal is DAY else "#4F6656"}" stroke="{self.pal["ink"]}" stroke-width="{0.55}" vector-effect="non-scaling-stroke"/>',
                            [(cx - rr, cy - rr), (cx + rr, cy + rr)]))
 
     def figure(self, x, y, z, h, adult=False):
@@ -89,6 +91,7 @@ class Pic:
                            f'<rect x="{cx + s * 0.8:.2f}" y="{cy - s * 4:.2f}" width="{s * 0.35:.2f}" height="{s * 4:.2f}"/></g>', [(cx - s, cy - 4 * s), (cx + s, cy + s)]))
 
     def line(self, pts, colour=None, sw=1.4, dash=None):
+        sw = sw * THIN
         d = ' '.join(f'{a:.2f},{b:.2f}' for a, b in (self.P(*p) for p in pts))
         ds = f' stroke-dasharray="{dash}"' if dash else ''
         self.items.append((f'<polyline points="{d}" fill="none" stroke="{colour or self.pal["ink"]}" stroke-width="{sw}" vector-effect="non-scaling-stroke" stroke-linecap="round"{ds}/>',
