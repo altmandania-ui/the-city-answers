@@ -1,6 +1,6 @@
 // The frame "פרטים · קטלוג איזומטרי" (node 101:6346) from the Figma file "פרויקט גמר".
 // Title, subtitle, and each item's number, name and caption are copied exactly from the frame's text layers.
-// The drawings (public/catalog/<n>.webp) are cut from the frame's own render, one per item, in the frame's order.
+// The drawings (public/catalog/<n>.svg) are the frame's "גרפיקה" layer exported as vector, cut into one drawing per item.
 
 export const catalogTitle = 'קטלוג הפרטים'
 export const catalogSubtitle = 'שנים־עשר רגעים בדרך לבית הספר'
@@ -33,7 +33,7 @@ export const catalogItems: CatalogItem[] = raw.map(([n, name, caption]) => ({
   n,
   name,
   caption,
-  image: `catalog/${n}.webp`,
+  image: `catalog/${n}.svg`, // vector, cut from the frame's "גרפיקה" layer
   codes: caption.match(/א\d/g) ?? [],
 }))
 
