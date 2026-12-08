@@ -2504,3 +2504,42 @@ b, strong, th { font-weight: 500; }
 .catalog-main .place-card > .iso-back { display: inline; }
 .catalog-main .place-card .place-states img { max-height: 180px; }
 .catalog-main .place-card .card-station { display: none; }
+
+/* ---------- an opened catalog item: one composed page ---------- */
+.iso-detail { display: grid; grid-template-rows: auto 1fr; gap: 1.2rem; min-height: calc(100vh - 140px); }
+.iso-detail-head { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 1.5rem; padding-bottom: 0.7rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+.iso-detail-head h2 { margin: 0; font-size: 1.6rem; font-weight: 500; }
+.iso-detail-n { color: var(--muted); margin-inline-end: 0.2em; }
+.iso-back { margin: 0; }
+.iso-back::before { content: '› '; text-decoration: none; display: inline-block; }
+.iso-detail-nav { display: flex; align-items: baseline; gap: 0.9rem; font-size: 0.95rem; color: var(--muted); }
+.iso-detail-nav button { padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.25em; }
+.iso-detail-nav button:disabled { color: color-mix(in srgb, var(--ink) 30%, transparent); text-decoration: none; cursor: default; }
+.iso-detail-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 3.5rem; align-items: center; }
+.iso-detail-img { display: block; padding: 0; background: none; border: 0; cursor: zoom-in; }
+.iso-detail-img img { display: block; width: 100%; max-height: calc(100vh - 240px); object-fit: contain; }
+.iso-detail-info { display: grid; gap: 1.8rem; max-width: 27rem; align-content: center; }
+.iso-detail-info .iso-note { font-size: 1.15rem; line-height: 1.5; }
+.iso-detail-block { display: grid; gap: 0.5rem; justify-items: start; }
+.iso-detail-block h3 { margin: 0; font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+.iso-link { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0; font: inherit; font-size: 1rem; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.iso-link span:last-child { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.iso-link:hover span:last-child { text-decoration-color: var(--ink); }
+.iso-detail-info .iso-siblings { display: flex; gap: 1rem; padding: 0; margin: 0; list-style: none; }
+.iso-detail-info .iso-sibling { display: grid; gap: 0.3rem; width: 7.5rem; padding: 0; font: inherit; font-size: 0.85rem; text-align: start; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.iso-detail-info .iso-sibling img { width: 100%; height: 70px; object-fit: contain; }
+.iso-detail-cta { justify-self: start; }
+.iso-back::before { content: '›'; margin-inline-end: 0.35em; }
+.iso-detail-info { font-size: 1.05rem; }
+/* an opened place: the same header as an opened catalog item */
+.catalog-main .place-card { display: grid; gap: 1.2rem; align-content: start; }
+.catalog-main .place-card > .iso-back { justify-self: start; }
+.catalog-main .place-card .card-head { padding-bottom: 0.7rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); display: flex; align-items: baseline; gap: 1rem; }
+.catalog-main .place-card .card-head h2 { font-size: 1.6rem; margin: 0; }
+.catalog-main .place-card .card-body { align-items: start; }
+/* the squares of a place: plain rows with a hairline between them, no dashed boxes */
+.catalog-main .place-squares { display: grid; gap: 0; padding: 0; margin: 0 0 0.6rem; list-style: none; }
+.catalog-main .place-squares .layer-square { width: 100%; padding: 0.6rem 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 0; background: none; }
+.catalog-main .place-squares li:first-child .layer-square { border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.catalog-main .place-squares .layer-square:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.catalog-main .place-card h3 { margin-top: 0.6rem; }

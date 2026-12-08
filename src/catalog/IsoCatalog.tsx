@@ -116,80 +116,78 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, opti
   const siblings = item.codes.flatMap((c) => itemsForCode(c)).filter((x) => x.n !== item.n)
   return (
     <section className="iso-detail" aria-labelledby="iso-card-title">
-      <button type="button" className="iso-back" onClick={() => onOpen(null)}>
-        כל הפרטים
-      </button>
-      <div className="iso-detail-head">
-        <p className="card-station">
-          פרט {item.n} מתוך {catalogItems.length}
-        </p>
+      {/* one line on top: back to the grid, the title, and moving between items */}
+      <header className="iso-detail-head">
+        <button type="button" className="iso-back" onClick={() => onOpen(null)}>
+          כל הפרטים
+        </button>
         <h2 id="iso-card-title" className="display">
-          {item.name}
+          <span className="iso-detail-n">{item.n}</span> {item.name}
         </h2>
-      </div>
-      <div className="iso-detail-body" aria-live="polite">
-        <button type="button" className="iso-big" onClick={() => setBig(true)} aria-label={`הגדלה: ${item.name}`}>
-          <img src={src(item)} alt="" />
-          <span className="iso-zoom">הגדלה</span>
-        </button>
-        <div className="iso-detail-info">
-        {/* the catalog's caption, word for word: map codes become tags, the rest is the note */}
-        {note(item) && <p className="iso-note">{note(item)}</p>}
-        <button type="button" className={`btn opt-open${optionsOpen ? ' is-on' : ''}`} aria-pressed={optionsOpen} onClick={onOptions}>
-          {optionsOpen ? 'סגירת אפשרויות העיצוב' : 'אפשרויות עיצוב: רוחב, מיקום וריצוף'}
-        </button>
-
-        <section className="iso-facts" aria-label="איפה זה במפה">
-          <h3>איפה זה במפה</h3>
-          {item.codes.length ? (
-            item.codes.map((c) => (
-              <button key={c} type="button" className="iso-fact" onClick={() => onShowOnMap(c)}>
-                <span className="code-tag">{c}</span>
-                <span>{placesOnMap(c) === 1 ? 'מקום אחד במפה' : `${placesOnMap(c)} מקומות במפה`}</span>
-                <span className="iso-go">הצגה במפה</span>
-              </button>
-            ))
-          ) : (
-            <p className="muted">לפרט הזה אין סימון א׳ במפה.</p>
-          )}
-          {isGateItem(item) && (
-            <button type="button" className="iso-fact" onClick={onOpenGate}>
-              <span className="code-tag is-gate">שער</span>
-              <span>בתקריב של שער בית הספר</span>
-              <span className="iso-go">לתקריב</span>
-            </button>
-          )}
-        </section>
-
-        {siblings.length > 0 && (
-          <section className="iso-facts" aria-label="עוד פרטים באותו סימון">
-            <h3>עוד באותו סימון</h3>
-            <ul className="iso-siblings">
-              {siblings.map((s) => (
-                <li key={s.n}>
-                  <button type="button" className="iso-sibling" onClick={() => onOpen(s.n)}>
-                    <img src={src(s)} alt="" />
-                    <span>
-                      <b>{s.n}</b> {s.name}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <div className="iso-detail-nav">
+          <button type="button" onClick={() => onOpen(Math.max(1, item.n - 1))} disabled={item.n === 1} aria-label="הפרט הקודם">
+            הקודם
+          </button>
+          <span>
+            {item.n} / {catalogItems.length}
+          </span>
+          <button type="button" onClick={() => onOpen(Math.min(catalogItems.length, item.n + 1))} disabled={item.n === catalogItems.length} aria-label="הפרט הבא">
+            הבא
+          </button>
         </div>
-      </div>
-      <div className="step-nav">
-        <button type="button" className="btn" onClick={() => onOpen(Math.max(1, item.n - 1))} disabled={item.n === 1}>
-          הקודם
+      </header>
+
+      <div className="iso-detail-body" aria-live="polite">
+        <button type="button" className="iso-detail-img" onClick={() => setBig(true)} aria-label={`הגדלה: ${item.name}`}>
+          <img src={src(item)} alt="" />
         </button>
-        <span className="step-count">
-          {item.n} / {catalogItems.length}
-        </span>
-        <button type="button" className="btn" onClick={() => onOpen(Math.min(catalogItems.length, item.n + 1))} disabled={item.n === catalogItems.length}>
-          הבא
-        </button>
+
+        <div className="iso-detail-info">
+          {/* the catalog's caption, word for word: map codes become tags, the rest is the note */}
+          {note(item) && <p className="iso-note">{note(item)}</p>}
+
+          <section className="iso-detail-block" aria-label="איפה זה במפה">
+            <h3>איפה זה במפה</h3>
+            {item.codes.length ? (
+              item.codes.map((c) => (
+                <button key={c} type="button" className="iso-link" onClick={() => onShowOnMap(c)}>
+                  <span className="code-tag">{c}</span>
+                  <span>{placesOnMap(c) === 1 ? 'מקום אחד במפה' : `${placesOnMap(c)} מקומות במפה`}</span>
+                </button>
+              ))
+            ) : (
+              <p className="muted">לפרט הזה אין סימון א׳ במפה.</p>
+            )}
+            {isGateItem(item) && (
+              <button type="button" className="iso-link" onClick={onOpenGate}>
+                <span className="code-tag is-gate">שער</span>
+                <span>בתקריב של שער בית הספר</span>
+              </button>
+            )}
+          </section>
+
+          {siblings.length > 0 && (
+            <section className="iso-detail-block" aria-label="עוד פרטים באותו סימון">
+              <h3>עוד באותו סימון</h3>
+              <ul className="iso-siblings">
+                {siblings.map((s) => (
+                  <li key={s.n}>
+                    <button type="button" className="iso-sibling" onClick={() => onOpen(s.n)}>
+                      <img src={src(s)} alt="" />
+                      <span>
+                        {s.n} {s.name}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <button type="button" className={`btn btn-primary iso-detail-cta${optionsOpen ? ' is-on' : ''}`} aria-pressed={optionsOpen} onClick={onOptions}>
+            {optionsOpen ? 'סגירת אפשרויות העיצוב' : 'אפשרויות עיצוב: רוחב, מיקום וריצוף'}
+          </button>
+        </div>
       </div>
 
       <dialog ref={dialog} className="iso-dialog" aria-label={item.name} onClose={() => setBig(false)} onClick={(e) => e.target === e.currentTarget && setBig(false)}>
