@@ -282,7 +282,7 @@ function keyFor(c: Choice, g: ReturnType<typeof layout>): KeyItem[] {
 const SAY = (free: number) =>
   free >= 2.4 ? 'ילד ומבוגר הולכים זה לצד זה, ויש מקום לעגלה ולמי שעוקף.' : free >= 1.5 ? 'ילד ומבוגר הולכים זה לצד זה, אבל צפוף.' : 'צר: הילד והמבוגר הולכים בטור.'
 
-export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onPick: (n: number) => void; onBack: () => void }) {
+export function DesignOptions({ item, onPick, onBack, compact = false }: { item: CatalogItem; onPick: (n: number) => void; onBack: () => void; compact?: boolean }) {
   const [choices, setChoices] = useState<Record<number, Choice>>({})
   const c: Choice = choices[item.n] ?? { width: STREET.sidewalk, trees: false, place: 'fence', paving: 'bond' }
   const set = (p: Partial<Choice>) => setChoices({ ...choices, [item.n]: { ...c, ...p } })
@@ -294,6 +294,7 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
 
   return (
     <section className="design-options" aria-labelledby="opt-title">
+      {!compact && (
       <div className="opt-head">
         <button type="button" className="btn" onClick={onBack}>
           חזרה לכל הפרטים
@@ -302,6 +303,8 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
           אפשרויות עיצוב: {item.name}
         </h2>
       </div>
+      )}
+      {!compact && (
       <ul className="opt-items" aria-label="בחירת פרט">
         {catalogItems.map((i) => (
           <li key={i.n}>
@@ -311,6 +314,7 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
           </li>
         ))}
       </ul>
+      )}
 
       <div className="opt-body">
         {/* the drawing, with the choices that change it right above it */}

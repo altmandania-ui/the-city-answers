@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Key, SYM } from '../components/Key'
 import { routeMap, gateMap } from '../maps/mapData'
 import { KeyTitle } from '../maps/MapView'
+import { SPECS } from './designSpecs'
 import { catalogCodes, catalogItems, catalogSubtitle, catalogTitle, isGateItem, itemsForCode, type CatalogItem } from './catalogData'
 
 const NONE = 'none'
@@ -23,6 +24,8 @@ type Props = {
 }
 
 const matches = (i: CatalogItem, f: string | null) => f === null || (f === NONE ? i.codes.length === 0 : i.codes.includes(f))
+
+export { src as itemSrc }
 
 export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open' | 'onOpen' | 'filter' | 'onFilter'>) {
   const shown = catalogItems.filter((i) => matches(i, filter)).length
@@ -84,7 +87,7 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
 /** the caption without its map codes: what is left is the catalog's own note about the detail */
 const note = (i: CatalogItem) => i.caption.split(' · ').filter((p) => !/^א\d$/.test(p)).join(' · ')
 
-export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, optionsOpen = false }: Pick<Props, 'open' | 'onOpen' | 'onShowOnMap' | 'onOpenGate' | 'onOptions' | 'optionsOpen'>) {
+export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate }: Pick<Props, 'open' | 'onOpen' | 'onShowOnMap' | 'onOpenGate'>) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [big, setBig] = useState(false)
   const item = open ? catalogItems.find((i) => i.n === open)! : null
@@ -116,27 +119,6 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, opti
   const siblings = item.codes.flatMap((c) => itemsForCode(c)).filter((x) => x.n !== item.n)
   return (
     <section className="iso-detail" aria-labelledby="iso-card-title">
-      {/* one line on top: back to the grid, the title, and moving between items */}
-      <header className="iso-detail-head">
-        <button type="button" className="iso-back" onClick={() => onOpen(null)}>
-          כל הפרטים
-        </button>
-        <h2 id="iso-card-title" className="display">
-          <span className="iso-detail-n">{item.n}</span> {item.name}
-        </h2>
-        <div className="iso-detail-nav">
-          <button type="button" onClick={() => onOpen(Math.max(1, item.n - 1))} disabled={item.n === 1} aria-label="הפרט הקודם">
-            הקודם
-          </button>
-          <span>
-            {item.n} / {catalogItems.length}
-          </span>
-          <button type="button" onClick={() => onOpen(Math.min(catalogItems.length, item.n + 1))} disabled={item.n === catalogItems.length} aria-label="הפרט הבא">
-            הבא
-          </button>
-        </div>
-      </header>
-
       <div className="iso-detail-body" aria-live="polite">
         <button type="button" className="iso-detail-img" onClick={() => setBig(true)} aria-label={`הגדלה: ${item.name}`}>
           <img src={src(item)} alt="" />
@@ -145,6 +127,17 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, opti
         <div className="iso-detail-info">
           {/* the catalog's caption, word for word: map codes become tags, the rest is the note */}
           {note(item) && <p className="iso-note">{note(item)}</p>}
+
+          {SPECS[item.n] && (
+            <section className="iso-detail-block" aria-label="חומרים">
+              <h3>חומרים · מתוך {SPECS[item.n].from}</h3>
+              <ul className="iso-specs">
+                {SPECS[item.n].lines.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="iso-detail-block" aria-label="איפה זה במפה">
             <h3>איפה זה במפה</h3>
@@ -184,9 +177,6 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, opti
             </section>
           )}
 
-          <button type="button" className={`btn btn-primary iso-detail-cta${optionsOpen ? ' is-on' : ''}`} aria-pressed={optionsOpen} onClick={onOptions}>
-            {optionsOpen ? 'סגירת אפשרויות העיצוב' : 'אפשרויות עיצוב: רוחב, מיקום וריצוף'}
-          </button>
         </div>
       </div>
 

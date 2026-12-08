@@ -1,9 +1,5 @@
-import { DetailCard, DetailSheet } from './details/DetailSheet'
+import { ItemView } from './catalog/ItemView'
 import { Key, SYM } from './components/Key'
-import { detailsSheet } from './details/detailsData'
-import { vignettesSheet } from './details/vignettesData'
-import { DesignOptions } from './catalog/DesignOptions'
-import { catalogItems } from './catalog/catalogData'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
@@ -12,7 +8,7 @@ import { Card } from './components/Card'
 import { LayerCard, LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
-import { IsoCard, IsoCatalog } from './catalog/IsoCatalog'
+import { IsoCatalog } from './catalog/IsoCatalog'
 import { Catalog, PlaceCard } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
 import { Rich } from './components/Card'
@@ -76,15 +72,9 @@ export default function App() {
   // the place whose details are open (a drawing that was clicked)
   const [place, setPlace] = useState<string | null>(null)
   // the details catalog: which tab, which item is open, which map code it is filtered by
-  const [catalogTab, setCatalogTab] = useState<'iso' | 'sheet' | 'vignettes' | 'places'>(() => (location.hash === '#details' ? 'sheet' : 'iso'))
-  // "פרטים · 1:20": which of the three details, and which numbered part is marked
-  const [sheetDetail, setSheetDetail] = useState(1)
-  const [sheetMark, setSheetMark] = useState<number | null>(null)
-  // "פרטים · הדמיה": which of the five moments, and which numbered part is marked
-  const [vigDetail, setVigDetail] = useState(1)
-  const [vigMark, setVigMark] = useState<number | null>(null)
-  const [isoOpen, setIsoOpen] = useState<number | null>(null)
-  const [isoOptions, setIsoOptions] = useState(false)
+  const [catalogTab, setCatalogTab] = useState<'iso' | 'places'>('iso')
+  // #details opens the first item, whose 1:20 detail is one click away
+  const [isoOpen, setIsoOpen] = useState<number | null>(() => (location.hash === '#details' ? 1 : null))
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
   // where the map opens when another view sends us there
   const [mapStart, setMapStart] = useState<{ map: 'route' | 'gate'; code: string | null } | null>(null)
@@ -200,52 +190,22 @@ export default function App() {
         <main className="stage stage-catalog is-full">
           <div className="catalog-main">
             <div className="map-tabs catalog-tabs" role="group" aria-label="איזה קטלוג">
-              <button type="button" aria-pressed={catalogTab === 'iso'} onClick={() => setCatalogTab('iso')}>
+              <button type="button" aria-pressed={catalogTab !== 'places'} onClick={() => setCatalogTab('iso')}>
                 קטלוג הפרטים
-              </button>
-              <button type="button" aria-pressed={catalogTab === 'sheet'} onClick={() => setCatalogTab('sheet')}>
-                פרטים 1:20
-              </button>
-              <button type="button" aria-pressed={catalogTab === 'vignettes'} onClick={() => setCatalogTab('vignettes')}>
-                הדמיה וחומרים
               </button>
               <button type="button" aria-pressed={catalogTab === 'places'} onClick={() => setCatalogTab('places')}>
                 המקומות בלוח
               </button>
             </div>
-            {catalogTab === 'iso' && isoOptions && isoOpen ? (
-              <DesignOptions item={catalogItems.find((i) => i.n === isoOpen)!} onPick={setIsoOpen} onBack={() => setIsoOptions(false)} />
-            ) : catalogTab === 'sheet' || catalogTab === 'vignettes' ? (
-              <div className="sheet-row">
-                {catalogTab === 'sheet' ? (
-                  <DetailSheet sheet={detailsSheet} detail={sheetDetail} onDetail={setSheetDetail} mark={sheetMark} onMark={setSheetMark} />
-                ) : (
-                  <DetailSheet sheet={vignettesSheet} detail={vigDetail} onDetail={setVigDetail} mark={vigMark} onMark={setVigMark} />
-                )}
-            <DetailCard
-              sheet={catalogTab === 'sheet' ? detailsSheet : vignettesSheet}
-              detail={catalogTab === 'sheet' ? sheetDetail : vigDetail}
-              mark={catalogTab === 'sheet' ? sheetMark : vigMark}
-              onMark={catalogTab === 'sheet' ? setSheetMark : setVigMark}
-              onOpenCatalog={(n) => {
-                setIsoOptions(false)
-                setIsoFilter(null)
-                setIsoOpen(n)
-                setCatalogTab('iso')
-              }}
-            />
-              </div>
-            ) : catalogTab === 'iso' ? (
+            {catalogTab !== 'places' ? (
               isoOpen ? (
-                <IsoCard
+                <ItemView
                   open={isoOpen}
                   onOpen={setIsoOpen}
                   onShowOnMap={(code) => {
                     setMapStart({ map: 'route', code })
                     setView('map')
                   }}
-                  onOptions={() => setIsoOptions(!isoOptions)}
-                  optionsOpen={isoOptions}
                   onOpenGate={() => {
                     setMapStart({ map: 'gate', code: null })
                     setView('map')
@@ -255,15 +215,15 @@ export default function App() {
                 <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
               )
             ) : place ? (
-            <PlaceCard
-              id={place}
-              onSelect={(i) => {
-                go(i)
-                setPlace(null)
-                setView('board')
-              }}
-              onClose={() => setPlace(null)}
-            />
+              <PlaceCard
+                id={place}
+                onSelect={(i) => {
+                  go(i)
+                  setPlace(null)
+                  setView('board')
+                }}
+                onClose={() => setPlace(null)}
+              />
             ) : (
               <Catalog active={place} onOpen={setPlace} />
             )}

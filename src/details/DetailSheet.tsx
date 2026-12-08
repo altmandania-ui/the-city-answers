@@ -16,9 +16,11 @@ type Props = {
   onDetail: (d: number) => void
   mark: number | null
   onMark: (n: number | null) => void
+  /** inside an opened catalog item: no title and no tabs of its own */
+  compact?: boolean
 }
 
-export function DetailSheet({ sheet, detail, onDetail, mark, onMark }: Props) {
+export function DetailSheet({ sheet, detail, onDetail, mark, onMark, compact = false }: Props) {
   const { details } = sheet
   const d = details.find((x) => x.id === detail)!
   const open = d.marks.find((m) => m.n === mark) ?? null
@@ -26,6 +28,7 @@ export function DetailSheet({ sheet, detail, onDetail, mark, onMark }: Props) {
   // the arrow keys move between the three details (Hebrew reads right to left: left is next)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (compact) return
       if ((e.target as HTMLElement).closest('input, textarea, select, dialog[open]')) return
       const at = details.findIndex((x) => x.id === detail)
       const next = e.key === 'ArrowLeft' ? at + 1 : e.key === 'ArrowRight' ? at - 1 : -1
@@ -37,14 +40,17 @@ export function DetailSheet({ sheet, detail, onDetail, mark, onMark }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [details, detail, onDetail, onMark])
+  }, [details, detail, onDetail, onMark, compact])
 
   return (
     <section className="sheet" aria-labelledby="sheet-title">
+      {!compact && (
       <div className="iso-head">
         <KeyTitle text={sheet.title} id="sheet-title" />
         <p className="map-subtitle">{sheet.subtitle}</p>
       </div>
+      )}
+      {!compact && (
       <div className="sheet-tabs" role="group" aria-label="איזה פרט">
         {details.map((x) => (
           <button
@@ -60,6 +66,7 @@ export function DetailSheet({ sheet, detail, onDetail, mark, onMark }: Props) {
           </button>
         ))}
       </div>
+      )}
       <figure className="sheet-figure">
         <svg
           className="sheet-svg"
