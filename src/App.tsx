@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
-import { Rich } from './components/Card'
 import { NotePill } from './components/NotePill'
 import { SourceList, tagsIn } from './components/Sources'
+import { Note, firstSentence, untag } from './components/Note'
 import { LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
@@ -226,9 +226,12 @@ export default function App() {
           ))}
           {shownMode !== 'weekday' && (
             <NotePill label="למה?">
-              <span className="note-line"><Rich text={data.timeModes.rule} /></span>
-              <span className="note-line"><Rich text={data.timeModes[shownMode]} /></span>
-              <SourceList tags={[...tagsIn(data.timeModes.rule), ...tagsIn(data.timeModes[shownMode])]} />
+              <Note
+                title={MODES.find((md) => md.id === shownMode)!.label}
+                lead={[untag(data.timeModes.rule.split(':')[1]?.split('.')[0] ?? '') + '.', firstSentence(data.timeModes[shownMode])]}
+                full={[data.timeModes.rule, data.timeModes[shownMode]]}
+                tags={[]}
+              />
             </NotePill>
           )}
         </div>}
@@ -314,8 +317,19 @@ export default function App() {
             ))}
             {shownDirection !== 'both' && (
               <NotePill label="למה?">
-                <span className="note-line"><Rich text={data.scenarios.find((x) => x.id === shownDirection)?.description ?? ''} /></span>
-                <SourceList tags={tagsIn(data.scenarios.find((x) => x.id === shownDirection)?.description ?? '')} />
+                {(() => {
+                  const sc = data.scenarios.find((x) => x.id === shownDirection)!
+                  const [body, ideas] = sc.description.split('הרעיונות:')
+                  return (
+                    <Note
+                      title={sc.name}
+                      lead={[firstSentence(body)]}
+                      pills={ideas ? untag(ideas).replace(/\.$/, '').split(/,\s*/).map((x) => x.replace(/^ו(?=ה)/, '').trim()) : undefined}
+                      full={[sc.description]}
+                      tags={[]}
+                    />
+                  )
+                })()}
               </NotePill>
             )}
           </div>}
@@ -328,9 +342,13 @@ export default function App() {
               const l = data.layers.find((x) => x.id === layer)!
               return (
                 <NotePill label="למה?">
-                  <span className="note-line">{l.whatCityDoes}</span>
-                  <span className="note-line">{l.ideas}</span>
-                  <SourceList tags={l.basis.map((b) => b.source)} />
+                  <Note
+                    title={l.name}
+                    lead={l.whatCityDoes.includes(';') ? [] : [l.whatCityDoes]}
+                    pills={l.whatCityDoes.includes(';') ? l.whatCityDoes.split(/;\s*/) : l.ideas.split(/,\s*/)}
+                    full={l.whatCityDoes.includes(';') ? [`רעיונות: ${l.ideas}`] : []}
+                    tags={l.basis.map((b) => b.source)}
+                  />
                 </NotePill>
               )
             })()}

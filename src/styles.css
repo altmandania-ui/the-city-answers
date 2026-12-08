@@ -3076,3 +3076,20 @@ html, body { overflow-x: hidden; }
 /* the token is the catalog's child: tall, narrow, standing on the square */
 .board .token image { overflow: visible; }
 .plan .plan-label.is-light { fill: #5B5752; }
+
+/* ONE NOTE STRUCTURE: name · leading sentence · pills · quiet "המלא ומקורות" */
+.note { display: grid; gap: 0.55rem; justify-items: start; width: min(24rem, 80vw); text-align: start; }
+.note-title { font-size: 1.15rem; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.note-lead { font-size: 1rem; line-height: 1.45; color: var(--ink); }
+.note-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.note-chip { padding: 0.2rem 0.7rem; font-size: 0.88rem; line-height: 1.35; color: var(--ink); background: #FBE58B; border-radius: 999px; }
+.note-more { padding: 0; font: inherit; font-size: 0.82rem; color: color-mix(in srgb, var(--ink) 60%, transparent); background: none; border: 0; border-bottom: 1px dashed currentColor; cursor: pointer; }
+.note-full { display: grid; gap: 0.45rem; padding-top: 0.5rem; border-top: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); font-size: 0.85rem; line-height: 1.5; color: color-mix(in srgb, var(--ink) 75%, transparent); }
+.note-full .source-list { font-size: 0.78rem; }
+.mode-night .note-chip { background: #F0CF5A; color: #2b2624; }
+.note-pill-body { border: 0 !important; padding: 1rem 1.1rem !important; border-radius: 18px !important; }
+/* the note is the same paper as the child's sentence: lighter than the page, no outline */
+.note-pill-body { outline: 0; background: #FFFDF8; width: 24rem; max-width: 80vw; box-sizing: border-box; }
+.mode-night .note-pill-body, .board-page.mode-night .note-pill-body { background: #3F4652; }
+.note { width: 100%; }
+.say-more .note-pill-body { width: 26rem; }

@@ -368,11 +368,11 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
       {token && (
         <g className={`token${held ? ' is-held' : ''}`} style={{ transform: `translate(${tokenAt.x}px, ${tokenAt.y}px)` }} aria-hidden="true">
           <image
-            href={`${ILLUSTRATIONS}child-girl.svg`}
+            href={`${ILLUSTRATIONS}child-catalog.svg`}
             x={-tokenSize * 0.3}
-            y={-tokenSize * 1.3}
+            y={-tokenSize * 1.62}
             width={tokenSize * 0.6}
-            height={tokenSize * 1.36}
+            height={tokenSize * 1.7}
           />
         </g>
       )}
@@ -386,7 +386,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         if (!isOpen && !words) return null
         const W = 620
         const H = 300
-        const anchor = focus === current ? { x: tokenAt.x, y: tokenAt.y - tokenSize * 1.38 } : { x: pc.center.x, y: pc.center.y - layout.band * 0.5 }
+        const anchor = focus === current ? { x: tokenAt.x, y: tokenAt.y - tokenSize * 1.68 } : { x: pc.center.x, y: pc.center.y - layout.band * 0.5 }
         const x = Math.max(4, Math.min(layout.width - W - 4, anchor.x - W / 2))
         const y = Math.max(-40, anchor.y - H)
         return (
