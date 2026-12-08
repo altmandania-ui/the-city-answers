@@ -79,12 +79,6 @@ export default function App() {
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
   // where the map opens when another view sends us there
   const [mapStart, setMapStart] = useState<{ map: 'route' | 'gate'; code: string | null } | null>(null)
-  const openCodeInCatalog = (code: string) => {
-    setIsoFilter(code)
-    setIsoOpen(null)
-    setCatalogTab('iso')
-    setView('catalog')
-  }
   const isNarrow = useNarrow()
   const base = isNarrow ? narrow : wide
   // in edit mode the path is live state; otherwise it is the one in layouts.ts (or saved in paths.json)
@@ -227,11 +221,8 @@ export default function App() {
       const st = data.stations.find((x) => x.id === c.stationId)
       const step = c.kind === 'square' ? data.scenarios.find((x) => x.id === c.step?.[0])?.steps.find((x) => x.n === Number(c.step?.slice(1))) : undefined
       const tags = c.kind === 'square' ? c.sources : st ? [...st.sources, ...tagsIn(st.sourceNote ?? '')] : []
-      const action = c.vignette ? (
-        <button type="button" className="note-chip is-action" onClick={() => { setCatalogTab('places'); setView('catalog') }}>
-          המקום בפרטים
-        </button>
-      ) : null
+      // everything is read where it was clicked: no button here leads to another page
+      const action = null
       if (c.kind === 'station' && st)
         return <Note title={st.name} lead={[board === 'today' ? st.today : '']} full={st.sourceNote ? [st.sourceNote] : []} tags={tags} action={action} />
       if (board === 'responsive' && step)
@@ -287,7 +278,6 @@ export default function App() {
             go(i)
             setView('board')
           }}
-          onOpenCode={openCodeInCatalog}
         />
       ) : view === 'history' ? (
         <main className="stage stage-history">
