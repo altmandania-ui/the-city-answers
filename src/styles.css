@@ -3045,3 +3045,6 @@ html, body { overflow-x: hidden; }
 .say-tip { border-top-color: #FFFDF8; }
 .mode-night .say-words, .mode-shabbat .say-words { background: var(--paper); }
 .layer-row .layer-chips { flex: none; }
+/* the catalog's drawings on the map: the same pictures, standing over their route codes */
+.map-detail { pointer-events: auto; cursor: pointer; }
+.map-tag.is-dim .map-detail { opacity: 0.35; }

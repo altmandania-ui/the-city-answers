@@ -453,6 +453,13 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
                   }
                 }}
               >
+                {frame.tags.findIndex((t) => t.label === label) === i &&
+                  itemsForCode(label).map((it, k, all) => {
+                    // the catalog's own drawing of this route element, standing over its tag
+                    const W = all.length > 1 ? 230 : 290
+                    const H = W * 0.84
+                    return <image key={it.n} className="map-detail" href={`${import.meta.env.BASE_URL}${it.image}`} x={x + 27 - (all.length * W) / 2 + k * W} y={y - H - 4} width={W} height={H} />
+                  })}
                 {code === label && <circle cx={x + 27} cy={y + 16} r={58} fill="none" stroke={RED} strokeWidth={5} className="tag-ring" />}
                 <rect className="tag-hit" x={x - 14} y={y - 14} width={82} height={86} />
                 <line x1={x + 27} y1={y + 32} x2={x + 27} y2={y + 58} stroke={RED} strokeWidth={1.2} />
