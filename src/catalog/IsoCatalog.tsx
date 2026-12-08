@@ -18,6 +18,7 @@ type Props = {
   onShowOnMap: (code: string) => void
   onOpenGate: () => void
   onOptions: () => void
+  optionsOpen?: boolean
 }
 
 const matches = (i: CatalogItem, f: string | null) => f === null || (f === NONE ? i.codes.length === 0 : i.codes.includes(f))
@@ -73,7 +74,10 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
 }
 
 /** The card for one item: the drawing (which can be enlarged), its caption, and where it sits on the map. */
-export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions }: Pick<Props, 'open' | 'onOpen' | 'onShowOnMap' | 'onOpenGate' | 'onOptions'>) {
+/** the caption without its map codes: what is left is the catalog's own note about the detail */
+const note = (i: CatalogItem) => i.caption.split(' · ').filter((p) => !/^א\d$/.test(p)).join(' · ')
+
+export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions, optionsOpen = false }: Pick<Props, 'open' | 'onOpen' | 'onShowOnMap' | 'onOpenGate' | 'onOptions' | 'optionsOpen'>) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [big, setBig] = useState(false)
   const item = open ? catalogItems.find((i) => i.n === open)! : null
@@ -130,45 +134,50 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate, onOptions }: Pi
           <img src={src(item)} alt="" />
           <span className="iso-zoom">הגדלה</span>
         </button>
-        <p className="iso-card-caption">{item.caption}</p>
-        <button type="button" className="btn opt-open" onClick={onOptions}>
-          אפשרויות עיצוב: רוחב, מיקום וריצוף
+        {/* the catalog's caption, word for word: map codes become tags, the rest is the note */}
+        {note(item) && <p className="iso-note">{note(item)}</p>}
+        <button type="button" className={`btn opt-open${optionsOpen ? ' is-on' : ''}`} aria-pressed={optionsOpen} onClick={onOptions}>
+          {optionsOpen ? 'סגירת אפשרויות העיצוב' : 'אפשרויות עיצוב: רוחב, מיקום וריצוף'}
         </button>
 
-        <h3>על המפה</h3>
-        {item.codes.length ? (
-          <div className="iso-actions">
-            {item.codes.map((c) => (
-              <button key={c} type="button" className="btn" onClick={() => onShowOnMap(c)}>
-                <span className="code-tag">{c}</span> {placesOnMap(c) === 1 ? 'מקום אחד במפה' : `${placesOnMap(c)} מקומות במפה`}
+        <section className="iso-facts" aria-label="איפה זה במפה">
+          <h3>איפה זה במפה</h3>
+          {item.codes.length ? (
+            item.codes.map((c) => (
+              <button key={c} type="button" className="iso-fact" onClick={() => onShowOnMap(c)}>
+                <span className="code-tag">{c}</span>
+                <span>{placesOnMap(c) === 1 ? 'מקום אחד במפה' : `${placesOnMap(c)} מקומות במפה`}</span>
+                <span className="iso-go">הצגה במפה</span>
               </button>
-            ))}
-          </div>
-        ) : (
-          <p className="muted">לפרט הזה אין סימון א׳ במפה.</p>
-        )}
-        {isGateItem(item) && (
-          <button type="button" className="btn" onClick={onOpenGate}>
-            לתקריב השער
-          </button>
-        )}
+            ))
+          ) : (
+            <p className="muted">לפרט הזה אין סימון א׳ במפה.</p>
+          )}
+          {isGateItem(item) && (
+            <button type="button" className="iso-fact" onClick={onOpenGate}>
+              <span className="code-tag is-gate">שער</span>
+              <span>בתקריב של שער בית הספר</span>
+              <span className="iso-go">לתקריב</span>
+            </button>
+          )}
+        </section>
 
         {siblings.length > 0 && (
-          <>
-            <h3>באותו סימון</h3>
+          <section className="iso-facts" aria-label="עוד פרטים באותו סימון">
+            <h3>עוד באותו סימון</h3>
             <ul className="iso-siblings">
               {siblings.map((s) => (
                 <li key={s.n}>
                   <button type="button" className="iso-sibling" onClick={() => onOpen(s.n)}>
                     <img src={src(s)} alt="" />
                     <span>
-                      {s.n} {s.name}
+                      <b>{s.n}</b> {s.name}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
-          </>
+          </section>
         )}
       </div>
       <div className="step-nav">

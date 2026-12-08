@@ -234,7 +234,8 @@ export default function App() {
                 setMapStart({ map: 'route', code })
                 setView('map')
               }}
-              onOptions={() => setIsoOptions(true)}
+              onOptions={() => setIsoOptions(!isoOptions)}
+              optionsOpen={isoOptions}
               onOpenGate={() => {
                 setMapStart({ map: 'gate', code: null })
                 setView('map')
