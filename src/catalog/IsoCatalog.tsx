@@ -25,7 +25,7 @@ type Props = {
 
 const matches = (i: CatalogItem, f: string | null) => f === null || (f === NONE ? i.codes.length === 0 : i.codes.includes(f))
 
-export { src as itemSrc }
+export { src as itemSrc, note as itemNote, placesOnMap }
 
 export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open' | 'onOpen' | 'filter' | 'onFilter'>) {
   const shown = catalogItems.filter((i) => matches(i, filter)).length

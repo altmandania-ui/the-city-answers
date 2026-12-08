@@ -2590,3 +2590,30 @@ b, strong, th { font-weight: 500; }
 .item-body .iso-detail-info { max-width: 30rem; padding-top: 1rem; }
 .iso-specs { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; font-size: 0.95rem; line-height: 1.4; }
 .iso-specs li { padding-bottom: 0.35rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+
+/* ---------- the item, read like the map ---------- */
+.item-main { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 2.5rem; align-items: start; }
+.item-drawing { min-width: 0; }
+.item-drawing .sheet-svg { height: calc(100vh - 250px); }
+.item-drawing .sheet-pop { display: none; }
+.item-img { display: block; width: 100%; max-height: calc(100vh - 230px); object-fit: contain; }
+.item-side { display: grid; gap: 1rem; align-content: start; }
+.item-side h2 { margin: 0; font-size: 1.5rem; font-weight: 500; line-height: 1.2; padding-bottom: 0.6rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
+.item-intro { margin: 0; font-size: 1rem; line-height: 1.5; color: var(--muted); }
+.item-parts { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.item-parts li { border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.item-parts button { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0; font: inherit; font-size: 1rem; text-align: start; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.item-parts button:hover span:last-child { text-decoration: underline; text-underline-offset: 0.25em; }
+.item-part-n { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; font-size: 0.8rem; border: 1.5px solid var(--ink); border-radius: 50%; }
+.item-parts li.is-open .item-part-n { color: var(--paper); background: var(--ink); }
+.item-part-text { margin: 0 2.1rem 0.6rem 0; font-size: 0.92rem; line-height: 1.45; color: var(--muted); }
+.item-links { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.item-links button { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0; font: inherit; font-size: 0.95rem; color: var(--ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.25em; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.item-question summary { cursor: pointer; font-size: 0.95rem; }
+.item-question p { margin: 0.4rem 0 0; font-size: 0.95rem; line-height: 1.45; }
+.item-more { display: grid; gap: 0.7rem; }
+.item-more-head { display: flex; align-items: baseline; gap: 1.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
+.item-more-head h2 { margin: 0; font-size: 1.4rem; font-weight: 500; }
+.item-more .sheet-svg { height: calc(100vh - 320px); }
+.item-more .sheet-card .iso-siblings, .item-more .sheet-card h3:has(+ .iso-siblings) { display: none; }
+.item-more .sheet-row .sheet-card { align-self: center; }
