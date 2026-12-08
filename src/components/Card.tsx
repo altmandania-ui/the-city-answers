@@ -139,3 +139,36 @@ export function Card({ index, board, mode = 'weekday', direction = 'both', onSte
     </section>
   )
 }
+
+/** Under the board, one line: back, the square's name and its one main sentence, forward. Everything else is behind "עוד",
+ *  because the squares already carry their own text on the board. */
+export function Caption({ index, board, mode = 'weekday', direction = 'both', onStep }: Props) {
+  const cell = cells[index]
+  const station = cell.kind === 'walk' ? null : stationById.get(cell.stationId)
+  const text = cellText(cell, board, direction)
+  const name = cell.kind === 'station' ? `${station!.n} · ${station!.name}` : `משבצת ${cell.number}`
+  const main = cell.kind === 'station' ? (board === 'today' ? station!.childExperience : null) : cell.kind === 'square' ? text || null : null
+  return (
+    <div className="caption" aria-live="polite">
+      <button type="button" className="caption-step" onClick={() => onStep(index - 1)} disabled={index === 0} aria-label="צעד אחורה">
+        ›
+      </button>
+      <p className="caption-line">
+        <strong>{name}</strong>
+        {main && <span>{main}</span>}
+      </p>
+      <details className="caption-more">
+        <summary>עוד</summary>
+        <div className="caption-more-body">
+          <Card index={index} board={board} mode={mode} direction={direction} onStep={onStep} />
+        </div>
+      </details>
+      <span className="caption-count">
+        {index + 1}/{cells.length}
+      </span>
+      <button type="button" className="caption-step" onClick={() => onStep(index + 1)} disabled={index === cells.length - 1} aria-label="צעד הבא">
+        ‹
+      </button>
+    </div>
+  )
+}

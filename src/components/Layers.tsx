@@ -98,3 +98,29 @@ export function LayerCard({ layerId, board, current, onSelect, onClose }: CardPr
     </section>
   )
 }
+
+/** Under the board while a layer is on: its name and what the city does, the rest behind "עוד" */
+export function LayerCaption({ layerId, onClose }: { layerId: string; onClose: () => void }) {
+  const l = layerById.get(layerId)!
+  return (
+    <div className="caption is-layer" style={{ ['--lc' as string]: `var(--${l.colour})` }} aria-live="polite">
+      <span className="caption-dot" aria-hidden="true" />
+      <p className="caption-line">
+        <strong>{l.name}</strong>
+        <span>{l.whatCityDoes}</span>
+      </p>
+      <details className="caption-more">
+        <summary>עוד</summary>
+        <div className="caption-more-body">
+          <p>
+            <strong>רעיונות שלנו: </strong>
+            {l.ideas}
+          </p>
+        </div>
+      </details>
+      <button type="button" className="caption-step" onClick={onClose} aria-label="סגירת השכבה">
+        ×
+      </button>
+    </div>
+  )
+}

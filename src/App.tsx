@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
-import { Card } from './components/Card'
-import { LayerCard, LayerChips } from './components/Layers'
+import { Caption } from './components/Card'
+import { LayerCaption, LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
 import { IsoCatalog } from './catalog/IsoCatalog'
-import { Catalog, PlaceCard } from './components/Place'
+import { Catalog, PlaceCard, placeById } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
 import { Rich } from './components/Card'
 import { Sources, tagsIn } from './components/Sources'
@@ -256,17 +256,12 @@ export default function App() {
             </span>
             <LayerChips active={layer} onChange={setLayer} />
           </div>
-          <Board layout={layout} board={board} current={current} onSelect={go} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={setPlace} 
-            popup={
-              place ? (
-          <PlaceCard id={place} onSelect={(i) => { go(i); setPlace(null) }} onClose={() => setPlace(null)} />
-        ) : layer ? (
-          <LayerCard layerId={layer} board={board} current={current} onSelect={go} onClose={() => setLayer(null)} />
-        ) : (
-          <Card index={current} board={board} mode={shownMode} direction={shownDirection} onStep={go} />
-        )
-            }
-          />
+          <Board layout={layout} board={board} current={current} onSelect={go} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={(id) => go(placeById.get(id)!.cellIndex)} />
+          {layer ? (
+            <LayerCaption layerId={layer} onClose={() => setLayer(null)} />
+          ) : (
+            <Caption index={current} board={board} mode={shownMode} direction={shownDirection} onStep={go} />
+          )}
           {shownDirection !== 'both' && (
             <div className="direction-note">
               <p>
