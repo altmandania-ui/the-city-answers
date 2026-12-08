@@ -2910,3 +2910,65 @@ b, strong, th { font-weight: 500; }
 .caption-line { flex: 0 1 auto; max-width: 44rem; }
 .caption-more { position: static; }
 .caption-more-body { inset-inline: 50% auto; transform: translateX(50%); width: min(36rem, 90vw); }
+
+/* ---------- board, cleaner: nothing under it; words come up when a square is touched ---------- */
+.stage-board .board { width: min(100%, calc((100vh - 170px) * 1400 / 1000)); }
+/* the tiles turn over, one after another, when the board changes between today and the city that answers */
+.board .cell { transform-box: fill-box; transform-origin: center; animation: tile-turn 0.42s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: var(--d, 0ms); }
+@keyframes tile-turn { from { transform: scale(1, 0.08); opacity: 0.2; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .board .cell { animation: none; } }
+.board .cell { cursor: pointer; }
+.board .cell-inner { position: relative; }
+.cell-penalty { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cell-dots { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
+.cell-dots i { width: 13px; height: 13px; border-radius: 50%; border: 1.2px solid var(--ink); }
+/* the lifted tile */
+.lift-fo { overflow: visible; pointer-events: none; }
+.lift { box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 100%; }
+.lift.is-open { pointer-events: auto; align-items: center; }
+.lift-tile { box-sizing: border-box; position: relative; display: grid; gap: 6px; justify-items: center; max-width: 100%; max-height: 100%; overflow: auto; padding: 18px 24px 20px; text-align: center; background: var(--path); border: 2.5px solid var(--ink); border-radius: 10px; transform: rotate(-1.5deg); animation: lift-up 0.16s ease-out both; }
+.lift.is-station .lift-tile { background: var(--station, var(--path)); }
+@keyframes lift-up { from { transform: rotate(0) scale(0.6); opacity: 0; } }
+.lift-name { margin: 0; font-size: 26px; font-weight: 600; line-height: 1; }
+.lift-words { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 500; }
+.lift-plus { position: absolute; top: -16px; inset-inline-start: -16px; display: grid; place-items: center; width: 34px; height: 34px; font-size: 28px; line-height: 1; background: var(--yellow); border: 2px solid var(--ink); border-radius: 50%; }
+.lift.is-open .lift-tile { justify-items: stretch; text-align: start; background: var(--paper); transform: none; }
+.lift-more { font-size: 22px; line-height: 1.45; }
+.lift-more .card { padding: 0; border: 0; background: none; box-shadow: none; }
+.lift-more .card-head, .lift-more .step-nav { display: none; }
+.lift-more p { margin: 0 0 8px; }
+
+/* ---------- squares: the words get the ink, the empty steps get footprints ---------- */
+.board .cell-text { font-size: 19px; line-height: 1.15; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.board .cell-n { font-size: 13px; opacity: 0.55; }
+.cell-steps { width: 40px; height: 40px; fill: var(--ink); opacity: 0.28; }
+.cell-penalty { width: 26px; height: 26px; }
+/* the opened square is the same pink tile, grown where it lies */
+.lift.is-open .lift-tile { background: var(--path); transform: rotate(-1deg); justify-items: stretch; text-align: start; max-height: 100%; }
+.lift.is-open .lift-name { font-size: 34px; }
+.lift.is-open .lift-words { display: none; }
+.lift-more { font-size: 21px; line-height: 1.4; }
+.lift-more h3 { margin: 4px 0; font-size: 21px; font-weight: 600; }
+.lift-more ul { margin: 0; padding-inline-start: 1em; }
+.lift-more .sources summary { display: inline-flex; padding: 2px 12px; font-size: 17px; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 999px; cursor: pointer; list-style: none; }
+.lift-more .sources summary::-webkit-details-marker { display: none; }
+.lift-more .sources[open] { font-size: 16px; }
+
+/* ---------- the walk ---------- */
+.token { transition: transform 0.16s ease-out; }
+.token.is-held image { animation: held 0.75s ease-in-out; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes held { 0%, 100% { transform: none; } 15%, 45%, 75% { transform: rotate(-7deg); } 30%, 60%, 90% { transform: rotate(7deg); } }
+.marks path { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; opacity: 0.85; animation: mark-in 0.3s ease-out both; }
+@keyframes mark-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .token.is-held image, .marks path { animation: none; } }
+
+/* ---------- header: the two boards as two paper pills, no frame around them ---------- */
+.board-toggle { border: 0; padding: 0; gap: 0.6rem; background: none; }
+.board-toggle button { min-height: 48px; padding: 0.15rem 1.4rem 0; border: var(--line) solid transparent; }
+.board-toggle button[aria-pressed='true'] { background: var(--path); box-shadow: none; border-color: var(--ink); }
+.board-toggle button:not([aria-pressed='true']) { opacity: 0.6; }
+.board-toggle button:hover:not([aria-pressed='true']) { opacity: 1; background: color-mix(in oklab, var(--path) 35%, var(--paper)); }
+.marks .mark { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linejoin: round; opacity: 0.9; }
+.cell-steps { width: 46px; height: 46px; opacity: 0.35; }
+.times text { transition: opacity 0.2s; }
+.board .cell-penalty { position: absolute; bottom: 0; inset-inline-start: 0; width: 22px; height: 22px; }

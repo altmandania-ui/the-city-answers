@@ -1,18 +1,15 @@
 import { ItemView } from './catalog/ItemView'
-import { Key, SYM } from './components/Key'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
-import { Caption } from './components/Card'
-import { LayerCaption, LayerChips } from './components/Layers'
+import { Card } from './components/Card'
+import { LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
 import { IsoCatalog } from './catalog/IsoCatalog'
 import { Catalog, PlaceCard, placeById } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
-import { Rich } from './components/Card'
-import { Sources, tagsIn } from './components/Sources'
 import { applyPalette, day, night, shabbat } from './theme'
 
 // ?edit=1: drag the path's points (see src/board/EditHandles.tsx)
@@ -91,7 +88,64 @@ export default function App() {
   const layout = useMemo(() => (editing ? { ...base, d: paths[base.name] } : base), [base, paths])
   const setPath = useCallback((d: string) => setPaths((p) => ({ ...p, [base.name]: d })), [base.name])
 
-  const go = useCallback((i: number) => setCurrent(Math.max(0, Math.min(cells.length - 1, i))), [])
+  const timer = useRef<number | undefined>(undefined)
+  const pos = useRef(0)
+  const boardNow = useRef(board)
+  boardNow.current = board
+  const go = useCallback((i: number) => {
+    window.clearTimeout(timer.current)
+    pos.current = Math.max(0, Math.min(cells.length - 1, i))
+    setCurrent(pos.current)
+  }, [])
+  // The rule happens: the child walks square by square. Today, a square that stops the child (penalty) holds it and leaves
+  // a red mark; the one that says "חזרו משבצת" sends it back a square first. Where the city answers, it walks straight through.
+  const [marks, setMarks] = useState<Set<number>>(() => new Set())
+  const [held, setHeld] = useState(false)
+  const walkTo = useCallback((target: number) => {
+    window.clearTimeout(timer.current)
+    setHeld(false)
+    const passed = new Set<number>()
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const step = () => {
+      if (pos.current === target) return
+      const forward = target > pos.current
+      pos.current += forward ? 1 : -1
+      setCurrent(pos.current)
+      const c = cells[pos.current]
+      if (forward && boardNow.current === 'today' && c.kind === 'square' && c.penalty && !passed.has(pos.current)) {
+        passed.add(pos.current)
+        const at = pos.current
+        setMarks((m) => new Set(m).add(at))
+        setHeld(true)
+        timer.current = window.setTimeout(() => {
+          setHeld(false)
+          if (c.today?.includes('חזרו')) {
+            pos.current -= 1
+            setCurrent(pos.current)
+            timer.current = window.setTimeout(step, 450)
+          } else step()
+        }, 750)
+        return
+      }
+      timer.current = window.setTimeout(step, reduce ? 0 : 170)
+    }
+    step()
+  }, [])
+  // a new board starts clean
+  useEffect(() => setMarks(new Set()), [board])
+  // the first time the board is seen, the child walks to the first square that stops it, and stops there. Any click cancels.
+  useEffect(() => {
+    if (view !== 'board' || board !== 'today' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const first = cells.findIndex((c) => c.kind === 'square' && c.penalty)
+    const t = window.setTimeout(() => walkTo(first), 900)
+    const cancel = () => {
+      window.clearTimeout(t)
+      window.removeEventListener('pointerdown', cancel)
+    }
+    window.addEventListener('pointerdown', cancel)
+    return cancel
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Arrow keys walk the token. Hebrew reads right to left, so the left arrow is "next".
   useEffect(() => {
@@ -162,13 +216,13 @@ export default function App() {
             העיר עונה
           </button>
         </div>
-        <div className="mode-tabs" role="group" aria-label="מתי">
+        {board === 'responsive' && <div className="mode-tabs" role="group" aria-label="מתי">
           {MODES.map((md) => (
-            <button key={md.id} type="button" aria-pressed={shownMode === md.id && board === 'responsive'} onClick={() => setMode(md.id)}>
+            <button key={md.id} type="button" title={md.id === 'weekday' ? undefined : plain(data.timeModes[md.id])} aria-pressed={shownMode === md.id && board === 'responsive'} onClick={() => setMode(md.id)}>
               {md.label}
             </button>
           ))}
-        </div>
+        </div>}
           </div>
         )}
       </header>
@@ -240,74 +294,33 @@ export default function App() {
               onReset={() => setPath(builtInPaths[base.name])}
             />
           )}
-          <div className="direction-filter" role="group" aria-label="כיוון">
+          {board === 'responsive' && <div className="direction-filter" role="group" aria-label="כיוון">
             <span className="row-label" aria-hidden="true">
               כיוון
             </span>
             {DIRECTIONS.map((d) => (
-              <button key={d.id} type="button" aria-pressed={shownDirection === d.id} onClick={() => setDirection(d.id)}>
+              <button key={d.id} type="button" title={plain(data.scenarios.find((s) => s.id === d.id)?.description)} aria-pressed={shownDirection === d.id} onClick={() => setDirection(d.id)}>
                 {d.label}
               </button>
             ))}
-          </div>
+          </div>}
           <div className="layer-row">
             <span className="row-label" aria-hidden="true">
               שכבות
             </span>
             <LayerChips active={layer} onChange={setLayer} />
           </div>
-          <Board layout={layout} board={board} current={current} onSelect={go} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={(id) => go(placeById.get(id)!.cellIndex)} />
-          {layer ? (
-            <LayerCaption layerId={layer} onClose={() => setLayer(null)} />
-          ) : (
-            <Caption index={current} board={board} mode={shownMode} direction={shownDirection} onStep={go} />
-          )}
-          {shownDirection !== 'both' && (
-            <div className="direction-note">
-              <p>
-                <Rich text={data.scenarios.find((s) => s.id === shownDirection)?.description ?? ''} />
-              </p>
-              <Sources tags={tagsIn(data.scenarios.find((s) => s.id === shownDirection)?.description ?? '')} />
-            </div>
-          )}
-          <Key
-            items={[
-              {
-                sym: (
-                  <>
-                    {SYM.band('var(--path)')}
-                    <circle cx={22} cy={10} r={4} fill="var(--yellow)" stroke="#2f2c2a" strokeWidth={0.8} />
-                  </>
-                ),
-                label: 'תחנה',
-              },
-              { sym: SYM.band('var(--path)', 0.6), label: 'צעד בדרך' },
-              ...(shownMode === 'weekday'
-                ? [{ sym: <text x={15} y={15} className="lgd-time">7:40</text>, label: 'שעה בדרך (להמחשה)' }]
-                : []),
-              { sym: <path d="M 4 10 H 26" stroke="#2f2c2a" strokeWidth={1.2} strokeDasharray="1.5 2.5" />, label: 'ציור של מקום, מחובר לצעד שלו' },
-              { sym: <circle cx={15} cy={10} r={5} fill="var(--accent)" stroke="#2f2c2a" strokeWidth={0.8} />, label: 'שכבה: לחיצה צובעת את הצעדים שלה' },
-            ]}
+          <Board layout={layout} board={board} current={current} onSelect={walkTo} marks={marks} held={held} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={(id) => go(placeById.get(id)!.cellIndex)}
+            more={(i) => <Card index={i} board={board} mode={shownMode} direction={shownDirection} onStep={go} />}
           />
-          {shownMode === 'weekday' ? (
-            <p className="time-note">השעות להמחשה: כ־{data.board.timing.routeMeters} מטר בקצב של {data.board.timing.metersPerMinute} מטר בדקה.</p>
-          ) : (
-            <div className="mode-note">
-              <p>
-                <Rich text={data.timeModes.rule} />
-              </p>
-              <details className="sources">
-                <summary>למה ככה {shownMode === 'night' ? 'בלילה' : 'בשבת'}?</summary>
-                <p>
-                  <Rich text={data.timeModes[shownMode]} />
-                </p>
-                <Sources tags={[...tagsIn(data.timeModes.rule), ...tagsIn(data.timeModes[shownMode])]} />
-              </details>
-            </div>
-          )}
         </div>
       </main>
       )}
     </div>
   )
+}
+
+/** a text for a tooltip: the same words, without the source tags in square brackets */
+function plain(t?: string) {
+  return t ? t.replace(/\s*\[[^\]]*\]/g, '').trim() : undefined
 }

@@ -16,6 +16,7 @@ export function LayerChips({ active, onChange }: ChipsProps) {
           key={l.id}
           type="button"
           className="chip"
+          title={l.whatCityDoes}
           aria-pressed={active === l.id}
           style={{ ['--lc' as string]: `var(--${l.colour})` }}
           onClick={() => onChange(active === l.id ? null : l.id)}
