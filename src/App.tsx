@@ -79,6 +79,12 @@ export default function App() {
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
   // where the map opens when another view sends us there
   const [mapStart, setMapStart] = useState<{ map: 'route' | 'gate'; code: string | null } | null>(null)
+  const openCodeInCatalog = (code: string) => {
+    setIsoFilter(code)
+    setIsoOpen(null)
+    setCatalogTab('iso')
+    setView('catalog')
+  }
   const isNarrow = useNarrow()
   const base = isNarrow ? narrow : wide
   // in edit mode the path is live state; otherwise it is the one in layouts.ts (or saved in paths.json)
@@ -281,6 +287,7 @@ export default function App() {
 
       {view === 'map' ? (
         <MapView
+          onOpenCode={openCodeInCatalog}
           start={mapStart}
           onOpenStation={(i) => {
             go(i)

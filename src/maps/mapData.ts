@@ -50,7 +50,7 @@ export const routeMap: MapFrame = {
   title: 'הדרך לבית הספר',
   subtitle: 'מפת השכונה סביב בית הספר ארנון: זרמי ההליכה בבוקר, מקומות ההתכנסות, נקודות הסיכון ואתרי הבנייה',
   tab: 'הדרך לבית הספר',
-  image: 'maps/route-iso.svg', // vector, exported from Figma (ground + buildings layers), re-coloured in the catalog's language by scripts/iso/map-to-catalog.py
+  image: 'maps/route.svg', // vector, exported from Figma (ground + buildings layers)
   imageScale: 3, // vector: stays sharp; the closest zoom shows one building with its windows
   w: 4768,
   h: 2960,
@@ -115,7 +115,7 @@ export const gateMap: MapFrame = {
   title: 'השער',
   subtitle: 'רחוב דוד ילין ליד שער בית הספר ארנון בבוקר: מה קיים היום, ומה מוצע',
   tab: 'השער · תקריב',
-  image: 'maps/gate.svg', // vector, exported from Figma (ground + buildings layers); already in the catalog's language
+  image: 'maps/gate.svg', // vector, exported from Figma (ground + buildings layers)
   imageScale: 3, // vector: stays sharp; the closest zoom shows one building with its windows
   w: 2384,
   h: 2880,

@@ -3043,9 +3043,6 @@ html, body { overflow-x: hidden; }
 .say-tip { border-top-color: #FFFDF8; }
 .mode-night .say-words, .mode-shabbat .say-words { background: var(--paper); }
 .layer-row .layer-chips { flex: none; }
-/* the catalog's drawings on the map: the same pictures, standing over their route codes */
-.map-detail { pointer-events: auto; cursor: pointer; }
-.map-tag.is-dim .map-detail { opacity: 0.35; }
 /* an item opens with the catalog's own drawing; the close-up and the 1:20 detail wait small in the corner */
 .item-insets { position: absolute; inset-inline-end: 0; bottom: 0; display: flex; gap: 0.4rem; }
 .item-insets .item-inset { position: static; }
@@ -3184,22 +3181,6 @@ html, body { overflow-x: hidden; }
 .history-stops button[aria-pressed='true'] .history-dot { background: #E0A33A; color: #2b2624; }
 .history-dot { border-color: #5B5752; }
 
-/* the map's notes read on the map itself: paper, no frame, the item's own sentence and materials */
-.callout-pop { background: #FFFDF8; border: 0; border-radius: 16px; color: var(--ink); font-family: inherit; width: 320px; }
-.callout-pop::after { content: ''; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); border: 9px solid transparent; border-bottom: 0; border-top-color: #FFFDF8; }
-.callout-pop.is-below::after { bottom: auto; top: -9px; border: 9px solid transparent; border-top: 0; border-bottom-color: #FFFDF8; }
-.callout-pop-head { background: none; color: var(--ink); padding: 12px 16px 0; font-size: 18px; }
-.callout-pop-n { background: #DC7880; color: #2b2624; }
-.callout-pop-x { color: #6f6a64; border: 0; font-size: 22px; }
-.callout-pop p { padding: 6px 16px 14px; font-size: 16px; }
-.callout-pop.is-item { width: 360px; padding: 12px 16px 14px; }
-.callout-pop.is-item .callout-pop-x { position: absolute; top: 6px; left: 8px; }
-.pop-item + .pop-item { margin-top: 12px; }
-.pop-item-name { display: block; font-size: 18px; font-weight: 600; padding-left: 28px; }
-.callout-pop.is-item p { padding: 4px 0 10px; }
-.pop-mats { display: flex; gap: 12px; list-style: none; margin: 0; padding: 0; }
-.pop-mats li { display: grid; justify-items: center; gap: 4px; width: 72px; font-size: 13px; line-height: 1.2; text-align: center; }
-.pop-mats .mat-circle { width: 48px; height: 48px; }
 
 /* "למה?" answers where it was asked: in the child's bubble, or on a paper note above the drawing */
 .say-fo .say-words { pointer-events: auto; }

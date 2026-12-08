@@ -3,10 +3,6 @@
 // route elements, street names, legend, footnote) are drawn here from mapData.ts, so they stay sharp,
 // can be clicked, and can be switched on and off. Zoom with the buttons or the mouse wheel; drag to move.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
-import { itemNote } from '../catalog/IsoCatalog'
-import { itemMaterials } from '../catalog/itemMaterials'
-import { Swatch } from '../catalog/Swatch'
-import { vignettesSheet } from '../details/vignettesData'
 import { cells, stationById } from '../data'
 import { itemsForCode } from '../catalog/catalogData'
 import { legend, legendPeople, mapInk, mapFrames, type Callout, type MapFrame, type Pt } from './mapData'
@@ -104,44 +100,6 @@ function CalloutPopup({ c, n, left, top, onClose }: { c: Callout; n: number; lef
         </button>
       </div>
       {c.body && <p>{c.body}</p>}
-    </div>
-  )
-}
-
-/** The catalog item(s) behind a code, read on the map itself: name, its sentence, its materials. */
-function ItemPopup({ code, left, top, onClose }: { code: string; left: number; top: number; onClose: () => void }) {
-  const items = itemsForCode(code)
-  // under the code, so the drawing above it stays in sight; above only near the bottom of the map
-  const below = top < 420
-  return (
-    <div className={`callout-pop is-item${below ? ' is-below' : ''}`} style={{ left, top }} role="dialog" aria-label={items.map((it) => it.name).join(', ')}>
-      <button type="button" className="callout-pop-x" onClick={onClose} aria-label="סגירה">
-        ×
-      </button>
-      {items.map((it) => {
-        const intro = vignettesSheet.details.find((d) => d.catalog.includes(it.n))?.intro ?? itemNote(it)
-        const mats = itemMaterials(it.n)
-        return (
-          <div key={it.n} className="pop-item">
-            <strong className="pop-item-name">
-              {it.n} {it.name}
-            </strong>
-            {intro && <p>{intro}</p>}
-            {mats.length > 0 && (
-              <ul className="pop-mats">
-                {mats.map((m, i) => (
-                  <li key={i}>
-                    <span className="mat-circle">
-                      <Swatch p={m.photo} />
-                    </span>
-                    <span>{m.name}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )
-      })}
     </div>
   )
 }
@@ -495,13 +453,6 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
                   }
                 }}
               >
-                {frame.tags.findIndex((t) => t.label === label) === i &&
-                  itemsForCode(label).map((it, k, all) => {
-                    // the catalog's own drawing of this route element, standing over its tag
-                    const W = all.length > 1 ? 230 : 290
-                    const H = W * 0.84
-                    return <image key={it.n} className="map-detail" href={`${import.meta.env.BASE_URL}${it.image}`} x={x + 27 - (all.length * W) / 2 + k * W} y={y - H - 4} width={W} height={H} />
-                  })}
                 {code === label && <circle cx={x + 27} cy={y + 16} r={58} fill="none" stroke={RED} strokeWidth={5} className="tag-ring" />}
                 <rect className="tag-hit" x={x - 14} y={y - 14} width={82} height={86} />
                 <line x1={x + 27} y1={y + 32} x2={x + 27} y2={y + 58} stroke={RED} strokeWidth={1.2} />
@@ -531,11 +482,6 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
           onClose={() => onPick(null)}
         />
       )}
-      {code && (() => {
-        const t = frame.tags.find((tg) => tg.label === code)
-        if (!t) return null
-        return <ItemPopup code={code} left={((t.at[0] + 27 - vb.x) * boxW) / vb.w} top={((t.at[1] - vb.y) * boxW) / vb.w} onClose={() => onTag(code)} />
-      })()}
       <p className="map-credit">{frame.footnote.text}</p>
       <MapLegend show={show} setShow={setShow} />
     </div>
@@ -547,10 +493,12 @@ const gateIndex = cells.findIndex((c) => c.kind === 'station' && stationById.get
 /** The map view: the map, and a card with its labels as a readable list. */
 type ViewProps = {
   onOpenStation: (i: number) => void
+  /** open the catalog at the items carrying this code */
+  onOpenCode: (code: string) => void
   /** where the map opens: which frame and which code to point out */
   start?: { map: MapFrame['id']; code: string | null } | null
 }
-export function MapView({ onOpenStation, start }: ViewProps) {
+export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
   const [which, setWhich] = useState<MapFrame['id']>(() => start?.map ?? (location.hash === '#gate' ? 'gate' : 'route'))
   const [code, setCode] = useState<string | null>(start?.code ?? null)
   const frame = mapFrames.find((f) => f.id === which)!
@@ -585,7 +533,19 @@ export function MapView({ onOpenStation, start }: ViewProps) {
           <p className="map-subtitle">{frame.subtitle}</p>
           {/* the few things that were in the side panel, as one line above the map */}
           <div className="map-line">
-            <span className="muted">לחיצה על מספר או על ציור פותחת אותו כאן</span>
+            {code ? (
+              <>
+                <span className="code-tag">{code}</span> {itemsForCode(code).map((it) => it.name).join(' · ') || 'אין פרט בקטלוג'}
+                <button type="button" className="map-line-link" onClick={() => onOpenCode(code)}>
+                  פתיחה בקטלוג ›
+                </button>
+                <button type="button" className="map-line-link is-quiet" onClick={() => setCode(null)}>
+                  ביטול
+                </button>
+              </>
+            ) : (
+              <span className="muted">לחיצה על מספר פותחת אותו</span>
+            )}
             {which === 'gate' && (
               <button type="button" className="map-line-link" onClick={() => onOpenStation(gateIndex)}>
                 לתחנה 5 בלוח: השער ›
@@ -608,7 +568,7 @@ export function MapView({ onOpenStation, start }: ViewProps) {
           show={show}
           setShow={(s) => setShow(s)}
           code={code}
-          onTag={(c) => (code === c ? setCode(null) : (setCode(c), setPicked(null)))}
+          onTag={(c) => (code === c ? onOpenCode(c) : (setCode(c), setPicked(null)))}
         />
       </section>
 
