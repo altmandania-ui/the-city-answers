@@ -34,11 +34,15 @@ export function KeyTitle({ text, id }: { text: string; id: string }) {
 /** A risk point is shown only where it belongs: at a junction, next to a pedestrian crossing (Dania's rule).
  *  The others stay in the data, as they are in Figma, but are not drawn. */
 const NEAR_CROSSING = 260
-const nearCrossing = (frame: MapFrame, [x, y]: Pt) => frame.crossings.some(({ at: [cx, cy] }) => Math.hypot(x + 15 - cx - 20, y + 40 - cy - 20) <= NEAR_CROSSING)
+const nearCrossing = ([x, y]: Pt, [cx, cy]: Pt) => Math.hypot(x + 15 - cx - 20, y + 40 - cy - 20) <= NEAR_CROSSING
+/** one warning sign per crossing that has a risk point near it, drawn right beside the crossing's circle */
+const riskCrossings = (frame: MapFrame): Pt[] =>
+  frame.crossings.filter((c) => frame.risks.some((r) => nearCrossing(r, c.at))).map(({ at: [cx, cy] }) => [cx + 30, cy - 52] as const)
 
 /** A note on the map: a small numbered marker at its place. The text opens only when the marker is clicked. */
-function CalloutDot({ c, n, k, active, onPick }: { c: Callout; n: number; k: number; active: boolean; onPick: () => void }) {
+function CalloutDot({ c: c0, at, n, k, active, onPick }: { c: Callout; at: Pt; n: number; k: number; active: boolean; onPick: () => void }) {
   const r = 13 * k
+  const c = { ...c0, dot: at }
   return (
     <g
       className={`callout-dot${active ? ' is-active' : ''}`}
@@ -62,6 +66,25 @@ function CalloutDot({ c, n, k, active, onPick }: { c: Callout; n: number; k: num
       </text>
     </g>
   )
+}
+
+/** Where each note's marker is drawn: at its place, but pushed apart a little where two would overlap. */
+function spreadDots(callouts: Callout[], gap: number): Pt[] {
+  const pts = callouts.map((c) => [c.dot[0], c.dot[1]] as [number, number])
+  for (let pass = 0; pass < 6; pass++)
+    for (let a = 0; a < pts.length; a++)
+      for (let b = a + 1; b < pts.length; b++) {
+        const dx = pts[b][0] - pts[a][0]
+        const dy = pts[b][1] - pts[a][1]
+        const d = Math.hypot(dx, dy)
+        if (d >= gap) continue
+        const ux = d ? dx / d : 1
+        const uy = d ? dy / d : 0
+        const push = (gap - d) / 2
+        pts[a] = [pts[a][0] - ux * push, pts[a][1] - uy * push]
+        pts[b] = [pts[b][0] + ux * push, pts[b][1] + uy * push]
+      }
+  return pts
 }
 
 /** The open note, in screen pixels so it stays the same readable size at every zoom. */
@@ -343,6 +366,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
 
   const zoomed = Math.abs(vb.w - start.w) > 1 || Math.abs(vb.x - start.x) > 1 || Math.abs(vb.y - start.y) > 1
   const canZoomOut = vb.w < maxW - 1
+  // markers keep 32 screen pixels apart at the current zoom
+  const dots = useMemo(() => spreadDots(frame.callouts, (32 * vb.w) / boxW), [frame.callouts, vb.w, boxW])
   const canZoomIn = vb.w > clamp({ ...vb, w: 0 }).w + 1
   const centre = () => ({ x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 })
   return (
@@ -386,7 +411,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
 
         {show.risks && (
           <g className="map-risks" aria-hidden="true">
-            {frame.risks.filter((r) => nearCrossing(frame, r)).map(([x, y], i) => (
+            {riskCrossings(frame).map(([x, y], i) => (
               <g key={i}>
                 <line x1={x + 15} y1={y + 26} x2={x + 15} y2={y + 56} stroke={INK} strokeWidth={1.2} />
                 <path d={`M ${x + 15} ${y} L ${x + 30} ${y + 26} L ${x} ${y + 26} Z`} fill={RED} stroke="#fff" strokeWidth={2} />
@@ -443,7 +468,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         {show.callouts && (
           <g className="map-callouts">
             {frame.callouts.map((c, i) => (
-              <CalloutDot key={i} c={c} n={i + 1} k={vb.w / boxW} active={picked === i} onPick={() => onPick(picked === i ? null : i)} />
+              <CalloutDot key={i} c={c} at={dots[i]} n={i + 1} k={vb.w / boxW} active={picked === i} onPick={() => onPick(picked === i ? null : i)} />
             ))}
           </g>
         )}
@@ -452,8 +477,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         <CalloutPopup
           c={frame.callouts[picked]}
           n={picked + 1}
-          left={((frame.callouts[picked].dot[0] - vb.x) * boxW) / vb.w}
-          top={((frame.callouts[picked].dot[1] - vb.y) * boxW) / vb.w}
+          left={((dots[picked][0] - vb.x) * boxW) / vb.w}
+          top={((dots[picked][1] - vb.y) * boxW) / vb.w}
           onClose={() => onPick(null)}
         />
       )}
@@ -532,36 +557,55 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
           </h2>
         </div>
         <div className="card-body">
-          <ul className="map-list">
+          {/* what is picked: a note or a route element, in full */}
+          {picked !== null && frame.callouts[picked] ? (
+            <div className="map-focus">
+              <p className="map-focus-head">
+                <span className="map-item-n">{picked + 1}</span> <strong>{frame.callouts[picked].title}</strong>
+              </p>
+              {frame.callouts[picked].body && <p>{frame.callouts[picked].body}</p>}
+              <button type="button" className="link-btn" onClick={() => setPicked(null)}>
+                סגירה
+              </button>
+            </div>
+          ) : code ? (
+            <div className="map-focus">
+              <p className="map-focus-head">
+                <span className="code-tag">{code}</span> <strong>{itemsForCode(code).map((it) => it.name).join(' · ') || 'אין פרט בקטלוג'}</strong>
+              </p>
+              <button type="button" className="btn" onClick={() => onOpenCode(code)}>
+                פתיחה בקטלוג הפרטים
+              </button>
+              <button type="button" className="link-btn" onClick={() => setCode(null)}>
+                סגירה
+              </button>
+            </div>
+          ) : (
+            <p className="map-prompt">בחרו מספר או סימון כדי לקרוא עליו.</p>
+          )}
+
+          <h3>הערות</h3>
+          <ul className="map-grid">
             {frame.callouts.map((c, i) => (
               <li key={i}>
-                <button type="button" className="map-item" aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}>
-                  <strong>
-                    <span className="map-item-n">{i + 1}</span> {c.title}
-                  </strong>
-                  {c.body && picked === i && <span>{c.body}</span>}
+                <button type="button" className="map-tile" aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)} title={c.title}>
+                  <span className="map-item-n">{i + 1}</span>
+                  <span className="map-tile-t">{c.title}</span>
                 </button>
               </li>
             ))}
           </ul>
 
-          <h3>אלמנטים במסלול</h3>
-          <p className="muted">מה כל סימון א׳ על המפה, לפי קטלוג הפרטים. לחיצה מסמנת אותו במפה; לחיצה נוספת פותחת אותו בקטלוג.</p>
-          <ul className="map-codes">
+          <h3>סימונים במסלול</h3>
+          <ul className="map-chips">
             {tagLabels.map((c) => (
               <li key={c}>
-                <button type="button" className="map-code" aria-pressed={code === c} onClick={() => (code === c ? onOpenCode(c) : (setCode(c), setPicked(null)))}>
+                <button type="button" className="map-chip" aria-pressed={code === c} onClick={() => (setCode(code === c ? null : c), setPicked(null))} title={itemsForCode(c).map((it) => it.name).join(' · ')}>
                   <span className="code-tag">{c}</span>
-                  <span>{itemsForCode(c).map((it) => `${it.n} ${it.name}`).join(' · ') || 'אין פרט בקטלוג'}</span>
                 </button>
               </li>
             ))}
           </ul>
-          {code && (
-            <button type="button" className="btn" onClick={() => onOpenCode(code)}>
-              {code} בקטלוג הפרטים
-            </button>
-          )}
 
           {which === 'gate' ? (
             <button type="button" className="btn" onClick={() => onOpenStation(gateIndex)}>
@@ -580,8 +624,10 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
             </button>
           )}
 
-          <h3>מקורות המפה</h3>
-          <p className="map-sources">{frame.footnote.text}</p>
+          <details className="map-sources-box">
+            <summary>מקורות המפה</summary>
+            <p className="map-sources">{frame.footnote.text}</p>
+          </details>
         </div>
       </section>
     </main>
