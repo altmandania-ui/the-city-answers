@@ -3048,3 +3048,7 @@ html, body { overflow-x: hidden; }
 /* the catalog's drawings on the map: the same pictures, standing over their route codes */
 .map-detail { pointer-events: auto; cursor: pointer; }
 .map-tag.is-dim .map-detail { opacity: 0.35; }
+/* an item opens with the catalog's own drawing; the close-up and the 1:20 detail wait small in the corner */
+.item-insets { position: absolute; inset-inline-end: 0; bottom: 0; display: flex; gap: 0.4rem; }
+.item-insets .item-inset { position: static; }
+.item-pair .item-img { max-height: calc(100vh - 260px); }

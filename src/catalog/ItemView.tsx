@@ -23,8 +23,8 @@ type Props = {
 export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   const [view, setView] = useState<View>('drawing')
   const [mark, setMark] = useState<number | null>(null)
-  /** the rendering and the 1:20 detail are one view: one drawing big, the other small in the corner */
-  const [big, setBig] = useState<'vig' | 'sheet'>('vig')
+  /** the catalog's own drawing opens big, as in the catalog; the close-up and the 1:20 detail wait small in the corner */
+  const [big, setBig] = useState<'item' | 'vig' | 'sheet'>('item')
   const [mat, setMat] = useState<number | null>(null)
   const [peek, setPeek] = useState<Partial<Choice> | null>(null)
   const [choices, setChoices] = useState<Record<number, Choice>>({})
@@ -41,14 +41,14 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
     setPeek(null)
     setMark(null)
     setMat(null)
-    setBig('vig')
+    setBig('item')
     setView(v)
   }
   const pick = (n: number) => {
     setPeek(null)
     setMark(null)
     setMat(null)
-    setBig('vig')
+    setBig('item')
     onOpen(n)
   }
 
@@ -82,32 +82,41 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
           {shown === 'drawing' && (
             <div className="item-pair">
               {(() => {
-                const bigSheet = big === 'sheet' && sheet
-                const main = bigSheet ? (
-                  <DetailSheet compact labelled sheet={detailsSheet} detail={sheet.id} onDetail={() => {}} mark={mark} onMark={setMark} />
-                ) : vig ? (
-                  <DetailSheet compact labelled sheet={vignettesSheet} detail={vig.id} onDetail={() => {}} mark={mark} onMark={setMark} />
-                ) : (
-                  <img className="item-img" src={itemSrc(item)} alt={item.name} />
-                )
-                const otherSrc = bigSheet ? (vig ? vig.image : item.image) : sheet ? sheet.image : null
+                const main =
+                  big === 'sheet' && sheet ? (
+                    <DetailSheet compact labelled sheet={detailsSheet} detail={sheet.id} onDetail={() => {}} mark={mark} onMark={setMark} />
+                  ) : big === 'vig' && vig ? (
+                    <DetailSheet compact labelled sheet={vignettesSheet} detail={vig.id} onDetail={() => {}} mark={mark} onMark={setMark} />
+                  ) : (
+                    <img className="item-img" src={itemSrc(item)} alt={item.name} />
+                  )
+                const others: { id: 'item' | 'vig' | 'sheet'; src: string; label: string }[] = [
+                  { id: 'item' as const, src: item.image, label: 'בקטלוג' },
+                  ...(vig ? [{ id: 'vig' as const, src: vig.image, label: 'הדמיה' }] : []),
+                  ...(sheet ? [{ id: 'sheet' as const, src: sheet.image, label: '1:20' }] : []),
+                ].filter((o) => o.id !== big)
                 return (
                   <>
                     {main}
-                    {otherSrc && (
-                      <button
-                        type="button"
-                        className="item-inset"
-                        aria-label={bigSheet ? 'הדמיה' : 'פרט 1:20'}
-                        onClick={() => {
-                          setMark(null)
-                          setBig(bigSheet ? 'vig' : 'sheet')
-                        }}
-                      >
-                        <img src={`${import.meta.env.BASE_URL}${otherSrc}`} alt="" />
-                        <span>{bigSheet ? 'הדמיה' : '1:20'}</span>
-                      </button>
-                    )}
+                    {others.length > 0 ? (
+                      <div className="item-insets">
+                        {others.map((o) => (
+                          <button
+                            key={o.id}
+                            type="button"
+                            className="item-inset"
+                            aria-label={o.label}
+                            onClick={() => {
+                              setMark(null)
+                              setBig(o.id)
+                            }}
+                          >
+                            <img src={`${import.meta.env.BASE_URL}${o.src}`} alt="" />
+                            <span>{o.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                   </>
                 )
               })()}
