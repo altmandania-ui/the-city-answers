@@ -26,6 +26,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   /** the rendering and the 1:20 detail are one view: one drawing big, the other small in the corner */
   const [big, setBig] = useState<'vig' | 'sheet'>('vig')
   const [mat, setMat] = useState<number | null>(null)
+  const [peek, setPeek] = useState<Partial<Choice> | null>(null)
   const [choices, setChoices] = useState<Record<number, Choice>>({})
   const item = catalogItems.find((i) => i.n === open)!
   const vig = vignettesSheet.details.find((d) => d.catalog.includes(open))
@@ -37,12 +38,14 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   ]
   const shown: View = views.some((v) => v.id === view) ? view : 'drawing'
   const go = (v: View) => {
+    setPeek(null)
     setMark(null)
     setMat(null)
     setBig('vig')
     setView(v)
   }
   const pick = (n: number) => {
+    setPeek(null)
     setMark(null)
     setMat(null)
     setBig('vig')
@@ -110,7 +113,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
               })()}
             </div>
           )}
-          {shown === 'options' && <OptionsDrawing item={item} c={c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />}
+          {shown === 'options' && <OptionsDrawing item={item} c={peek ? { ...c, ...peek } : c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />}
         </div>
 
         <aside className="item-side">
@@ -159,7 +162,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
           )}
           {shown === 'options' && (
             <>
-              <OptionsChoices item={item} c={c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />
+              <OptionsChoices item={item} c={c} peek={setPeek} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />
             </>
           )}
 

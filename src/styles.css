@@ -2833,3 +2833,16 @@ b, strong, th { font-weight: 500; }
 .opt-choices > .opt-bar:first-child { grid-template-columns: auto 1fr; column-gap: 2rem; }
 .opt-choices > .opt-bar:first-child > .opt-group:nth-child(n + 3) { grid-column: 1 / -1; }
 .opt-choices .opt-pick { align-items: start; } .opt-choices .opt-swatch { align-content: start; }
+
+/* ---------- the rules, drawn: who fits side by side in each width ---------- */
+.opt-rungs { display: flex; gap: 1.4rem; margin: 0; padding: 0; list-style: none; align-items: end; }
+.opt-rungs li { display: grid; justify-items: center; gap: 0.1rem; }
+.opt-rungs svg { width: 4.6rem; height: auto; }
+.opt-rung-min { font-size: 0.95rem; font-weight: 500; }
+.opt-rungs li.is-no { filter: saturate(0.1); opacity: 0.45; }
+.opt-rungs li.is-ok .opt-rung-min { color: #4f7a43; }
+.opt-rungs .opt-src { display: flex; gap: 0.3rem; font-size: 0.62rem; }
+.opt-rungs .opt-src a, .opt-rungs .opt-src span { color: var(--muted); }
+.opt-result { grid-template-columns: auto auto; justify-content: space-between; }
+/* a choice being pointed at is drawn already */
+.opt-choices .opt-swatch:hover { filter: none; opacity: 1; }

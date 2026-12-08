@@ -377,17 +377,26 @@ export function OptionsDrawing({ item, c }: { item: CatalogItem; c: Choice; set?
 
 
 /** the choices, beside the drawings they change: each group under one word */
-export function OptionsChoices({ item, c, set }: { item: CatalogItem; c: Choice; set: (p: Partial<Choice>) => void }) {
+export function OptionsChoices({ item, c, set, peek }: { item: CatalogItem; c: Choice; set: (p: Partial<Choice>) => void; peek?: (p: Partial<Choice> | null) => void }) {
   const { spot } = SPOT[item.n]
   return (
-    <div className="opt-choices">
+    <div
+      className="opt-choices"
+      // pointing at a choice shows it on the drawing before it is clicked
+      onMouseOver={(e) => {
+        const b = (e.target as Element).closest('[data-peek]')
+        peek?.(b ? JSON.parse(b.getAttribute('data-peek')!) : null)
+      }}
+      onMouseLeave={() => peek?.(null)}
+      onClick={() => peek?.(null)}
+    >
       {/* the choices, each group under one word: the width, the trees, the kind of paving and its pattern */}
       <div className="opt-bar">
         <div className="opt-group">
           <span className="opt-group-name">רוחב</span>
           <div className="opt-pick" role="group" aria-label="רוחב המדרכה">
             {SHORT_WIDTHS.map((o) => (
-              <button key={o.w} type="button" className="opt-swatch" title={o.title} aria-label={`מדרכה ${m(o.w)}`} aria-pressed={c.width === o.w} onClick={() => set({ width: o.w })}>
+              <button key={o.w} type="button" className="opt-swatch" title={o.title} aria-label={`מדרכה ${m(o.w)}`} aria-pressed={c.width === o.w} data-peek={JSON.stringify({ width: o.w })} onClick={() => set({ width: o.w })}>
                 <svg viewBox="0 0 5 5" aria-hidden="true">
                   <rect x={0} y={0} width={5} height={o.w} fill={STONE} />
                   <rect x={0} y={o.w} width={5} height={5 - o.w} fill={ASPHALT} />
@@ -401,7 +410,7 @@ export function OptionsChoices({ item, c, set }: { item: CatalogItem; c: Choice;
         </div>
         <div className="opt-group">
           <span className="opt-group-name">עצים</span>
-          <button type="button" className="opt-swatch opt-tree" title={`בור עץ ${m(TREE_PIT)}`} aria-label="עצים" aria-pressed={c.trees} onClick={() => set({ trees: !c.trees })}>
+          <button type="button" className="opt-swatch opt-tree" title={`בור עץ ${m(TREE_PIT)}`} aria-label="עצים" aria-pressed={c.trees} data-peek={JSON.stringify({ trees: !c.trees })} onClick={() => set({ trees: !c.trees })}>
             <svg viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true">
               <Canopy cx={0} cy={0} r={1} w={0.03} />
             </svg>
@@ -412,7 +421,7 @@ export function OptionsChoices({ item, c, set }: { item: CatalogItem; c: Choice;
           <span className="opt-group-name">ריצוף</span>
           <div className="opt-pick" role="group" aria-label="סוג המדרכה">
             {KINDS.map((k) => (
-              <button key={k.id} type="button" className="opt-swatch" title={k.label} aria-label={k.label} aria-pressed={c.paving === k.id} onClick={() => set({ paving: k.id, pattern: k.patterns[0] })}>
+              <button key={k.id} type="button" className="opt-swatch" title={k.label} aria-label={k.label} aria-pressed={c.paving === k.id} data-peek={JSON.stringify({ paving: k.id, pattern: k.patterns[0] })} onClick={() => set({ paving: k.id, pattern: k.patterns[0] })}>
                 <span className="mat-circle">
                   <Swatch p={{ src: k.src }} />
                 </span>
@@ -440,7 +449,7 @@ export function OptionsChoices({ item, c, set }: { item: CatalogItem; c: Choice;
             <span className="opt-group-name">דוגמה</span>
             <div className="opt-pick" role="group" aria-label="דוגמת הריצוף">
               {KINDS.find((k) => k.id === c.paving)!.patterns.map((pt) => (
-                <button key={pt} type="button" className="opt-swatch" title={PATTERN_LABEL[pt]} aria-label={PATTERN_LABEL[pt]} aria-pressed={c.pattern === pt} onClick={() => set({ pattern: pt })}>
+                <button key={pt} type="button" className="opt-swatch" title={PATTERN_LABEL[pt]} aria-label={PATTERN_LABEL[pt]} aria-pressed={c.pattern === pt} data-peek={JSON.stringify({ pattern: pt })} onClick={() => set({ pattern: pt })}>
                   <span className="mat-circle">
                     <PatternSwatch pattern={pt} />
                   </span>
@@ -459,6 +468,53 @@ export function OptionsChoices({ item, c, set }: { item: CatalogItem; c: Choice;
 const RUNG: Record<number, string> = { 2.4: 'ליד בית ספר', 1.8: 'שני כיסאות גלגלים', 1.5: 'ילד ומלווה זה לצד זה', 1.1: 'היצרות קצרה בלבד' }
 const SAY_SHORT = (free: number) => (free >= 2.4 ? 'ילד ומבוגר זה לצד זה, ויש מקום לעקוף' : free >= 1.5 ? 'זה לצד זה, אבל צפוף' : 'הילד והמבוגר הולכים בטור')
 
+/** a rule drawn from above, to scale: a strip of path as wide as the rule, and who fits in it side by side */
+function Rung({ min }: { min: number }) {
+  const H = 2.6
+  const y0 = (H - min) / 2
+  const mid = H / 2
+  const kid = (x: number, y: number) => <circle cx={x} cy={y} r={0.17} fill="#f2c94c" />
+  const adult = (x: number, y: number) => <circle cx={x} cy={y} r={0.24} fill="#7fb3d5" />
+  const chair = (x: number, y: number) => (
+    <g>
+      <rect x={x - 0.33} y={y - 0.33} width={0.66} height={0.66} rx={0.12} fill="#b9b2a6" />
+      <circle cx={x} cy={y} r={0.2} fill="#8d877f" />
+    </g>
+  )
+  return (
+    <svg viewBox={`0 0 2.4 ${H}`} aria-hidden="true">
+      <rect x={0} y={y0} width={2.4} height={min} fill={STONE} />
+      <line x1={0} y1={y0} x2={2.4} y2={y0} stroke="var(--ink)" strokeWidth={0.03} />
+      <line x1={0} y1={y0 + min} x2={2.4} y2={y0 + min} stroke="var(--ink)" strokeWidth={0.03} />
+      {min >= 2.4 && (
+        <>
+          {kid(0.7, mid - 0.45)}
+          {adult(0.7, mid + 0.1)}
+          {adult(1.7, mid + 0.7)}
+        </>
+      )}
+      {min >= 1.8 && min < 2.4 && (
+        <>
+          {chair(1.2, mid - 0.42)}
+          {chair(1.2, mid + 0.42)}
+        </>
+      )}
+      {min >= 1.5 && min < 1.8 && (
+        <>
+          {kid(1.2, mid - 0.3)}
+          {adult(1.2, mid + 0.3)}
+        </>
+      )}
+      {min < 1.5 && (
+        <>
+          {kid(0.8, mid)}
+          {adult(1.5, mid)}
+        </>
+      )}
+    </svg>
+  )
+}
+
 /** beside the drawings: the free width, big; one phrase; the rules as a small scale of dots */
 export function OptionsSide({ item, c }: { item: CatalogItem; c: Choice }) {
   const { spot } = SPOT[item.n]
@@ -470,14 +526,13 @@ export function OptionsSide({ item, c }: { item: CatalogItem; c: Choice }) {
         <span className="opt-big-num">{m(g.free)}</span>
         <span className="opt-big-say" title={SAY_SHORT(g.free)}>פנויים להליכה</span>
       </div>
-      <ol className="opt-scale" aria-label="הכללים, מהרחב לצר">
+      <ol className="opt-rungs" aria-label="הכללים, מהרחב לצר">
         {RULES.map((r) => {
           const ok = g.free >= r.min
           return (
-            <li key={r.min} className={ok ? 'is-ok' : 'is-no'} title={r.text}>
-              <span className="opt-scale-dot" aria-label={ok ? 'עומד' : 'לא עומד'} />
-              <span className="opt-scale-min">{m(r.min)}</span>
-              <span className="opt-scale-text">{RUNG[r.min]}</span>
+            <li key={r.min} className={ok ? 'is-ok' : 'is-no'} title={`${RUNG[r.min]} · ${r.text}`}>
+              <Rung min={r.min} />
+              <span className="opt-rung-min">{m(r.min)}</span>
               <span className="opt-src">
                 {r.src.map((s) =>
                   sources[s].url ? (
