@@ -9,7 +9,9 @@ import { type CatalogItem } from './catalogData'
 import { STREET } from './designSpecs'
 import { itemMaterials } from './itemMaterials'
 import { RULES, TREE_PIT, sources } from './streetRules'
-import { type Paving } from './pavings'
+import { PAVINGS, PAVING_FILL, PavingPatterns, type Paving } from './pavings'
+import { Swatch } from './Swatch'
+import type { Photo } from './itemMaterials'
 
 type Place = 'fence' | 'curb'
 type Choice = { width: number; trees: boolean; place: Place; paving: Paving }
@@ -130,6 +132,7 @@ function Defs({ id }: { id: string }) {
         <rect width={0.15} height={0.15} fill={SOIL} />
         <circle cx={0.07} cy={0.07} r={0.018} fill="var(--ink)" fillOpacity={0.35} />
       </pattern>
+      <PavingPatterns id={id} />
     </defs>
   )
 }
@@ -165,7 +168,7 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
         </g>
         <line x1={0} y1={0} x2={L} y2={0} {...ink} strokeWidth={2.4} />
         {/* the stones of the sidewalk */}
-        <rect x={0} y={0} width={L} height={S} fill={`url(#${id}-stone)`} {...hit('paving')} />
+        <rect x={0} y={0} width={L} height={S} fill={`url(#${id}-${PAVING_FILL[c.paving]})`} {...hit('paving')} />
         {c.trees &&
           [0.4, 4.6, 8.8, 13, 17.2].map((x) => (
             <g key={x} {...hit('tree')}>
@@ -240,37 +243,33 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
 }
 
 /** real photos of the street's materials (Wikimedia Commons, free licences; credits in public/materials/CREDITS.md) */
-const PHOTO: Partial<Record<SpotId, { src: string; credit: string; url: string }>> = {
-  paving: { src: 'materials/paving.jpg', credit: 'Immanuel Giel · Public domain', url: 'https://commons.wikimedia.org/wiki/File:Verbundpflaster.jpg' },
-  extension: { src: 'materials/concrete.webp', credit: 'Charlotte Baglioni / Poly Haven · CC0', url: 'https://commons.wikimedia.org/wiki/File:Concrete_pavement_-_Preview_(Charlotte_Baglioni_via_Poly_Haven).webp' },
-  curb: { src: 'materials/curb.jpg', credit: 'Michelle Arseneault · CC BY-SA 3.0', url: 'https://commons.wikimedia.org/wiki/File:Road_Curb.JPG' },
-  road: { src: 'materials/asphalt.jpg', credit: 'Neoclassicism Enthusiast · CC0', url: 'https://commons.wikimedia.org/wiki/File:Asphalt_texture_in_front_of_Palatul_de_Justi%C8%9Bie_in_Bucharest.jpg' },
-  tree: { src: 'materials/tree.jpg', credit: 'Kgbo · CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Tree_grate_in_the_City_of_Brisbane,_Queensland,_01.jpg' },
-}
+const PHOTO = (what: SpotId, c: Choice): Photo | null =>
+  ({
+    paving: { src: PAVINGS.find((p) => p.id === c.paving)!.src },
+    extension: { src: 'materials/pave-concrete.jpg' },
+    curb: { src: 'materials/curb.jpg' },
+    road: { src: 'materials/road.jpg' },
+    tree: { art: 'tree' as const },
+  })[what as 'paving'] ?? null
 /** the material's name: the Figma file's own words, only the name */
-const matName = (what: SpotId, item: CatalogItem) => {
+const matName = (what: SpotId, item: CatalogItem, c: Choice = defaultChoice) => {
   const base = STREET.base.split(' · ') // [חומרי בסיס, ריצוף אבן משתלבת קיים, אבן שפה מבטון טרומי, הרחבות המדרכה ביציקת בטון באותו גוון]
-  return { paving: base[1], curb: base[2], extension: base[3], tree: `בור עץ ${m(TREE_PIT)}`, front: 'חזית בניין / גדר', road: 'נתיב', detail: item.name }[what]
+  return { paving: c.paving === 'bond' ? base[1] : PAVINGS.find((p) => p.id === c.paving)!.label, curb: base[2], extension: base[3], tree: `בור עץ ${m(TREE_PIT)}`, front: 'חזית בניין / גדר', road: 'נתיב', detail: item.name }[what]
 }
 /** the parts that have a material to show, in the order of the street from the building to the road */
-const MENU: SpotId[] = ['paving', 'tree', 'extension', 'curb', 'road']
+const MENU: SpotId[] = ['tree', 'extension', 'curb', 'road']
 
-type LensData = { name: string; src: string | null; credit?: string; url?: string; pos?: string; drawing?: boolean }
-const streetLens = (what: SpotId, item: CatalogItem): LensData => {
-  const ph = PHOTO[what]
-  return { name: matName(what, item), src: ph ? ph.src : what === 'detail' ? item.image : null, credit: ph?.credit, url: ph?.url, drawing: what === 'detail' }
-}
+type LensData = { name: string; photo: Photo | null; drawing?: string }
+const streetLens = (what: SpotId, item: CatalogItem, c: Choice): LensData =>
+  what === 'detail' ? { name: item.name, photo: null, drawing: item.image } : { name: matName(what, item, c), photo: PHOTO(what, c) }
 /** the magnifier: a round photo of the material, its name on a small paper label under it */
 function Lens({ d, x, y }: { d: LensData; x: number; y: number }) {
   return (
     <div className="lens" style={{ left: x, top: y }} role="dialog" aria-label={d.name}>
-      <div className={`lens-view${d.drawing ? ' is-drawing' : ''}`}>{d.src && <img src={`${import.meta.env.BASE_URL}${d.src}`} alt="" style={d.pos ? { objectPosition: d.pos } : undefined} />}</div>
+      <span className={`lens-view mat-circle${d.drawing ? ' is-drawing' : ''}`}>
+        {d.drawing ? <img src={`${import.meta.env.BASE_URL}${d.drawing}`} alt="" /> : d.photo && <Swatch p={d.photo} />}
+      </span>
       <span className="lens-name">{d.name}</span>
-      {d.credit && (
-        <a className="lens-credit" href={d.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-          {d.credit}
-        </a>
-      )}
     </div>
   )
 }
@@ -367,7 +366,7 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
     const r = wrap.current!.querySelector('[data-spot="detail"]')?.getBoundingClientRect()
     return r && r.width ? { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top } : { x: b.width / 2, y: b.height / 2 }
   }
-  const show = (what: SpotId, p: { x: number; y: number }, d: LensData = streetLens(what, item), key: string = what) => {
+  const show = (what: SpotId, p: { x: number; y: number }, d: LensData = streetLens(what, item, c), key: string = what) => {
     const b = wrap.current!.getBoundingClientRect()
     setLens({ what, key, d, x: Math.max(100, Math.min(b.width - 100, p.x)), y: Math.max(95, Math.min(b.height - 95, p.y)) })
   }
@@ -394,25 +393,13 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
           </svg>
           <span>עצים</span>
         </button>
-        <div className="opt-pick opt-materials" role="group" aria-label="החומרים">
-          {MENU.filter((w) => w !== 'tree' || c.trees).map((w) => (
-            <button key={w} type="button" className="opt-swatch opt-mat" title={matName(w, item)} aria-label={matName(w, item)} aria-pressed={lens?.key === w} onClick={() => (lens?.key === w ? setLens(null) : show(w, at(w)))}>
-              <img src={`${import.meta.env.BASE_URL}${PHOTO[w]!.src}`} alt="" />
-            </button>
-          ))}
-          {mats.map((mt, i) => (
-            <button
-              key={'m' + i}
-              type="button"
-              className="opt-swatch opt-mat is-item"
-              title={mt.name}
-              aria-label={mt.name}
-              aria-pressed={lens?.key === 'm' + i}
-              onClick={() =>
-                lens?.key === 'm' + i ? setLens(null) : show('detail', atItem(), { name: mt.name, src: mt.photo.src, credit: mt.photo.credit, url: mt.photo.url, pos: mt.photo.pos }, 'm' + i)
-              }
-            >
-              <img src={`${import.meta.env.BASE_URL}${mt.photo.src}`} alt="" style={mt.photo.pos ? { objectPosition: mt.photo.pos } : undefined} />
+        <div className="opt-pick opt-pavings" role="group" aria-label="סוג המדרכה">
+          {PAVINGS.map((pv) => (
+            <button key={pv.id} type="button" className="opt-swatch opt-paving" title={pv.label} aria-label={pv.label} aria-pressed={c.paving === pv.id} onClick={() => set({ paving: pv.id })}>
+              <span className="mat-circle">
+                <Swatch p={{ src: pv.src }} />
+              </span>
+              <span>{pv.label}</span>
             </button>
           ))}
         </div>
@@ -425,6 +412,34 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
             ))}
           </div>
         )}
+      </div>
+      <div className="opt-bar opt-mats-row">
+        <div className="opt-pick opt-materials" role="group" aria-label="החומרים">
+          {MENU.filter((w) => w !== 'tree' || c.trees).map((w) => (
+            <button key={w} type="button" className="opt-swatch opt-mat" title={matName(w, item, c)} aria-label={matName(w, item, c)} aria-pressed={lens?.key === w} onClick={() => (lens?.key === w ? setLens(null) : show(w, at(w)))}>
+              <span className="mat-circle">
+                <Swatch p={PHOTO(w, c)!} />
+              </span>
+            </button>
+          ))}
+          {mats.map((mt, i) => (
+            <button
+              key={'m' + i}
+              type="button"
+              className="opt-swatch opt-mat is-item"
+              title={mt.name}
+              aria-label={mt.name}
+              aria-pressed={lens?.key === 'm' + i}
+              onClick={() =>
+                lens?.key === 'm' + i ? setLens(null) : show('detail', atItem(), { name: mt.name, photo: mt.photo }, 'm' + i)
+              }
+            >
+              <span className="mat-circle">
+                <Swatch p={mt.photo} />
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
       <div className="plan-wrap" ref={wrap} onClick={() => setLens(null)}>
         <Plan

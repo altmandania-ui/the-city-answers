@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { catalogItems, isGateItem } from './catalogData'
 import { itemNote, itemSrc, placesOnMap } from './IsoCatalog'
 import { itemMaterials } from './itemMaterials'
+import { Swatch } from './Swatch'
 import { defaultChoice, OptionsDrawing, OptionsSide, type Choice } from './DesignOptions'
 import { DetailSheet } from '../details/DetailSheet'
 import { detailsSheet } from '../details/detailsData'
@@ -129,13 +130,12 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
               <div className="item-mats">
                 {on && (
                   <figure className="item-mat-big">
-                    <img src={`${import.meta.env.BASE_URL}${on.photo.src}`} alt="" style={on.photo.pos ? { objectPosition: on.photo.pos } : undefined} />
+                    <span className="mat-circle is-big">
+                      <Swatch p={on.photo} />
+                    </span>
                     <figcaption>
                       <strong>{on.name}</strong>
                       {on.material && <span>{on.material}</span>}
-                      <a href={on.photo.url} target="_blank" rel="noreferrer">
-                        {on.photo.credit}
-                      </a>
                     </figcaption>
                   </figure>
                 )}
@@ -143,7 +143,9 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
                   {mats.map((mt, i) => (
                     <li key={i}>
                       <button type="button" aria-pressed={mat === i} onClick={() => setMat(mat === i ? null : i)}>
-                        <img src={`${import.meta.env.BASE_URL}${mt.photo.src}`} alt="" style={mt.photo.pos ? { objectPosition: mt.photo.pos } : undefined} />
+                        <span className="mat-circle">
+                          <Swatch p={mt.photo} />
+                        </span>
                         <span>{mt.name}</span>
                       </button>
                     </li>
