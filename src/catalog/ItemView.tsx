@@ -10,7 +10,7 @@ import { DetailSheet } from '../details/DetailSheet'
 import { detailsSheet } from '../details/detailsData'
 import { vignettesSheet } from '../details/vignettesData'
 
-type View = 'drawing' | 'sheet' | 'options'
+type View = 'drawing' | 'options'
 type Props = {
   open: number
   onOpen: (n: number | null) => void
@@ -21,23 +21,26 @@ type Props = {
 export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   const [view, setView] = useState<View>('drawing')
   const [mark, setMark] = useState<number | null>(null)
+  /** the rendering and the 1:20 detail are one view: one drawing big, the other small in the corner */
+  const [big, setBig] = useState<'vig' | 'sheet'>('vig')
   const [choices, setChoices] = useState<Record<number, Choice>>({})
   const item = catalogItems.find((i) => i.n === open)!
   const vig = vignettesSheet.details.find((d) => d.catalog.includes(open))
   const sheet = detailsSheet.details.find((d) => d.catalog.includes(open))
   const c = choices[open] ?? defaultChoice
   const views: { id: View; label: string }[] = [
-    { id: 'drawing', label: vig ? 'הדמיה' : 'הפרט' },
-    ...(sheet ? [{ id: 'sheet' as const, label: 'פרט 1:20' }] : []),
+    { id: 'drawing', label: 'הפרט' },
     { id: 'options', label: 'אפשרויות עיצוב' },
   ]
   const shown: View = views.some((v) => v.id === view) ? view : 'drawing'
   const go = (v: View) => {
     setMark(null)
+    setBig('vig')
     setView(v)
   }
   const pick = (n: number) => {
     setMark(null)
+    setBig('vig')
     onOpen(n)
   }
 
@@ -68,13 +71,40 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
               </button>
             ))}
           </div>
-          {shown === 'drawing' &&
-            (vig ? (
-              <DetailSheet compact labelled sheet={vignettesSheet} detail={vig.id} onDetail={() => {}} mark={mark} onMark={setMark} />
-            ) : (
-              <img className="item-img" src={itemSrc(item)} alt={item.name} />
-            ))}
-          {shown === 'sheet' && sheet && <DetailSheet compact labelled sheet={detailsSheet} detail={sheet.id} onDetail={() => {}} mark={mark} onMark={setMark} />}
+          {shown === 'drawing' && (
+            <div className="item-pair">
+              {(() => {
+                const bigSheet = big === 'sheet' && sheet
+                const main = bigSheet ? (
+                  <DetailSheet compact labelled sheet={detailsSheet} detail={sheet.id} onDetail={() => {}} mark={mark} onMark={setMark} />
+                ) : vig ? (
+                  <DetailSheet compact labelled sheet={vignettesSheet} detail={vig.id} onDetail={() => {}} mark={mark} onMark={setMark} />
+                ) : (
+                  <img className="item-img" src={itemSrc(item)} alt={item.name} />
+                )
+                const otherSrc = bigSheet ? (vig ? vig.image : item.image) : sheet ? sheet.image : null
+                return (
+                  <>
+                    {main}
+                    {otherSrc && (
+                      <button
+                        type="button"
+                        className="item-inset"
+                        aria-label={bigSheet ? 'הדמיה' : 'פרט 1:20'}
+                        onClick={() => {
+                          setMark(null)
+                          setBig(bigSheet ? 'vig' : 'sheet')
+                        }}
+                      >
+                        <img src={`${import.meta.env.BASE_URL}${otherSrc}`} alt="" />
+                        <span>{bigSheet ? 'הדמיה' : '1:20'}</span>
+                      </button>
+                    )}
+                  </>
+                )
+              })()}
+            </div>
+          )}
           {shown === 'options' && <OptionsDrawing item={item} c={c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />}
         </div>
 
@@ -88,13 +118,8 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
               {vig?.intro ? <p className="item-intro">{vig.intro}</p> : itemNote(item) && <p className="item-intro">{itemNote(item)}</p>}
             </>
           )}
-          {shown === 'sheet' && sheet && (
-            <>
-              <p className="item-intro">{sheet.title}</p>
-              {detailsSheet.missingMarks.length > 0 && (
-                <p className="item-missing">חסר: פריט {detailsSheet.missingMarks.join(', ')} במקרא. הוא לא מופיע במסגרת בפיגמה.</p>
-              )}
-            </>
+          {shown === 'drawing' && big === 'sheet' && detailsSheet.missingMarks.length > 0 && (
+            <p className="item-missing">חסר בפיגמה: פריט {detailsSheet.missingMarks.join(', ')}</p>
           )}
           {shown === 'options' && <OptionsSide item={item} c={c} />}
 

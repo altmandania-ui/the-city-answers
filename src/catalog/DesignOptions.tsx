@@ -6,9 +6,9 @@
 // the rules in streetRules.ts. Each detail stands where it belongs (SPOT); only 10 and 11 are not placed by the material.
 import { useId, useRef, useState } from 'react'
 import { type CatalogItem } from './catalogData'
-import { SPECS, STREET } from './designSpecs'
+import { STREET } from './designSpecs'
 import { RULES, TREE_PIT, sources } from './streetRules'
-import { MODULES, type Paving } from './pavings'
+import { type Paving } from './pavings'
 
 type Place = 'fence' | 'curb'
 type Choice = { width: number; trees: boolean; place: Place; paving: Paving }
@@ -135,14 +135,14 @@ function Defs({ id }: { id: string }) {
 
 /** The plan from above, drawn: building front, the stones of the sidewalk, trees, the concrete extension, the curb, the lane.
  *  Every part is a button: a click opens a magnifier with that material. y = 0 is the fence line. */
-function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string; spot: Spot; big?: boolean; onSpot?: (s: SpotId, e: React.MouseEvent) => void }) {
+function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name: string; spot: Spot; big?: boolean; onSpot?: (s: SpotId, e: React.MouseEvent) => void; active?: SpotId | null }) {
   const id = useId().replace(/:/g, '')
   const F = STREET.front
   const g = layout(c, spot)
   const S = c.width
   const mid = (g.walk[0] + g.walk[1]) / 2
   const two = g.free >= 1.5
-  const hit = (s: SpotId) => (onSpot ? { className: 'plan-spot', onClick: (e: React.MouseEvent) => { e.stopPropagation(); onSpot(s, e) } } : {})
+  const hit = (s: SpotId) => (onSpot ? { className: `plan-spot${active === s ? ' is-on' : ''}`, onClick: (e: React.MouseEvent) => { e.stopPropagation(); onSpot(s, e) } } : {})
   const dim = (y0: number, y1: number, t: string, red = false) => (
     <g key={t + y0}>
       <path d={`M ${L - 0.5} ${y0 + 0.05} V ${y1 - 0.05} M ${L - 0.65} ${y0 + 0.05} H ${L - 0.35} M ${L - 0.65} ${y1 - 0.05} H ${L - 0.35}`} fill="none" {...ink} stroke={red ? '#c4473a' : 'var(--ink)'} strokeWidth={big ? 1.4 : 1} />
@@ -154,7 +154,7 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
     </g>
   )
   return (
-    <svg className={`plan is-drawn${big ? ' is-big' : ''}`} viewBox={`0 ${-F} ${L} ${F + g.curb + ROAD}`} {...(big ? { role: 'img', 'aria-label': `מבט מלמעלה: ${name}, מדרכה ${m(S)}, מעבר פנוי ${m(g.free)}` } : { 'aria-hidden': true })}>
+    <svg className={`plan is-drawn${big ? ' is-big' : ''}${active ? ' has-active' : ''}`} viewBox={`0 ${-F} ${L} ${F + g.curb + ROAD}`} {...(big ? { role: 'img', 'aria-label': `מבט מלמעלה: ${name}, מדרכה ${m(S)}, מעבר פנוי ${m(g.free)}` } : { 'aria-hidden': true })}>
       <Defs id={id} />
       <g filter={`url(#${id}-hand)`}>
         {/* building front */}
@@ -238,65 +238,39 @@ function Plan({ c, name, spot, big = false, onSpot }: { c: Choice; name: string;
   )
 }
 
-/** the magnifier: the material at the spot, drawn big, with its name and words from the Figma file */
-function Lens({ what, item, c, x, y }: { what: SpotId; item: CatalogItem; c: Choice; x: number; y: number }) {
-  const id = useId().replace(/:/g, '')
+/** real photos of the street's materials (Wikimedia Commons, free licences; credits in public/materials/CREDITS.md) */
+const PHOTO: Partial<Record<SpotId, { src: string; credit: string; url: string }>> = {
+  paving: { src: 'materials/paving.jpg', credit: 'Immanuel Giel · Public domain', url: 'https://commons.wikimedia.org/wiki/File:Verbundpflaster.jpg' },
+  extension: { src: 'materials/concrete.webp', credit: 'Charlotte Baglioni / Poly Haven · CC0', url: 'https://commons.wikimedia.org/wiki/File:Concrete_pavement_-_Preview_(Charlotte_Baglioni_via_Poly_Haven).webp' },
+  curb: { src: 'materials/curb.jpg', credit: 'Michelle Arseneault · CC BY-SA 3.0', url: 'https://commons.wikimedia.org/wiki/File:Road_Curb.JPG' },
+  road: { src: 'materials/asphalt.jpg', credit: 'Neoclassicism Enthusiast · CC0', url: 'https://commons.wikimedia.org/wiki/File:Asphalt_texture_in_front_of_Palatul_de_Justi%C8%9Bie_in_Bucharest.jpg' },
+  tree: { src: 'materials/tree.jpg', credit: 'Kgbo · CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Tree_grate_in_the_City_of_Brisbane,_Queensland,_01.jpg' },
+}
+/** the material's name: the Figma file's own words, only the name */
+const matName = (what: SpotId, item: CatalogItem) => {
   const base = STREET.base.split(' · ') // [חומרי בסיס, ריצוף אבן משתלבת קיים, אבן שפה מבטון טרומי, הרחבות המדרכה ביציקת בטון באותו גוון]
-  const spec = SPECS[item.n]
-  const md = MODULES.bond
-  const perM2 = md.pieces.reduce((a, [n]) => a + n, 0) / (md.w * md.h)
-  const pits = c.trees ? (10 / 4.2) * TREE_PIT * TREE_PIT : 0
-  const total = Math.ceil(Math.round((c.width * 10 - pits) * perM2 * 1.05 * 1000) / 10000) * 10
-  const info: Record<SpotId, { title: string; lines: string[] }> = {
-    paving: { title: base[1], lines: [`${md.pieces[0][1]} ס״מ · כ־${total.toLocaleString('he-IL')} אבנים ל־10 מ׳ מדרכה (כולל 5% לחיתוכים)`] },
-    curb: { title: base[2], lines: [] },
-    extension: { title: base[3], lines: [`הרחבת מדרכה במעבר ${m(STREET.extension)} (${STREET.source})`] },
-    tree: { title: `בור עץ ${m(TREE_PIT)}`, lines: ['רוחב בור עץ לא פחות מ־1.5 מ׳ (GDCI)'] },
-    front: { title: 'חזית בניין / גדר', lines: [`${m(STREET.front)} (${STREET.source})`] },
-    road: { title: 'נתיב', lines: [`${m(STREET.lane)} (${STREET.source})`] },
-    detail: { title: item.name, lines: spec ? spec.lines : ['בפיגמה עוד אין חומרים לפרט הזה.'] },
-  }
-  const fill: Record<Exclude<SpotId, 'detail' | 'tree'>, string> = { paving: 'stone', curb: 'concrete', extension: 'concrete', front: 'concrete', road: 'asphalt' }
-  const t = info[what]
+  return { paving: base[1], curb: base[2], extension: base[3], tree: `בור עץ ${m(TREE_PIT)}`, front: 'חזית בניין / גדר', road: 'נתיב', detail: item.name }[what]
+}
+/** the parts that have a material to show, in the order of the street from the building to the road */
+const MENU: SpotId[] = ['paving', 'tree', 'extension', 'curb', 'road']
+
+/** the magnifier: a round photo of the material, its name on a small paper label under it */
+function Lens({ what, item, x, y }: { what: SpotId; item: CatalogItem; x: number; y: number }) {
+  const ph = PHOTO[what]
+  const src = ph ? ph.src : what === 'detail' ? item.image : null
   return (
-    <div className="lens" style={{ left: x, top: y }} role="dialog" aria-label={t.title}>
-      <svg className="lens-view" viewBox="0 0 1 1" aria-hidden="true">
-        <Defs id={id} />
-        <clipPath id={`${id}-clip`}>
-          <circle cx={0.5} cy={0.5} r={0.48} />
-        </clipPath>
-        <g clipPath={`url(#${id}-clip)`}>
-          {what === 'detail' ? (
-            <>
-              <rect width={1} height={1} fill="var(--paper)" />
-              <image href={`${import.meta.env.BASE_URL}${item.image}`} x={0.05} y={0.05} width={0.9} height={0.9} />
-            </>
-          ) : what === 'tree' ? (
-            <>
-              <rect width={1} height={1} fill={`url(#${id}-grate)`} />
-              <Canopy cx={0.5} cy={0.5} r={0.34} w={0.008} />
-            </>
-          ) : what === 'curb' ? (
-            <>
-              <rect width={1} height={1} fill={`url(#${id}-asphalt)`} />
-              <rect x={0} y={0.3} width={1} height={0.4} fill="#cfc8ba" />
-              <line x1={0.5} y1={0.3} x2={0.5} y2={0.7} stroke="#b3ab9c" strokeWidth={0.01} />
-            </>
-          ) : (
-            <rect width={1} height={1} fill={`url(#${id}-${fill[what]})`} />
-          )}
-        </g>
-        <circle cx={0.5} cy={0.5} r={0.48} fill="none" stroke="var(--paper)" strokeWidth={0.04} />
-      </svg>
-      <div className="lens-text">
-        <strong>{t.title}</strong>
-        {t.lines.map((l) => (
-          <span key={l}>{l}</span>
-        ))}
-      </div>
+    <div className="lens" style={{ left: x, top: y }} role="dialog" aria-label={matName(what, item)}>
+      <div className={`lens-view${what === 'detail' ? ' is-drawing' : ''}`}>{src && <img src={`${import.meta.env.BASE_URL}${src}`} alt="" />}</div>
+      <span className="lens-name">{matName(what, item)}</span>
+      {ph && (
+        <a className="lens-credit" href={ph.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+          {ph.credit}
+        </a>
+      )}
     </div>
   )
 }
+
 
 /** The section: a cut across the street seen from the side, with the heights from the Figma file and the eye band. */
 function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }) {
@@ -372,6 +346,19 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
   const { spot } = SPOT[item.n]
   const wrap = useRef<HTMLDivElement>(null)
   const [lens, setLens] = useState<{ what: SpotId; x: number; y: number } | null>(null)
+  const g = layout(c, spot)
+  /** where a part sits on the drawing, in pixels: the middle of its band */
+  const at = (what: SpotId) => {
+    const b = wrap.current!.getBoundingClientRect()
+    const H = STREET.front + g.curb + ROAD
+    const ym = { front: -STREET.front / 2, paving: g.walk[0] + 0.4, tree: c.width - TREE_PIT / 2, extension: c.width + g.ext / 2, curb: g.curb - 0.07, road: g.curb + ROAD / 2, detail: 0 }[what]
+    const xm = what === 'tree' ? 13 + TREE_PIT / 2 : 10
+    return { x: (xm / L) * b.width, y: ((ym + STREET.front) / H) * b.height }
+  }
+  const show = (what: SpotId, p: { x: number; y: number }) => {
+    const b = wrap.current!.getBoundingClientRect()
+    setLens({ what, x: Math.max(100, Math.min(b.width - 100, p.x)), y: Math.max(95, Math.min(b.height - 95, p.y)) })
+  }
   return (
     <div className="opt-preview">
       {/* the choices are little drawings: a strip of sidewalk at its real width, and a tree that is planted or not */}
@@ -395,6 +382,13 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
           </svg>
           <span>עצים</span>
         </button>
+        <div className="opt-pick opt-materials" role="group" aria-label="החומרים">
+          {MENU.filter((w) => w !== 'tree' || c.trees).map((w) => (
+            <button key={w} type="button" className="opt-swatch opt-mat" title={matName(w, item)} aria-label={matName(w, item)} aria-pressed={lens?.what === w} onClick={() => (lens?.what === w ? setLens(null) : show(w, at(w)))}>
+              <img src={`${import.meta.env.BASE_URL}${PHOTO[w]!.src}`} alt="" />
+            </button>
+          ))}
+        </div>
         {spot === 'open' && (
           <div className="opt-pick" role="group" aria-label="איפה הפרט (לא נקבע)">
             {PLACES.map((o) => (
@@ -411,16 +405,13 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
           name={item.name}
           spot={spot}
           big
+          active={lens?.what}
           onSpot={(what, e) => {
-            // the magnifier opens at the click, kept inside the drawing
             const b = wrap.current!.getBoundingClientRect()
-            const x = Math.max(0, Math.min(b.width - 430, e.clientX - b.left - 215))
-            const y = Math.max(0, Math.min(b.height - 160, e.clientY - b.top - 75))
-            setLens({ what, x, y })
+            show(what, { x: e.clientX - b.left, y: e.clientY - b.top })
           }}
         />
-        {lens && <Lens what={lens.what} item={item} c={c} x={lens.x} y={lens.y} />}
-        {!lens && <p className="plan-hint">לחיצה על הציור מראה את החומר</p>}
+        {lens && <Lens what={lens.what} item={item} x={lens.x} y={lens.y} />}
       </div>
       <Section c={c} item={item} spot={spot} />
     </div>
@@ -440,7 +431,7 @@ export function OptionsSide({ item, c }: { item: CatalogItem; c: Choice }) {
     <>
       <div className={`opt-big is-${tone}`} aria-live="polite">
         <span className="opt-big-num">{m(g.free)}</span>
-        <span className="opt-big-say">פנויים להליכה · {SAY_SHORT(g.free)}</span>
+        <span className="opt-big-say" title={SAY_SHORT(g.free)}>פנויים להליכה</span>
       </div>
       <ol className="opt-scale" aria-label="הכללים, מהרחב לצר">
         {RULES.map((r) => {
