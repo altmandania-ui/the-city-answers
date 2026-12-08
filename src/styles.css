@@ -2654,3 +2654,36 @@ b, strong, th { font-weight: 500; }
 .iso-grid li.is-faded { opacity: 1; }
 .iso-grid li.is-faded img { filter: saturate(0.1); opacity: 0.45; }
 .item-drawing > .item-views { grid-area: auto; grid-row: 1; order: -1; justify-self: start; margin: 0; }
+
+/* ---------- names on the drawing, like the map ---------- */
+.sheet-label { display: flex; justify-content: flex-start; direction: rtl; font-family: var(--font-text); line-height: 1.25; pointer-events: none; }
+.sheet-label.is-left { justify-content: flex-end; }
+.sheet-label-name { padding: 0.1em 0.4em; color: var(--ink); background: color-mix(in srgb, var(--paper) 88%, transparent); border-radius: 0.3em; white-space: nowrap; }
+.sheet-label.is-on { flex-direction: column; align-items: flex-start; }
+.sheet-label.is-on.is-left { align-items: flex-end; }
+.sheet-label.is-on .sheet-label-name { font-weight: 500; }
+.sheet-label-text { max-width: 100%; margin-top: 0.3em; padding: 0.5em 0.7em; font-size: 0.85em; line-height: 1.4; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 0.4em; }
+.item-drawing .sheet-svg { overflow: visible; }
+
+/* the strip: colour says which item is open, no frame */
+.item-strip li button, .item-strip li button:hover, .item-strip li button[aria-pressed='true'] { border-color: transparent; background: none; }
+.item-strip li button[aria-pressed='true'] span { color: var(--ink); font-weight: 500; }
+/* labels hug their number: a label left of its number ends at the number, one on the right starts at it */
+.sheet-label { justify-content: flex-end; }
+.sheet-label.is-left { justify-content: flex-start; }
+.sheet-label.is-on { align-items: flex-end; }
+.sheet-label.is-on.is-left { align-items: flex-start; }
+.sheet-mark:focus { outline: none; }
+.sheet-mark:focus-visible circle:nth-of-type(2) { stroke: #c4473a; }
+
+/* ---------- the map without a side panel ---------- */
+.stage-map { grid-template-columns: minmax(0, 1fr); }
+.map-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; font-size: 0.9rem; }
+.map-line-link { padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.25em; }
+.map-line-link.is-quiet { color: var(--muted); }
+.map-line-sources { margin-inline-start: auto; position: relative; }
+.map-line-sources summary { cursor: pointer; color: var(--muted); }
+.map-line-sources p { position: absolute; inset-inline-end: 0; top: 1.6rem; z-index: 5; width: 32rem; margin: 0; padding: 0.7rem 0.9rem; font-size: 0.82rem; line-height: 1.45; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 6px; }
+.map-label .sheet-label-name { font-family: var(--font-map); font-size: 1em; }
+.map-svg { height: calc(100vh - 290px); }
+.callout-dot:focus { outline: none; }

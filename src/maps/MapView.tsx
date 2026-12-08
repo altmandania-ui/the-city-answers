@@ -32,7 +32,7 @@ const riskCrossings = (frame: MapFrame): Pt[] =>
   frame.crossings.filter((c) => frame.risks.some((r) => nearCrossing(r, c.at))).map(({ at: [cx, cy] }) => [cx + 30, cy - 52] as const)
 
 /** A note on the map: a small numbered marker at its place. The text opens only when the marker is clicked. */
-function CalloutDot({ c: c0, at, n, k, active, onPick }: { c: Callout; at: Pt; n: number; k: number; active: boolean; onPick: () => void }) {
+function CalloutDot({ c: c0, at, n, k, active, onPick, left = false }: { c: Callout; at: Pt; n: number; k: number; active: boolean; onPick: () => void; left?: boolean }) {
   const r = 13 * k
   const c = { ...c0, dot: at }
   return (
@@ -56,6 +56,14 @@ function CalloutDot({ c: c0, at, n, k, active, onPick }: { c: Callout; at: Pt; n
       <text x={c.dot[0]} y={c.dot[1] + 5 * k} className="callout-num" style={{ fontSize: 14 * k }}>
         {n}
       </text>
+      {/* its name, written on the map beside the number; the full note opens on a click */}
+      {!active && (
+        <foreignObject x={left ? c.dot[0] - r * 1.4 - 230 * k : c.dot[0] + r * 1.4} y={c.dot[1] - 11 * k} width={230 * k} height={22 * k} overflow="visible" style={{ fontSize: 12.5 * k }}>
+          <div className={`sheet-label map-label${left ? ' is-left' : ''}`}>
+            <span className="sheet-label-name">{c.title}</span>
+          </div>
+        </foreignObject>
+      )}
     </g>
   )
 }
@@ -460,7 +468,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         {show.callouts && (
           <g className="map-callouts">
             {frame.callouts.map((c, i) => (
-              <CalloutDot key={i} c={c} at={dots[i]} n={i + 1} k={vb.w / boxW} active={picked === i} onPick={() => onPick(picked === i ? null : i)} />
+              <CalloutDot key={i} c={c} at={dots[i]} n={i + 1} k={vb.w / boxW} left={dots[i][0] > frame.w / 2} active={picked === i} onPick={() => onPick(picked === i ? null : i)} />
             ))}
           </g>
         )}
@@ -501,7 +509,6 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
   }, [which])
   // leaving the map: take its address off the page
   useEffect(() => () => history.replaceState(null, '', location.pathname + location.search), [])
-  const tagLabels = [...new Set(frame.tags.map((t) => t.label))].sort()
 
   return (
     <main className="stage stage-map">
@@ -524,6 +531,31 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
           </div>
           <KeyTitle text={frame.title} id="map-title" />
           <p className="map-subtitle">{frame.subtitle}</p>
+          {/* the few things that were in the side panel, as one line above the map */}
+          <div className="map-line">
+            {code ? (
+              <>
+                <span className="code-tag">{code}</span> {itemsForCode(code).map((it) => it.name).join(' · ') || 'אין פרט בקטלוג'}
+                <button type="button" className="map-line-link" onClick={() => onOpenCode(code)}>
+                  פתיחה בקטלוג ›
+                </button>
+                <button type="button" className="map-line-link is-quiet" onClick={() => setCode(null)}>
+                  ביטול
+                </button>
+              </>
+            ) : (
+              <span className="muted">לחיצה על מספר פותחת את ההערה. לחיצה על סימון א׳ מראה את הפרט שלו.</span>
+            )}
+            {which === 'gate' && (
+              <button type="button" className="map-line-link" onClick={() => onOpenStation(gateIndex)}>
+                לתחנה 5 בלוח: השער ›
+              </button>
+            )}
+            <details className="map-line-sources">
+              <summary>מקורות</summary>
+              <p>{frame.footnote.text}</p>
+            </details>
+          </div>
         </div>
         <MapSvg
           key={frame.id}
@@ -540,87 +572,6 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
         />
       </section>
 
-      <section className="card map-card" aria-labelledby="map-card-title">
-        <div className="card-head">
-          <p className="card-station">מפה</p>
-          <h2 id="map-card-title" className="display">
-            מה רואים כאן
-          </h2>
-        </div>
-        <div className="card-body">
-          {/* what is picked: a note or a route element, in full */}
-          {picked !== null && frame.callouts[picked] ? (
-            <div className="map-focus">
-              <p className="map-focus-head">
-                <span className="map-item-n">{picked + 1}</span> <strong>{frame.callouts[picked].title}</strong>
-              </p>
-              {frame.callouts[picked].body && <p>{frame.callouts[picked].body}</p>}
-              <button type="button" className="link-btn" onClick={() => setPicked(null)}>
-                סגירה
-              </button>
-            </div>
-          ) : code ? (
-            <div className="map-focus">
-              <p className="map-focus-head">
-                <span className="code-tag">{code}</span> <strong>{itemsForCode(code).map((it) => it.name).join(' · ') || 'אין פרט בקטלוג'}</strong>
-              </p>
-              <button type="button" className="btn" onClick={() => onOpenCode(code)}>
-                פתיחה בקטלוג הפרטים
-              </button>
-              <button type="button" className="link-btn" onClick={() => setCode(null)}>
-                סגירה
-              </button>
-            </div>
-          ) : (
-            <p className="map-prompt">בחרו מספר או סימון כדי לקרוא עליו.</p>
-          )}
-
-          <h3>הערות</h3>
-          <ul className="map-grid">
-            {frame.callouts.map((c, i) => (
-              <li key={i}>
-                <button type="button" className="map-tile" aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)} title={c.title}>
-                  <span className="map-item-n">{i + 1}</span>
-                  <span className="map-tile-t">{c.title}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          <h3>סימונים במסלול</h3>
-          <ul className="map-chips">
-            {tagLabels.map((c) => (
-              <li key={c}>
-                <button type="button" className="map-chip" aria-pressed={code === c} onClick={() => (setCode(code === c ? null : c), setPicked(null))} title={itemsForCode(c).map((it) => it.name).join(' · ')}>
-                  <span className="code-tag">{c}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {which === 'gate' ? (
-            <button type="button" className="btn" onClick={() => onOpenStation(gateIndex)}>
-              לתחנה 5 בלוח: השער
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setPicked(null)
-                setWhich('gate')
-              }}
-            >
-              תקריב על השער
-            </button>
-          )}
-
-          <details className="map-sources-box">
-            <summary>מקורות המפה</summary>
-            <p className="map-sources">{frame.footnote.text}</p>
-          </details>
-        </div>
-      </section>
     </main>
   )
 }

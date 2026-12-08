@@ -18,9 +18,14 @@ type Props = {
   onMark: (n: number | null) => void
   /** inside an opened catalog item: no title and no tabs of its own */
   compact?: boolean
+  /** like the map: each number carries its short name on the drawing, and a click opens the full text beside it */
+  labelled?: boolean
 }
 
-export function DetailSheet({ sheet, detail, onDetail, mark, onMark, compact = false }: Props) {
+/** the part's name: its text up to " · " (or the first comma) */
+export const shortName = (t: string) => (t.includes(' · ') ? t.split(' · ')[0] : t.split(',')[0])
+
+export function DetailSheet({ sheet, detail, onDetail, mark, onMark, compact = false, labelled = false }: Props) {
   const { details } = sheet
   const d = details.find((x) => x.id === detail)!
   const open = d.marks.find((m) => m.n === mark) ?? null
@@ -102,6 +107,20 @@ export function DetailSheet({ sheet, detail, onDetail, mark, onMark, compact = f
                 <text x={m.at[0]} y={m.at[1] + d.r * 0.36} className="sheet-num" style={{ fontSize: d.r * 1.05, fill: on ? '#fff' : INK }}>
                   {m.n}
                 </text>
+                {labelled && (() => {
+                  // the label sits on the open side of the number: to its left in the right half, to its right in the left half
+                  const left = m.at[0] > d.w / 2
+                  const W = d.r * 16
+                  const x = left ? m.at[0] - d.r * 1.5 - W : m.at[0] + d.r * 1.5
+                  return (
+                    <foreignObject x={x} y={m.at[1] - d.r * 0.8} width={W} height={on ? d.r * 9 : d.r * 1.8} overflow="visible" style={{ fontSize: d.r * 0.95 }}>
+                      <div className={`sheet-label${left ? ' is-left' : ''}${on ? ' is-on' : ''}`}>
+                        <span className="sheet-label-name">{shortName(m.text)}</span>
+                        {on && <span className="sheet-label-text">{m.text}</span>}
+                      </div>
+                    </foreignObject>
+                  )
+                })()}
               </g>
             )
           })}

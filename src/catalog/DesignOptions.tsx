@@ -322,6 +322,8 @@ export function OptionsSide({ item, c, set }: { item: CatalogItem; c: Choice; se
         />
         {spot === 'open' && <Seg label="איפה הפרט (לא נקבע)" options={PLACES} value={c.place} onPick={(place) => set({ place })} />}
       </div>
+      <details className="item-question">
+      <summary>הכללים: {RULES.filter((r) => g.free >= r.min).length} מתוך {RULES.length}</summary>
       <ol className="item-parts opt-rules" aria-label="הכללים, מהרחב לצר">
         {RULES.map((r) => {
           const ok = g.free >= r.min
@@ -349,6 +351,7 @@ export function OptionsSide({ item, c, set }: { item: CatalogItem; c: Choice; se
           )
         })}
       </ol>
+      </details>
       <p className="item-intro">
         איפה הפרט: {why}. {spot === 'gate' || spot === 'open' ? 'הגודל שלו לא נקבע, ולכן הוא לא נספר.' : 'הוא לא לוקח מהמעבר.'}
       </p>

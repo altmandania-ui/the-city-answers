@@ -7,7 +7,7 @@ import { catalogItems, isGateItem } from './catalogData'
 import { itemNote, itemSrc, placesOnMap } from './IsoCatalog'
 import { defaultChoice, OptionsDrawing, OptionsSide, type Choice } from './DesignOptions'
 import { DetailSheet } from '../details/DetailSheet'
-import { detailsSheet, type Detail } from '../details/detailsData'
+import { detailsSheet } from '../details/detailsData'
 import { vignettesSheet } from '../details/vignettesData'
 
 type View = 'drawing' | 'sheet' | 'options'
@@ -16,25 +16,6 @@ type Props = {
   onOpen: (n: number | null) => void
   onShowOnMap: (code: string) => void
   onOpenGate: () => void
-}
-
-/** the part's name: its text up to " · " (or the first comma); the full text, word for word, opens on a click */
-const short = (t: string) => (t.includes(' · ') ? t.split(' · ')[0] : t.split(',')[0])
-
-function Parts({ d, mark, onMark }: { d: Detail; mark: number | null; onMark: (n: number | null) => void }) {
-  return (
-    <ol className="item-parts">
-      {d.marks.map((m) => (
-        <li key={m.n} className={mark === m.n ? 'is-open' : ''}>
-          <button type="button" aria-expanded={mark === m.n} onClick={() => onMark(mark === m.n ? null : m.n)}>
-            <span className="item-part-n">{m.n}</span>
-            <span>{short(m.text)}</span>
-          </button>
-          {mark === m.n && <p className="item-part-text">{m.text}</p>}
-        </li>
-      ))}
-    </ol>
-  )
 }
 
 export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
@@ -89,11 +70,11 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
           </div>
           {shown === 'drawing' &&
             (vig ? (
-              <DetailSheet compact sheet={vignettesSheet} detail={vig.id} onDetail={() => {}} mark={mark} onMark={setMark} />
+              <DetailSheet compact labelled sheet={vignettesSheet} detail={vig.id} onDetail={() => {}} mark={mark} onMark={setMark} />
             ) : (
               <img className="item-img" src={itemSrc(item)} alt={item.name} />
             ))}
-          {shown === 'sheet' && sheet && <DetailSheet compact sheet={detailsSheet} detail={sheet.id} onDetail={() => {}} mark={mark} onMark={setMark} />}
+          {shown === 'sheet' && sheet && <DetailSheet compact labelled sheet={detailsSheet} detail={sheet.id} onDetail={() => {}} mark={mark} onMark={setMark} />}
           {shown === 'options' && <OptionsDrawing item={item} c={c} />}
         </div>
 
@@ -105,13 +86,11 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
           {shown === 'drawing' && (
             <>
               {vig?.intro ? <p className="item-intro">{vig.intro}</p> : itemNote(item) && <p className="item-intro">{itemNote(item)}</p>}
-              {vig && <Parts d={vig} mark={mark} onMark={setMark} />}
             </>
           )}
           {shown === 'sheet' && sheet && (
             <>
               <p className="item-intro">{sheet.title}</p>
-              <Parts d={sheet} mark={mark} onMark={setMark} />
               {detailsSheet.missingMarks.length > 0 && (
                 <p className="item-missing">חסר: פריט {detailsSheet.missingMarks.join(', ')} במקרא. הוא לא מופיע במסגרת בפיגמה.</p>
               )}
