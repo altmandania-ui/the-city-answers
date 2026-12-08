@@ -19,6 +19,8 @@ export type Callout = {
   dot: Pt
 }
 export type MapFrame = {
+  /** pixels of the map image per frame unit (1 now; higher once a sharper export, or vector, arrives) */
+  imageScale?: number
   id: 'route' | 'gate'
   /** the frame's title and subtitle, as written */
   title: string

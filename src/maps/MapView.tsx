@@ -170,22 +170,28 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
   const drag = useRef<{ x: number; y: number; vb: Box; moved: boolean } | null>(null)
   // the view keeps the box's own proportions, so the map fills it
   const [aspect, setAspect] = useState(1.5)
+  const [boxW, setBoxW] = useState(1000)
   useEffect(() => {
     const svg = svgRef.current
     if (!svg) return
-    const ro = new ResizeObserver(() => setAspect(svg.clientWidth / Math.max(1, svg.clientHeight)))
+    const ro = new ResizeObserver(() => {
+      setAspect(svg.clientWidth / Math.max(1, svg.clientHeight))
+      setBoxW(svg.clientWidth)
+    })
     ro.observe(svg)
     return () => ro.disconnect()
   }, [])
   const maxW = Math.max(frame.w, frame.h * aspect)
   const clamp = useCallback(
     (b: Box): Box => {
-      const w = Math.min(maxW, Math.max(frame.w / 8, b.w))
+      // the closest zoom: one pixel of the map image per pixel on screen, so the picture is never stretched and blurred
+      const minW = Math.min(maxW, boxW / (frame.imageScale ?? 1))
+      const w = Math.min(maxW, Math.max(minW, b.w))
       const h = w / aspect
       const lim = (v: number, size: number, total: number) => (size >= total ? (total - size) / 2 : Math.min(total - size, Math.max(0, v)))
       return { w, h, x: lim(b.x, w, frame.w), y: lim(b.y, h, frame.h) }
     },
-    [maxW, aspect, frame],
+    [maxW, aspect, frame, boxW],
   )
   const full = useMemo(() => clamp({ x: 0, y: 0, w: maxW, h: 0 }), [clamp, maxW])
   // where the map opens: the whole map, or for a tall frame the width of it, centred on its labels
@@ -195,13 +201,38 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
     const mid = (Math.min(...ys) + Math.max(...ys)) / 2
     return clamp({ x: 0, w: frame.w, h: 0, y: mid - frame.w / aspect / 2 })
   }, [frame, aspect, full, clamp])
-  const [vb, setVb] = useState<Box>(start)
-  useEffect(() => setVb(start), [start])
-  const zoomAt = useCallback(
-    (factor: number, cx: number, cy: number) =>
-      setVb((v) => clamp({ w: v.w * factor, h: v.h * factor, x: cx - (cx - v.x) * factor, y: cy - (cy - v.y) * factor })),
-    [clamp],
-  )
+  const [vb, setVbNow] = useState<Box>(start)
+  const vbRef = useRef(vb)
+  vbRef.current = vb
+  const anim = useRef(0)
+  /** jump straight to a view (wheel, drag) */
+  const setVb = useCallback((next: Box | ((v: Box) => Box)) => {
+    cancelAnimationFrame(anim.current)
+    setVbNow(next)
+  }, [])
+  /** glide to a view, like a map moving to a place (buttons, labels); instant if the reader prefers less motion */
+  const flyTo = useCallback((to: Box) => {
+    cancelAnimationFrame(anim.current)
+    const from = vbRef.current
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setVbNow(to)
+    const t0 = performance.now()
+    const ms = 380
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms)
+      const e = 1 - Math.pow(1 - k, 3)
+      // zoom changes on a log scale so it feels even, like a real map
+      const w = from.w * Math.pow(to.w / from.w, e)
+      const mix = (a: number, b: number) => a + (b - a) * e
+      setVbNow({ w, h: w / (to.w / to.h), x: mix(from.x + from.w / 2, to.x + to.w / 2) - w / 2, y: mix(from.y + from.h / 2, to.y + to.h / 2) - (w / (to.w / to.h)) / 2 })
+      if (k < 1) anim.current = requestAnimationFrame(step)
+    }
+    anim.current = requestAnimationFrame(step)
+  }, [])
+  useEffect(() => cancelAnimationFrame(anim.current), [])
+  useEffect(() => setVb(start), [start, setVb])
+  const zoomBox = (v: Box, factor: number, cx: number, cy: number) => clamp({ w: v.w * factor, h: v.h * factor, x: cx - (cx - v.x) * factor, y: cy - (cy - v.y) * factor })
+  const zoomAt = useCallback((factor: number, cx: number, cy: number) => setVb((v) => zoomBox(v, factor, cx, cy)), [clamp, setVb]) // eslint-disable-line react-hooks/exhaustive-deps
+  const flyZoom = (factor: number, cx: number, cy: number) => flyTo(zoomBox(vbRef.current, factor, cx, cy))
   const toMap = (clientX: number, clientY: number) => {
     const svg = svgRef.current
     const m = svg?.getScreenCTM()
@@ -217,7 +248,10 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       const p = toMap(e.clientX, e.clientY)
-      zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y)
+      // follow the gesture: a small trackpad pinch zooms a little, a wheel notch zooms more
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      const f = Math.exp(Math.max(-1, Math.min(1, dy * (e.ctrlKey ? 0.01 : 0.0022))))
+      zoomAt(f, p.x, p.y)
     }
     svg.addEventListener('wheel', onWheel, { passive: false })
     return () => svg.removeEventListener('wheel', onWheel)
@@ -229,7 +263,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
     const c = frame.callouts[picked]
     const w = Math.min(frame.w, frame.h * aspect) * 0.55
     const h = w / aspect
-    setVb(clamp({ w, h, x: c.dot[0] - w / 2, y: c.dot[1] - h / 2 }))
+    flyTo(clamp({ w, h, x: c.dot[0] - w / 2, y: c.dot[1] - h / 2 }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked])
 
@@ -247,7 +281,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
     const h = w / aspect
     const cx = (Math.min(...xs) + Math.max(...xs) + 54) / 2
     const cy = (Math.min(...ys) + Math.max(...ys) + 32) / 2
-    setVb(clamp({ w, h, x: cx - w / 2, y: cy - h / 2 }))
+    flyTo(clamp({ w, h, x: cx - w / 2, y: cy - h / 2 }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, aspect])
 
@@ -272,17 +306,18 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
 
   const zoomed = Math.abs(vb.w - start.w) > 1 || Math.abs(vb.x - start.x) > 1 || Math.abs(vb.y - start.y) > 1
   const canZoomOut = vb.w < maxW - 1
+  const canZoomIn = vb.w > clamp({ ...vb, w: 0 }).w + 1
   const centre = () => ({ x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 })
   return (
     <div className={`map-frame map-${frame.id}`}>
       <div className="map-tools" role="group" aria-label="תצוגת המפה">
-        <button type="button" className="btn" onClick={() => zoomAt(1 / 1.5, centre().x, centre().y)} aria-label="קירוב">
+        <button type="button" className="btn" onClick={() => flyZoom(1 / 1.6, centre().x, centre().y)} aria-label="קירוב" disabled={!canZoomIn}>
           +
         </button>
-        <button type="button" className="btn" onClick={() => zoomAt(1.5, centre().x, centre().y)} aria-label="התרחקות" disabled={!canZoomOut}>
+        <button type="button" className="btn" onClick={() => flyZoom(1.6, centre().x, centre().y)} aria-label="התרחקות" disabled={!canZoomOut}>
           −
         </button>
-        <button type="button" className="btn" onClick={() => setVb(start)} disabled={!zoomed}>
+        <button type="button" className="btn" onClick={() => flyTo(start)} disabled={!zoomed}>
           {start === full ? 'כל המפה' : 'חזרה'}
         </button>
       </div>
@@ -296,6 +331,11 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
+        onDoubleClick={(e) => {
+          if ((e.target as Element).closest('[role="button"]')) return
+          const p = toMap(e.clientX, e.clientY)
+          flyZoom(e.shiftKey ? 2 : 1 / 2, p.x, p.y)
+        }}
       >
         <image href={`${import.meta.env.BASE_URL}${frame.image}`} x={0} y={0} width={frame.w} height={frame.h} />
 
