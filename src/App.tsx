@@ -230,7 +230,7 @@ export default function App() {
           </div>
         </main>
       ) : (
-      <main className="stage">
+      <main className="stage is-full stage-board">
         <div className="board-wrap">
           {editing && (
             <EditBar
@@ -256,7 +256,17 @@ export default function App() {
             </span>
             <LayerChips active={layer} onChange={setLayer} />
           </div>
-          <Board layout={layout} board={board} current={current} onSelect={go} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={setPlace} />
+          <Board layout={layout} board={board} current={current} onSelect={go} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={setPlace} 
+            popup={
+              place ? (
+          <PlaceCard id={place} onSelect={(i) => { go(i); setPlace(null) }} onClose={() => setPlace(null)} />
+        ) : layer ? (
+          <LayerCard layerId={layer} board={board} current={current} onSelect={go} onClose={() => setLayer(null)} />
+        ) : (
+          <Card index={current} board={board} mode={shownMode} direction={shownDirection} onStep={go} />
+        )
+            }
+          />
           {shownDirection !== 'both' && (
             <div className="direction-note">
               <p>
@@ -301,13 +311,6 @@ export default function App() {
             </div>
           )}
         </div>
-        {place ? (
-          <PlaceCard id={place} onSelect={(i) => { go(i); setPlace(null) }} onClose={() => setPlace(null)} />
-        ) : layer ? (
-          <LayerCard layerId={layer} board={board} current={current} onSelect={go} onClose={() => setLayer(null)} />
-        ) : (
-          <Card index={current} board={board} mode={shownMode} direction={shownDirection} onStep={go} />
-        )}
       </main>
       )}
     </div>

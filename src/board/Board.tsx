@@ -50,6 +50,8 @@ type Props = {
   layout: Layout
   board: BoardState
   current: number
+  /** what is said about the current square, shown on the board beside the child, like a label on a map */
+  popup?: React.ReactNode
   onSelect: (i: number) => void
   /** the layer that is turned on: its squares are filled with the layer colour, the rest dim */
   layer?: string | null
@@ -63,7 +65,7 @@ type Props = {
   onPlace?: (id: string) => void
 }
 
-export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, onPlace }: Props) {
+export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, onPlace, popup }: Props) {
   const placeLabel = (i: number) => {
     const c = cells[i]
     return c.kind === 'station' ? stationById.get(c.stationId)?.name : c.kind === 'square' ? `משבצת ${c.number}` : ''
@@ -300,6 +302,20 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
           />
         </g>
       )}
+
+      {/* the card of the current square: on the open side of the child, kept inside the board */}
+      {token && popup && (() => {
+        const W = layout.width * 0.3
+        const H = layout.height * 0.62
+        const left = token.center.x > layout.width / 2
+        const x = left ? Math.max(0, token.center.x - layout.band * 0.8 - W) : Math.min(layout.width - W, token.center.x + layout.band * 0.8)
+        const y = Math.max(0, Math.min(layout.height - H, token.center.y - H * 0.35))
+        return (
+          <foreignObject x={x} y={y} width={W} height={H} className="board-pop-fo">
+            <div className={`board-pop${left ? ' is-left' : ''}`}>{popup}</div>
+          </foreignObject>
+        )
+      })()}
     </svg>
   )
 }

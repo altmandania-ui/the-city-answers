@@ -544,7 +544,7 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
                 </button>
               </>
             ) : (
-              <span className="muted">לחיצה על מספר פותחת את ההערה. לחיצה על סימון א׳ מראה את הפרט שלו.</span>
+              <span className="muted">לחיצה על מספר פותחת אותו</span>
             )}
             {which === 'gate' && (
               <button type="button" className="map-line-link" onClick={() => onOpenStation(gateIndex)}>

@@ -2846,3 +2846,44 @@ b, strong, th { font-weight: 500; }
 .opt-result { grid-template-columns: auto auto; justify-content: space-between; }
 /* a choice being pointed at is drawn already */
 .opt-choices .opt-swatch:hover { filter: none; opacity: 1; }
+
+/* ---------- the board with no side column: the square's card sits on the board, by the child ---------- */
+.stage-board .board-wrap { align-items: center; }
+.board-pop-fo { overflow: visible; }
+/* sizes are in the board's own units (1400 wide), so they scale with it: 23 units ≈ 15px on screen */
+.board-pop { box-sizing: border-box; display: grid; gap: 10px; max-height: 100%; overflow: auto; padding: 18px 22px; font-size: 22px; line-height: 1.45; background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; }
+.board-pop .card { display: grid; gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; }
+.board-pop .card-head { padding: 0; border: 0; }
+.board-pop .card-head h2 { margin: 0; font-size: 34px; line-height: 1.15; }
+.board-pop .card-station { margin: 0; font-size: 19px; color: var(--muted); }
+.board-pop .card-body { display: grid; gap: 8px; padding: 0; }
+.board-pop .card-body p { margin: 0; }
+.board-pop .sources summary, .board-pop .card-body .note { font-size: 18px; }
+.board-pop .step-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 0; border: 0; }
+.board-pop .step-nav .btn { padding: 6px 16px; font-size: 19px; }
+.board-pop .step-count { font-size: 19px; color: var(--muted); }
+.board-pop .card-body, .board-pop .card-body p, .board-pop .card-body li, .board-pop .square-text { font-size: 25px; line-height: 1.4; }
+.board-pop .card-body ul { margin: 0; padding-inline-start: 1.1em; }
+
+/* ---------- how we got here: stops on the band, one open at a time ---------- */
+.history-path { position: relative; }
+.history-stops { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.history-stops li { position: absolute; transform: translate(-50%, -50%); }
+.history-stops button { display: grid; justify-items: center; gap: 0.35rem; padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.history-dot { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; font-weight: 500; background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 50%; transition: transform 0.15s; }
+.history-stops button[aria-pressed='true'] .history-dot { transform: scale(1.25); background: var(--ink); color: var(--paper); }
+.history-name { position: absolute; top: 2.9rem; width: 10rem; font-size: 0.9rem; line-height: 1.25; text-align: center; color: var(--muted); }
+.history-stops button[aria-pressed='true'] .history-name, .history-stops button:hover .history-name { color: var(--ink); }
+.history-open { position: relative; max-width: 34rem; margin: 6.5rem 0 0; margin-inline-start: clamp(0px, calc(100% - var(--at) - 17rem), calc(100% - 34rem)); }
+.history-open h3 { margin: 0 0 0.4rem; font-size: 1.4rem; font-weight: 500; }
+.history-open p { margin: 0 0 0.6rem; font-size: 1.05rem; line-height: 1.6; }
+.history-path { margin-top: 7rem; }
+.history-name { top: auto; bottom: 2.9rem; width: 11rem; font-size: 0.95rem; }
+.history-open { margin-top: 3.5rem; }
+.history-open h3 { font-size: 1.6rem; }
+.history-open p { font-size: 1.15rem; }
+.history-path { height: calc(120px + 1rem); padding-top: 0; }
+.history-band { top: 0; }
+.history-stops { top: 0; bottom: auto; height: 120px; }
+.history-name { bottom: 4.2rem; }
+.history-path { margin-top: 10rem; }
