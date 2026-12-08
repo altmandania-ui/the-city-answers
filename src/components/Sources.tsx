@@ -71,3 +71,19 @@ export function Sources({ tags }: { tags: string[] }) {
     </details>
   )
 }
+
+/** The same names as a plain list, for a note that is already open. */
+export function SourceList({ tags }: { tags: string[] }) {
+  const unique = [...new Set(tags.map((t) => t.trim()))]
+  if (!unique.length) return null
+  const items = unique.flatMap((tag) => sourceLabels(tag).map((label) => ({ tag, label })))
+  return (
+    <ul className="source-list">
+      {items.map(({ tag, label }, i) => (
+        <li key={i} title={`[${tag}]`}>
+          {label}
+        </li>
+      ))}
+    </ul>
+  )
+}

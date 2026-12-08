@@ -95,7 +95,18 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   // the square under the pointer lifts so its words can be read; a click on the child's square opens the rest
   const [hover, setHover] = useState<number | null>(null)
   const [open, setOpen] = useState(false)
-  useEffect(() => setOpen(false), [current, board])
+  const isOpen = open && !!more
+  const focus = isOpen ? current : hover
+  // the square that was clicked opens when the child gets there
+  const [want, setWant] = useState<number | null>(null)
+  useEffect(() => {
+    if (want !== null && current === want) {
+      setOpen(true)
+      setWant(null)
+    } else setOpen(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current])
+  useEffect(() => setOpen(false), [board])
   useEffect(() => {
     const k = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     window.addEventListener('keydown', k)
@@ -137,7 +148,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
 
   return (
     <svg
-      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}`}
+      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}${focus !== null ? ' has-focus' : ''}`}
       style={layerColour ? { ['--lc' as string]: layerColour } : undefined}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       role="group"
@@ -181,10 +192,10 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
           const isCurrent = pc.index === current
           // station squares on a straight horizontal run put the badge beside the name; elsewhere above it
           const sideBySide = layout.name === 'wide' && Math.abs(pc.tangent.x) > 0.8
-          const cls = ['cell', `cell-${cell.kind}`, isCurrent && 'is-current', cell.kind === 'square' && !text && 'is-empty', sideBySide && 'is-side', inLayer(pc.index) && 'in-layer', faded(pc.index) && 'is-faded', m === 'night' && Math.abs(pc.index - current) <= 1 && 'is-lit', m !== 'weekday' && SILENT[m](cell) && 'is-silent', cell.kind === 'square' && `chalk-${cell.number % 4}`, marks?.has(pc.index) && 'is-marked']
+          const cls = ['cell', `cell-${cell.kind}`, isCurrent && 'is-current', cell.kind === 'square' && !text && 'is-empty', sideBySide && 'is-side', inLayer(pc.index) && 'in-layer', faded(pc.index) && 'is-faded', m === 'night' && Math.abs(pc.index - current) <= 1 && 'is-lit', m !== 'weekday' && SILENT[m](cell) && 'is-silent', cell.kind === 'square' && `chalk-${cell.number % 4}`, marks?.has(pc.index) && 'is-marked', focus === pc.index && 'is-focus']
             .filter(Boolean)
             .join(' ')
-          const fs = cell.kind === 'station' ? (sideBySide ? fitFont(text, pc.text.w - 50, pc.text.h - 8, 40, 0.62, 0) : fitFont(text, pc.text.w - 10, pc.text.h - 34, layout.name === 'wide' ? 32 : 40, 0.62, 0)) : fitFont(text, pc.text.w, pc.text.h - 18, 19)
+          const fs = cell.kind === 'station' ? (sideBySide ? fitFont(text, pc.text.w - 50, pc.text.h - 8, 40, 0.62, 0) : fitFont(text, pc.text.w - 10, pc.text.h - 34, layout.name === 'wide' ? 32 : 40, 0.62, 0)) : fitFont(text, pc.text.w - 4, pc.text.h - 14, 23)
           return (
             <g
               key={`${board}-${cell.id}`}
@@ -197,6 +208,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                 if (pc.index === current) setOpen((o) => !o)
                 else {
                   setOpen(false)
+                  setWant(pc.index)
                   onSelect(pc.index)
                 }
               }}
@@ -237,7 +249,9 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                       )}
                       {text && <span className="visually-hidden">: </span>}
                       {text && (
-                        <span className="cell-text">{text}</span>
+                        <span className="cell-text" style={{ fontSize: fs }}>
+                          {text}
+                        </span>
                       )}
                       {/* pictures instead of words: a back arrow where today sends the child back, the layer colours where the city answers */}
                       {board === 'today' && cell.kind === 'square' && cell.penalty && (
@@ -283,7 +297,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
           ) : (
             <g
               key={file}
-              className={`vignette vignette-${v.size}${inLayer(v.cellIndex) ? ' in-layer' : ''}${faded(v.cellIndex) ? ' is-faded' : ''}${onPlace ? ' is-link' : ''}`}
+              className={`vignette vignette-${v.size}${focus === v.cellIndex ? ' is-focus' : ''}${inLayer(v.cellIndex) ? ' in-layer' : ''}${faded(v.cellIndex) ? ' is-faded' : ''}${onPlace ? ' is-link' : ''}`}
               role={onPlace ? 'button' : undefined}
               tabIndex={onPlace ? 0 : undefined}
               aria-label={onPlace ? `פרטים: ${placeLabel(v.cellIndex)}` : undefined}
@@ -355,28 +369,23 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         </g>
       )}
 
-      {/* the lifted square: the same tile, bigger, right where it lies; open, it also says why and where from */}
-      {(() => {
-        const isOpen = open && !!more
-        const i = isOpen ? current : hover
-        if (i === null || dragging) return null
-        const pc = placed.cells[i]
+      {/* the square in focus says its sentence on a paper pill, like a name on a map; opened, it adds its sources and its place */}
+      {focus !== null && !dragging && (() => {
+        const pc = placed.cells[focus]
         const c = pc.cell
         const st = c.kind === 'walk' ? null : stationById.get(c.stationId)
         const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' && board === 'today' ? st?.childExperience : ''
-        if (!isOpen && !words && i !== current) return null
-        const W = layout.band * (isOpen ? 4 : 2.5)
-        const H = isOpen ? layout.height * 0.7 : layout.band * 2.2
+        if (!isOpen && !words) return null
+        const W = 520
+        const H = 260
+        const below = pc.center.y < layout.height / 2
         const x = Math.max(4, Math.min(layout.width - W - 4, pc.center.x - W / 2))
-        const y = Math.max(4, Math.min(layout.height - H - 4, pc.center.y - H / 2))
+        const y = below ? pc.center.y + layout.band * 0.55 : pc.center.y - layout.band * 0.55 - H
         return (
-          <foreignObject x={x} y={y} width={W} height={H} className="lift-fo">
-            <div className={`lift${isOpen ? ' is-open' : ''}${c.kind === 'station' ? ' is-station' : ''}`}>
-              <div className="lift-tile">
-                <p className="lift-name">{c.kind === 'station' ? st?.name : c.number}</p>
-                {words && <p className="lift-words">{words}</p>}
-                {isOpen ? <div className="lift-more">{more!(i)}</div> : i === current && more && <span className="lift-plus" aria-hidden="true">+</span>}
-              </div>
+          <foreignObject x={x} y={Math.max(0, Math.min(layout.height - H, y))} width={W} height={H} className="say-fo">
+            <div className={`say${below ? ' is-below' : ' is-above'}${isOpen ? ' is-open' : ''}`}>
+              {words && <span className="say-words">{words}</span>}
+              {isOpen && <span className="say-more">{more!(focus)}</span>}
             </div>
           </foreignObject>
         )

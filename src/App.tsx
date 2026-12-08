@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './board/Board'
 import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
-import { Card } from './components/Card'
+import { Rich } from './components/Card'
+import { NotePill } from './components/NotePill'
+import { SourceList, tagsIn } from './components/Sources'
 import { LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
@@ -222,6 +224,13 @@ export default function App() {
               {md.label}
             </button>
           ))}
+          {shownMode !== 'weekday' && (
+            <NotePill label="למה?">
+              <span className="note-line"><Rich text={data.timeModes.rule} /></span>
+              <span className="note-line"><Rich text={data.timeModes[shownMode]} /></span>
+              <SourceList tags={[...tagsIn(data.timeModes.rule), ...tagsIn(data.timeModes[shownMode])]} />
+            </NotePill>
+          )}
         </div>}
           </div>
         )}
@@ -303,15 +312,50 @@ export default function App() {
                 {d.label}
               </button>
             ))}
+            {shownDirection !== 'both' && (
+              <NotePill label="למה?">
+                <span className="note-line"><Rich text={data.scenarios.find((x) => x.id === shownDirection)?.description ?? ''} /></span>
+                <SourceList tags={tagsIn(data.scenarios.find((x) => x.id === shownDirection)?.description ?? '')} />
+              </NotePill>
+            )}
           </div>}
           <div className="layer-row">
             <span className="row-label" aria-hidden="true">
               שכבות
             </span>
             <LayerChips active={layer} onChange={setLayer} />
+            {layer && (() => {
+              const l = data.layers.find((x) => x.id === layer)!
+              return (
+                <NotePill label="למה?">
+                  <span className="note-line">{l.whatCityDoes}</span>
+                  <span className="note-line">{l.ideas}</span>
+                  <SourceList tags={l.basis.map((b) => b.source)} />
+                </NotePill>
+              )
+            })()}
           </div>
           <Board layout={layout} board={board} current={current} onSelect={walkTo} marks={marks} held={held} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined} onPlace={(id) => go(placeById.get(id)!.cellIndex)}
-            more={(i) => <Card index={i} board={board} mode={shownMode} direction={shownDirection} onStep={go} />}
+            more={(i) => {
+              const c = cells[i]
+              const st = c.kind === 'walk' ? null : data.stations.find((x) => x.id === c.stationId)
+              const tags = c.kind === 'square' ? c.sources : c.kind === 'station' && st ? [...st.sources, ...tagsIn(st.sourceNote ?? '')] : []
+              const placeId = c.kind !== 'walk' ? c.vignette : null
+              return (
+                <>
+                  {tags.length > 0 && (
+                    <NotePill label={`מקורות (${tags.length})`}>
+                      <SourceList tags={tags} />
+                    </NotePill>
+                  )}
+                  {placeId && (
+                    <button type="button" className="pill" onClick={() => { setCatalogTab('places'); setView('catalog') }}>
+                      המקום בפרטים
+                    </button>
+                  )}
+                </>
+              )
+            }}
           />
         </div>
       </main>

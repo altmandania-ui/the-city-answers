@@ -2972,3 +2972,40 @@ b, strong, th { font-weight: 500; }
 .cell-steps { width: 46px; height: 46px; opacity: 0.35; }
 .times text { transition: opacity 0.2s; }
 .board .cell-penalty { position: absolute; bottom: 0; inset-inline-start: 0; width: 22px; height: 22px; }
+
+/* =========================================================================
+   ONE LANGUAGE (taken from the catalog): pills for words, saturation for choice
+   ========================================================================= */
+/* the pill: every label, every button that is a word */
+.pill { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.22rem 0.75rem; font: inherit; font-size: 0.9rem; font-weight: 500; line-height: 1.3; color: var(--ink); background: var(--paper); border: 0; border-radius: 999px; cursor: pointer; }
+.pill:hover, .pill[aria-expanded='true'] { background: color-mix(in oklab, var(--path) 45%, var(--paper)); }
+.note-pill { position: relative; display: inline-block; }
+.note-pill-body { position: absolute; z-index: 20; top: calc(100% + 0.35rem); inset-inline-start: 0; display: grid; gap: 0.45rem; width: max-content; max-width: 24rem; padding: 0.7rem 0.9rem; font-size: 0.88rem; line-height: 1.5; font-weight: 400; background: var(--paper); border-radius: 12px; outline: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.note-line { display: block; }
+.note-pill-body .sources summary { font-size: 0.8rem; }
+
+/* the board: what is not in focus steps back, exactly like the catalog grid */
+.board .cell, .board .vignette { transition: filter 0.18s, opacity 0.18s; }
+.board.has-focus .cell:not(.is-focus), .board.has-focus .vignette:not(.is-focus) { filter: saturate(0.2); opacity: 0.7; }
+.board.has-focus .marks, .board.has-focus .times { opacity: 0.5; }
+/* the square's sentence, on paper pills next to it */
+.say-fo { overflow: visible; pointer-events: none; }
+.say { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; height: 100%; }
+.say.is-above { justify-content: flex-end; }
+.say.is-below { justify-content: flex-start; }
+.say-words { max-width: 440px; padding: 8px 20px; font-size: 25px; font-weight: 500; line-height: 1.35; text-align: center; background: var(--paper); border-radius: 22px; }
+.say-more { display: flex; gap: 8px; pointer-events: auto; font-size: 21px; }
+.say-more .pill { font-size: 21px; padding: 4px 16px; }
+.say-more .note-pill-body { font-size: 18px; max-width: 420px; }
+.say.is-above .say-more { order: 2; }
+/* squares: the sentence whole, at the size its square allows */
+.board .cell-text { display: block; -webkit-line-clamp: none; overflow: visible; font-size: inherit; }
+/* every word-control is a pill; the chosen one is pink (the same rule as the two boards) */
+.mode-tabs button, .direction-filter button, .layer-chips .chip { padding: 0.2rem 0.75rem; font-size: 0.9rem; border: 0; border-radius: 999px; background: none; text-decoration: none; box-shadow: none; }
+.mode-tabs button[aria-pressed='true'], .direction-filter button[aria-pressed='true'], .layer-chips .chip[aria-pressed='true'] { background: var(--path); text-decoration: none; }
+.mode-tabs button:hover:not([aria-pressed='true']), .direction-filter button:hover:not([aria-pressed='true']), .layer-chips .chip:hover:not([aria-pressed='true']) { background: color-mix(in oklab, var(--path) 35%, var(--paper)); }
+.mode-tabs, .direction-filter, .layer-row { align-items: center; }
+.note-pill-body { inset-inline-start: auto; inset-inline-end: 0; }
+.source-list { margin: 0; padding: 0.4rem 0 0; list-style: none; display: grid; gap: 0.2rem; font-size: 0.78rem; color: var(--muted); border-top: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+.say-more .source-list { font-size: 16px; }
+html, body { overflow-x: hidden; }
