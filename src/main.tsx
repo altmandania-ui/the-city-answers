@@ -4,9 +4,9 @@ import App from './App'
 import { applyPalette, day } from './theme'
 import '@fontsource/karantina/400.css'
 import '@fontsource/karantina/700.css'
-import '@fontsource/playpen-sans-hebrew/400.css'
-import '@fontsource/playpen-sans-hebrew/600.css'
-import '@fontsource/playpen-sans-hebrew/800.css'
+import '@fontsource/heebo/400.css'
+import '@fontsource/heebo/500.css'
+import '@fontsource/heebo/700.css'
 import './styles.css'
 
 applyPalette(day)

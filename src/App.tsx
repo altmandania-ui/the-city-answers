@@ -1,4 +1,5 @@
 import { DetailCard, DetailSheet } from './details/DetailSheet'
+import { Key, SYM } from './components/Key'
 import { detailsSheet } from './details/detailsData'
 import { vignettesSheet } from './details/vignettesData'
 import { DesignOptions } from './catalog/DesignOptions'
@@ -304,6 +305,25 @@ export default function App() {
               <Sources tags={tagsIn(data.scenarios.find((s) => s.id === shownDirection)?.description ?? '')} />
             </div>
           )}
+          <Key
+            items={[
+              {
+                sym: (
+                  <>
+                    {SYM.band('var(--path)')}
+                    <circle cx={22} cy={10} r={4} fill="var(--yellow)" stroke="#2f2c2a" strokeWidth={0.8} />
+                  </>
+                ),
+                label: 'תחנה',
+              },
+              { sym: SYM.band('var(--path)', 0.6), label: 'צעד בדרך' },
+              ...(shownMode === 'weekday'
+                ? [{ sym: <text x={15} y={15} className="lgd-time">7:40</text>, label: 'שעה בדרך (להמחשה)' }]
+                : []),
+              { sym: <path d="M 4 10 H 26" stroke="#2f2c2a" strokeWidth={1.2} strokeDasharray="1.5 2.5" />, label: 'ציור של מקום, מחובר לצעד שלו' },
+              { sym: <circle cx={15} cy={10} r={5} fill="var(--accent)" stroke="#2f2c2a" strokeWidth={0.8} />, label: 'שכבה: לחיצה צובעת את הצעדים שלה' },
+            ]}
+          />
           {shownMode === 'weekday' ? (
             <p className="time-note">השעות להמחשה: כ־{data.board.timing.routeMeters} מטר בקצב של {data.board.timing.metersPerMinute} מטר בדקה.</p>
           ) : (

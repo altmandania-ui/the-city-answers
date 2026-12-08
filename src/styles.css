@@ -3,8 +3,9 @@
    Colours come from src/theme.ts. */
 :root {
   --font-display: 'Karantina', 'Arial Hebrew', sans-serif; /* titles, station names, clock times */
-  --font-hand: 'Playpen Sans Hebrew', 'Arial Hebrew', system-ui, sans-serif; /* square texts, card text */
-  --font-text: 'Playpen Sans Hebrew', system-ui, -apple-system, 'Arial Hebrew', sans-serif;
+  /* one text font for everything that is not a title */
+  --font-hand: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
+  --font-text: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
   --tap: 44px;
   --line: 1.6px;
 }
@@ -1394,7 +1395,7 @@ button {
 /* ---------- map frames (from Figma: "מפה · הדרך לבית הספר" and "השער · תקריב") ---------- */
 :root {
   /* the frames are set in Ploni; if it is not installed, a plain Hebrew sans stands in */
-  --font-map: 'Ploni ML v2 AAA', 'Ploni', 'Arial Hebrew', 'Heebo', system-ui, sans-serif;
+  --font-map: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
 }
 .stage-map {
   align-items: start;
@@ -2298,3 +2299,34 @@ button {
 .sheet-question p { margin: 0; font-weight: 700; }
 .sheet-palette { margin: 0; font-size: 0.85rem; }
 .sheet-palette span { opacity: 0.75; }
+
+/* the shared legend */
+.lgd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: 0.35rem 0.7rem; background: #fff; border: 1.4px solid var(--ink); border-radius: 8px; }
+.lgd-title { margin: 0; font-family: var(--font-display); font-size: 1.15rem; line-height: 1; }
+.lgd-list { display: contents; list-style: none; }
+.lgd-item { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; line-height: 1.2; }
+.lgd-sym { width: 30px; height: 20px; flex: none; }
+.lgd-tag { font: 700 9px var(--font-map, sans-serif); fill: #fff; text-anchor: middle; }
+.lgd-num { font: 700 10px var(--font-map, sans-serif); fill: var(--ink); text-anchor: middle; }
+.lgd-note { flex-basis: 100%; margin: 0; font-size: 0.75rem; opacity: 0.75; }
+.lgd-time { font: 700 10px var(--font-display); fill: var(--accent); text-anchor: middle; }
+.lgd { width: 100%; box-sizing: border-box; justify-self: stretch; align-self: start; }
+.lgd-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; flex: 1 1 0; min-width: 0; }
+.lgd-item { white-space: nowrap; }
+.lgd { font-family: var(--font-map); font-size: 1rem; padding: 0.3rem 0.7rem; } .lgd-item { font-size: 0.82rem; } .lgd-note { font-size: 0.75rem; }
+.lgd { flex: none; }
+.lgd-time { font-size: 13px; }
+.opt-preview .plan.is-big { max-height: 285px; }
+.opt-preview .section { max-height: 160px; }
+.sheet-svg { height: calc(100vh - 355px); }
+
+/* less is more: one quiet legend line, no boxes inside boxes */
+.lgd { background: none; border: 0; border-top: 1px solid rgba(47, 44, 42, 0.25); border-radius: 0; padding: 0.4rem 0 0; gap: 0.2rem 0.9rem; }
+.lgd-title { font-family: var(--font-text); font-size: 0.8rem; font-weight: 700; }
+.lgd-item { font-size: 0.78rem; opacity: 0.85; }
+.opt-preview { grid-template-rows: none; grid-auto-rows: auto; }
+.opt-count-wrap .opt-count { margin-top: 0.4rem; border: 0; padding: 0; background: none; }
+.sheet-palette { margin-top: 0.6rem; font-size: 0.85rem; }
+.sheet-palette summary { cursor: pointer; font-weight: 700; }
+.sheet-palette p { margin: 0.3rem 0 0; }
+.sheet-svg { height: calc(100vh - 320px); }

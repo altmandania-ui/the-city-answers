@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { KeyTitle } from '../maps/MapView'
 import { catalogItems } from '../catalog/catalogData'
 import type { Sheet } from './detailsData'
+import { Key, SYM } from '../components/Key'
 
 const base = import.meta.env.BASE_URL
 const INK = '#2f2c2a'
@@ -104,18 +105,18 @@ export function DetailSheet({ sheet, detail, onDetail, mark, onMark }: Props) {
           </figcaption>
         )}
       </figure>
-      {sheet.palette && (
-        <p className="sheet-palette">
-          <b>{sheet.palette.title}:</b> {sheet.palette.names.join(' · ')}. <span>{sheet.palette.text}</span>
-        </p>
-      )}
-      <p className="map-hint">לחיצה על מספר בציור מסמנת את החלק ומראה ממה הוא עשוי. החיצים במקלדת עוברים בין הפרטים.</p>
+      <Key
+        items={[
+          { sym: SYM.num, label: 'חלק בפרט: לחיצה מראה ממה הוא עשוי' },
+          { sym: SYM.people, label: 'ילד · מבוגר' },
+        ]}
+      />
     </section>
   )
 }
 
 export function DetailCard({ sheet, detail, mark, onMark, onOpenCatalog }: Pick<Props, 'sheet' | 'detail' | 'mark' | 'onMark'> & { onOpenCatalog: (n: number) => void }) {
-  const { details, missingMarks, legendTitle } = sheet
+  const { details, missingMarks, legendTitle, palette } = sheet
   const d = details.find((x) => x.id === detail)!
   return (
     <section className="card sheet-card" aria-labelledby="sheet-card-title">
@@ -145,6 +146,13 @@ export function DetailCard({ sheet, detail, mark, onMark, onOpenCatalog }: Pick<
             <h3>שאלה פתוחה</h3>
             <p>{d.question}</p>
           </div>
+        )}
+        {palette && (
+          <details className="sheet-palette">
+            <summary>{palette.title}</summary>
+            <p>{palette.text}</p>
+            <p>{palette.names.join(' · ')}</p>
+          </details>
         )}
         {missingMarks.length > 0 && (
           <p className="missing">

@@ -484,7 +484,6 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
       )}
       <p className="map-credit">{frame.footnote.text}</p>
       <MapLegend show={show} setShow={setShow} />
-      <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על עיגול ממוספר פותחת את ההערה שלו, ולחיצה על סמל במקרא מסתירה או מציגה אותו.</p>
     </div>
   )
 }

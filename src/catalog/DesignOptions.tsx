@@ -8,6 +8,7 @@ import { useId, useState } from 'react'
 import { catalogItems, type CatalogItem } from './catalogData'
 import { SPECS, STREET } from './designSpecs'
 import { RULES, TREE_PIT, sources } from './streetRules'
+import { Key, SYM, type KeyItem } from '../components/Key'
 import { MODULES, PavingModule, PavingPatterns, type Paving } from './pavings'
 
 type Place = 'fence' | 'curb'
@@ -250,7 +251,9 @@ function PavingCount({ c }: { c: Choice }) {
   const total = Math.ceil(Math.round(paved * perM2 * 1.05 * 1000) / 10000) * 10 // round away float noise, then up to the next 10
   const fmt = (n: number) => n.toLocaleString('he-IL', { maximumFractionDigits: 1 })
   return (
-    <section className="opt-count" aria-label="הריצוף">
+    <details className="opt-spec opt-count-wrap">
+      <summary>ריצוף: כמה אבנים</summary>
+      <div className="opt-count">
       <PavingModule id="mod" paving="bond" />
       <p>
         <b>ריצוף: אבן משתלבת קיימת</b> (חתך א־א). {md.pieces.map(([n, size]) => `${n} אבנים של ${size}`).join(' + ')} ס״מ חוזרות ביחידה של {Math.round(md.w * 100)}×{Math.round(md.h * 100)}.
@@ -258,8 +261,22 @@ function PavingCount({ c }: { c: Choice }) {
         {fmt(perM2)} למ״ר · ל־10 מ׳ מדרכה של {m(c.width)}: <b>כ־{fmt(total)} אבנים</b> {c.trees ? '(בלי בורות העצים) ' : ''}
         <span className="muted">כולל 5% לחיתוכים</span>
       </p>
-    </section>
+      </div>
+    </details>
   )
+}
+
+/** the legend of the two drawings: only the symbols that are drawn for this choice */
+function keyFor(c: Choice, g: ReturnType<typeof layout>): KeyItem[] {
+  // the strips (חזית, נתיב, the detail, the eye band) are named inside the drawings; only the rest is here
+  const k: KeyItem[] = [
+    { sym: SYM.dot('var(--yellow)', 3.5), label: 'ילד' },
+    { sym: SYM.dot('var(--blue)', 4.5), label: 'מבוגר' },
+    { sym: SYM.paving, label: 'אבן משתלבת קיימת' },
+  ]
+  if (c.trees) k.push({ sym: SYM.tree, label: `בור עץ ${m(TREE_PIT)}` })
+  if (c.trees && g.free < 2.4) k.push({ sym: SYM.measure(true), label: 'פחות מ־2.4 מ׳ פנויים' })
+  return k
 }
 
 const SAY = (free: number) =>
@@ -313,6 +330,7 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
           </div>
           <Plan c={c} name={item.name} spot={spot} big />
           <Section c={c} item={item} spot={spot} />
+          <Key items={keyFor(c, g)} />
         </div>
         {/* what it means: the free path, the paving, the detail's own materials */}
         <div className="opt-side">
@@ -353,7 +371,7 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
           <p className="opt-where">
             <b>איפה הפרט:</b> {why}. {spot === 'gate' || spot === 'open' ? 'הגודל שלו לא נקבע, ולכן הוא לא נספר.' : 'הוא לא לוקח מהמעבר.'}
           </p>
-          <details className="opt-spec" open>
+          <details className="opt-spec">
             <summary>חומרים ומידות של הפרט</summary>
             {spec ? (
               <>

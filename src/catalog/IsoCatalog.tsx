@@ -2,6 +2,7 @@
 // Filter by the map's route-element codes (א1–א6), open an item for its details, enlarge the drawing,
 // walk through the items with the arrow keys, and jump to the places on the map that carry the item's code.
 import { useEffect, useRef, useState } from 'react'
+import { Key, SYM } from '../components/Key'
 import { routeMap, gateMap } from '../maps/mapData'
 import { KeyTitle } from '../maps/MapView'
 import { catalogCodes, catalogItems, catalogSubtitle, catalogTitle, isGateItem, itemsForCode, type CatalogItem } from './catalogData'
@@ -69,6 +70,12 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
           )
         })}
       </ul>
+      <Key
+        items={[
+          { sym: SYM.people, label: 'ילד · מבוגר' },
+          { sym: SYM.tag, label: 'סימון במפה (א1–א6)' },
+        ]}
+      />
     </section>
   )
 }

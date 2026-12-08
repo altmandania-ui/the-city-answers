@@ -12,6 +12,7 @@
     "deploy": "sh scripts/deploy-pages.sh"
   },
   "dependencies": {
+    "@fontsource/heebo": "^5.3.1",
     "@fontsource/karantina": "^5.3.1",
     "@fontsource/playpen-sans-hebrew": "^5.3.1",
     "react": "^19.3.1",
