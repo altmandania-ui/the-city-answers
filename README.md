@@ -1,3 +1,8 @@
+**האתר באוויר:** https://altmandania-ui.github.io/the-city-answers/
+
+לפרסום גרסה חדשה אחרי שינוי: `npm run deploy` (בונה את האתר ומעלה אותו ל־GitHub Pages; לוקח כדקה להתעדכן).
+ולשמירת הקוד עצמו ב־GitHub: `git add -A && git commit -m "..." && git push`.
+
 # העיר עונה לילד: the presentation site
 
 ## Run it
