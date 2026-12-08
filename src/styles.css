@@ -2617,3 +2617,40 @@ b, strong, th { font-weight: 500; }
 .item-more .sheet-svg { height: calc(100vh - 320px); }
 .item-more .sheet-card .iso-siblings, .item-more .sheet-card h3:has(+ .iso-siblings) { display: none; }
 .item-more .sheet-row .sheet-card { align-self: center; }
+
+/* ---------- the item's three drawings share one layout ---------- */
+.item-drawing { display: grid; gap: 0.6rem; align-content: start; }
+.item-views { justify-self: start; }
+.item-drawing .sheet-svg { height: calc(100vh - 290px); }
+.item-img { max-height: calc(100vh - 270px); }
+.item-missing { margin: 0; font-size: 0.85rem; color: var(--muted); }
+/* design options in the item: the drawings, then the same side column */
+.item-drawing .opt-preview { display: grid; gap: 0.4rem; }
+.item-drawing .opt-preview .plan.is-big { width: 100%; max-height: 330px; }
+.item-drawing .opt-preview .section { width: 100%; height: 175px; }
+.opt-result { margin: 0; font-size: 1rem; line-height: 1.45; }
+.opt-result-num { font-size: 1.5rem; font-weight: 500; margin-inline-end: 0.3rem; }
+.opt-result-num.is-ok { color: #a06a12; }
+.opt-result-num.is-bad { color: #a33a2f; }
+.opt-choices { display: grid; gap: 0.5rem; }
+.opt-choices .seg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.8rem; }
+.opt-choices .seg-label { width: 100%; }
+.opt-rules li { padding: 0.35rem 0; }
+.opt-rule-row { display: grid; grid-template-columns: 1rem 3.2rem 1fr auto; gap: 0.4rem; align-items: baseline; font-size: 0.92rem; }
+.opt-rules li.is-no { color: var(--muted); }
+.opt-rules li.is-no .opt-rule-text { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.opt-rule-mark { color: #4b7a3c; }
+.opt-rules li.is-no .opt-rule-mark { color: #a33a2f; }
+.opt-src { display: flex; gap: 0.3rem; font-size: 0.72rem; }
+.opt-src a { color: var(--muted); }
+.opt-count-wrap .opt-count { display: grid; grid-template-columns: 5rem 1fr; gap: 0.6rem; align-items: start; margin-top: 0.4rem; font-size: 0.88rem; line-height: 1.45; }
+.opt-count-wrap .paving-module { width: 5rem; }
+
+/* the chosen drawing in full colour, the others quieter */
+.item-strip li button img { filter: saturate(0.2); opacity: 0.75; transition: filter 0.2s, opacity 0.2s; }
+.item-strip li button:hover img, .item-strip li button[aria-pressed='true'] img { filter: none; opacity: 1; }
+.iso-grid:has(.iso-item:hover) .iso-item:not(:hover) img { filter: saturate(0.2); opacity: 0.7; }
+.iso-grid .iso-item img { transition: filter 0.2s, opacity 0.2s; }
+.iso-grid li.is-faded { opacity: 1; }
+.iso-grid li.is-faded img { filter: saturate(0.1); opacity: 0.45; }
+.item-drawing > .item-views { grid-area: auto; grid-row: 1; order: -1; justify-self: start; margin: 0; }

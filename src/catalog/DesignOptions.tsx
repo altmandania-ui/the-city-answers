@@ -4,8 +4,8 @@
 // The choices are only real numbers: sidewalk 2.4 / 4.8 m (the proposal's range, ע״י 130) and 3.0 m (the street today),
 // tree pits of 1.5 m (GDCI). The paving is the existing interlocking stone (חתך א־א), with its paver count. The free path is checked against
 // the rules in streetRules.ts. Each detail stands where it belongs (SPOT); only 10 and 11 are not placed by the material.
-import { useId, useState } from 'react'
-import { catalogItems, type CatalogItem } from './catalogData'
+import { useId } from 'react'
+import { type CatalogItem } from './catalogData'
 import { SPECS, STREET } from './designSpecs'
 import { RULES, TREE_PIT, sources } from './streetRules'
 import { Key, SYM, type KeyItem } from '../components/Key'
@@ -251,7 +251,7 @@ function PavingCount({ c }: { c: Choice }) {
   const total = Math.ceil(Math.round(paved * perM2 * 1.05 * 1000) / 10000) * 10 // round away float noise, then up to the next 10
   const fmt = (n: number) => n.toLocaleString('he-IL', { maximumFractionDigits: 1 })
   return (
-    <details className="opt-spec opt-count-wrap">
+    <details className="item-question opt-count-wrap">
       <summary>ריצוף: כמה אבנים</summary>
       <div className="opt-count">
       <PavingModule id="mod" paving="bond" />
@@ -282,117 +282,87 @@ function keyFor(c: Choice, g: ReturnType<typeof layout>): KeyItem[] {
 const SAY = (free: number) =>
   free >= 2.4 ? 'ילד ומבוגר הולכים זה לצד זה, ויש מקום לעגלה ולמי שעוקף.' : free >= 1.5 ? 'ילד ומבוגר הולכים זה לצד זה, אבל צפוף.' : 'צר: הילד והמבוגר הולכים בטור.'
 
-export function DesignOptions({ item, onPick, onBack, compact = false }: { item: CatalogItem; onPick: (n: number) => void; onBack: () => void; compact?: boolean }) {
-  const [choices, setChoices] = useState<Record<number, Choice>>({})
-  const c: Choice = choices[item.n] ?? { width: STREET.sidewalk, trees: false, place: 'fence', paving: 'bond' }
-  const set = (p: Partial<Choice>) => setChoices({ ...choices, [item.n]: { ...c, ...p } })
+export type { Choice }
+export const defaultChoice: Choice = { width: STREET.sidewalk, trees: false, place: 'fence', paving: 'bond' }
+
+/** the drawings of the design options: the plan from above, the section from the side, and their legend */
+export function OptionsDrawing({ item, c }: { item: CatalogItem; c: Choice }) {
+  const { spot } = SPOT[item.n]
+  const g = layout(c, spot)
+  return (
+    <div className="opt-preview">
+      <Plan c={c} name={item.name} spot={spot} big />
+      <Section c={c} item={item} spot={spot} />
+      <Key items={keyFor(c, g)} />
+    </div>
+  )
+}
+
+/** beside the drawings, in the same words and rows as the rest of the item: the result, the choices, the rules */
+export function OptionsSide({ item, c, set }: { item: CatalogItem; c: Choice; set: (p: Partial<Choice>) => void }) {
   const { spot, why } = SPOT[item.n]
   const spec = SPECS[item.n]
   const g = layout(c, spot)
-  const tone = g.free >= 2.4 ? 'good' : g.free >= 1.5 ? 'ok' : 'bad'
   const widthId = WIDTHS.find((w) => w.w === c.width)!.id
-
   return (
-    <section className="design-options" aria-labelledby="opt-title">
-      {!compact && (
-      <div className="opt-head">
-        <button type="button" className="btn" onClick={onBack}>
-          חזרה לכל הפרטים
-        </button>
-        <h2 id="opt-title" className="display">
-          אפשרויות עיצוב: {item.name}
-        </h2>
+    <>
+      <p className="opt-result" aria-live="polite">
+        <span className={`opt-result-num is-${g.free >= 2.4 ? 'good' : g.free >= 1.5 ? 'ok' : 'bad'}`}>{m(g.free)}</span> פנויים להליכה. {SAY(g.free)}
+      </p>
+      <div className="opt-choices">
+        <Seg label="רוחב המדרכה" options={WIDTHS.map((w) => ({ id: w.id, label: w.label }))} value={widthId} onPick={(id) => set({ width: WIDTHS.find((w) => w.id === id)!.w })} />
+        <Seg
+          label={`עצים בשפה (בור ${m(TREE_PIT)})`}
+          options={[
+            { id: 'no', label: 'בלי' },
+            { id: 'yes', label: 'עם עצים' },
+          ]}
+          value={c.trees ? 'yes' : 'no'}
+          onPick={(v) => set({ trees: v === 'yes' })}
+        />
+        {spot === 'open' && <Seg label="איפה הפרט (לא נקבע)" options={PLACES} value={c.place} onPick={(place) => set({ place })} />}
       </div>
-      )}
-      {!compact && (
-      <ul className="opt-items" aria-label="בחירת פרט">
-        {catalogItems.map((i) => (
-          <li key={i.n}>
-            <button type="button" aria-pressed={i.n === item.n} onClick={() => onPick(i.n)}>
-              {i.n} {i.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-      )}
-
-      <div className="opt-body">
-        {/* the drawing, with the choices that change it right above it */}
-        <div className="opt-preview">
-          <div className="opt-controls">
-            <Seg label="רוחב המדרכה" options={WIDTHS.map((w) => ({ id: w.id, label: w.label }))} value={widthId} onPick={(id) => set({ width: WIDTHS.find((w) => w.id === id)!.w })} />
-            <Seg
-              label={`עצים בשפה (בור ${m(TREE_PIT)})`}
-              options={[
-                { id: 'no', label: 'בלי' },
-                { id: 'yes', label: 'עם עצים' },
-              ]}
-              value={c.trees ? 'yes' : 'no'}
-              onPick={(v) => set({ trees: v === 'yes' })}
-            />
-            {spot === 'open' && <Seg label="איפה הפרט (לא נקבע)" options={PLACES} value={c.place} onPick={(place) => set({ place })} />}
-          </div>
-          <Plan c={c} name={item.name} spot={spot} big />
-          <Section c={c} item={item} spot={spot} />
-          <Key items={keyFor(c, g)} />
-        </div>
-        {/* what it means: the free path, the paving, the detail's own materials */}
-        <div className="opt-side">
-          <div className={`opt-verdict-box is-${tone}`} aria-live="polite">
-            <p className="opt-verdict-head">
-              <strong className="opt-verdict-num">{m(g.free)}</strong>
-              <span>
-                פנויים להליכה. <b>{SAY(g.free)}</b>
+      <ol className="item-parts opt-rules" aria-label="הכללים, מהרחב לצר">
+        {RULES.map((r) => {
+          const ok = g.free >= r.min
+          return (
+            <li key={r.min} className={ok ? 'is-ok' : 'is-no'} title={r.text}>
+              <span className="opt-rule-row">
+                <span className="opt-rule-mark" aria-label={ok ? 'עומד' : 'לא עומד'}>{ok ? '✓' : '✗'}</span>
+                <span className="opt-rule-min">{m(r.min)}</span>
+                <span className="opt-rule-text">{r.short}</span>
+                <span className="opt-src">
+                  {r.src.map((s) =>
+                    sources[s].url ? (
+                      <a key={s} href={sources[s].url} target="_blank" rel="noreferrer" title={sources[s].name}>
+                        {s}
+                      </a>
+                    ) : (
+                      <span key={s} title={sources[s].name}>
+                        ע״י 130
+                      </span>
+                    ),
+                  )}
+                </span>
               </span>
-            </p>
-            <ol className="opt-ladder" aria-label="הכללים, מהרחב לצר">
-              {RULES.map((r, i) => {
-                const ok = g.free >= r.min
-                const here = ok && i > 0 && g.free < RULES[i - 1].min
-                return (
-                  <li key={r.min} className={ok ? 'is-ok' : 'is-no'} title={r.text}>
-                    {here && <span className="opt-here" />}
-                    <span className="opt-rung">{m(r.min)}</span>
-                    <span className="opt-rule">{r.short}</span>
-                    <span className="opt-src">
-                      {r.src.map((s) =>
-                        sources[s].url ? (
-                          <a key={s} href={sources[s].url} target="_blank" rel="noreferrer" title={sources[s].name}>
-                            {s}
-                          </a>
-                        ) : (
-                          <span key={s} title={sources[s].name}>
-                            ע״י 130
-                          </span>
-                        ),
-                      )}
-                    </span>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
-          <p className="opt-where">
-            <b>איפה הפרט:</b> {why}. {spot === 'gate' || spot === 'open' ? 'הגודל שלו לא נקבע, ולכן הוא לא נספר.' : 'הוא לא לוקח מהמעבר.'}
-          </p>
-          <details className="opt-spec">
-            <summary>חומרים ומידות של הפרט</summary>
-            {spec ? (
-              <>
-                <ul>
-                  {spec.lines.map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                </ul>
-                <p className="opt-size">מתוך ״פרטים · הדמיה איזומטרית״, {spec.from}.</p>
-              </>
-            ) : (
-              <p className="opt-size">בפיגמה עוד אין מידות וחומרים לפרט הזה.</p>
-            )}
-          </details>
-          <PavingCount c={c} />
-        </div>
-      </div>
-    </section>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="item-intro">
+        איפה הפרט: {why}. {spot === 'gate' || spot === 'open' ? 'הגודל שלו לא נקבע, ולכן הוא לא נספר.' : 'הוא לא לוקח מהמעבר.'}
+      </p>
+      {spec && (
+        <details className="item-question">
+          <summary>חומרים ומידות</summary>
+          <ul className="iso-specs">
+            {spec.lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <PavingCount c={c} />
+    </>
   )
 }
