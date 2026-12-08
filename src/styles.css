@@ -3075,3 +3075,4 @@ html, body { overflow-x: hidden; }
 .board.mode-shabbat { --face: #E7E1D7; --face-station: #D8D1C4; --side: #C9C3B8; }
 /* the token is the catalog's child: tall, narrow, standing on the square */
 .board .token image { overflow: visible; }
+.plan .plan-label.is-light { fill: #5B5752; }

@@ -36,13 +36,14 @@ export const PATTERN_LABEL: Record<Pattern, string> = {
   asphalt: 'אספלט',
 }
 
-const PAVER = '#ddd3c1'
-const GREY = '#d6d3cc'
-const SAND = '#e8dcc2'
+// the catalog's tones
+const PAVER = '#F2EEE7'
+const GREY = '#E7E1D7'
+const SAND = '#EEE9E0'
 
 /** every pattern as an SVG pattern in metres: `${id}-p-${pattern}` */
 export function PavingPatterns({ id }: { id: string }) {
-  const j = { fill: 'none', stroke: 'var(--ink)', strokeOpacity: 0.4, strokeWidth: 0.012 }
+  const j = { fill: 'none', stroke: '#5B5752', strokeOpacity: 0.5, strokeWidth: 0.012 }
   const P = ({ name, w, h, fill, d, rot }: { name: Pattern; w: number; h: number; fill: string; d: string; rot?: number }) => (
     <pattern id={`${id}-p-${name}`} width={w} height={h} patternUnits="userSpaceOnUse" patternTransform={rot ? `rotate(${rot})` : undefined}>
       <rect width={w} height={h} fill={fill} />
@@ -63,8 +64,8 @@ export function PavingPatterns({ id }: { id: string }) {
       <P name="ashlar" w={0.9} h={0.6} fill={SAND} d="M 0 0 H 0.9 V 0.6 H 0 Z M 0.6 0 V 0.6 M 0 0.3 H 0.6 M 0.3 0 V 0.3 M 0.15 0.3 V 0.6 M 0.6 0.45 H 0.9 M 0.75 0 V 0.45 M 0.3 0.45 H 0.6" />
       <P name="cobble" w={0.48} h={0.24} fill={SAND} d="M 0.01 0.01 h 0.1 v 0.1 h -0.1 Z M 0.13 0.01 h 0.13 v 0.1 h -0.13 Z M 0.28 0.01 h 0.08 v 0.1 h -0.08 Z M 0.38 0.01 h 0.09 v 0.1 h -0.09 Z M 0.01 0.13 h 0.07 v 0.1 h -0.07 Z M 0.1 0.13 h 0.11 v 0.1 h -0.11 Z M 0.23 0.13 h 0.13 v 0.1 h -0.13 Z M 0.38 0.13 h 0.09 v 0.1 h -0.09 Z" />
       <P name="flag" w={0.9} h={0.7} fill={SAND} d="M 0 0 L 0.35 0.05 L 0.5 0 M 0.35 0.05 L 0.3 0.35 L 0 0.3 M 0.3 0.35 L 0.55 0.4 L 0.62 0.12 L 0.35 0.05 M 0.62 0.12 L 0.9 0.05 M 0.55 0.4 L 0.9 0.42 M 0.55 0.4 L 0.45 0.7 M 0.3 0.35 L 0.12 0.7 M 0 0.3 L 0 0.7" />
-      <P name="poured" w={1.5} h={1.5} fill="#e6e0d4" d="M 0 0 H 1.5 M 0 0 V 1.5" />
-      <P name="asphalt" w={0.5} h={0.5} fill="#a39d95" d="M 0.1 0.2 h 0.01 M 0.35 0.1 h 0.01 M 0.4 0.38 h 0.01 M 0.2 0.42 h 0.01" />
+      <P name="poured" w={1.5} h={1.5} fill="#FBF9F4" d="M 0 0 H 1.5 M 0 0 V 1.5" />
+      <P name="asphalt" w={0.5} h={0.5} fill="#D3CEC4" d="M 0.1 0.2 h 0.01 M 0.35 0.1 h 0.01 M 0.4 0.38 h 0.01 M 0.2 0.42 h 0.01" />
     </>
   )
 }

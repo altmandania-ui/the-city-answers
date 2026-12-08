@@ -69,7 +69,8 @@ function layout(c: Choice, spot: Spot) {
   return { ext, curb, tree, box, walk: [w0, w1] as const, free: Math.round(free * 100) / 100 }
 }
 
-const ink = { stroke: 'var(--ink)', vectorEffect: 'non-scaling-stroke' as const }
+const LINE = '#5B5752'
+const ink = { stroke: LINE, vectorEffect: 'non-scaling-stroke' as const }
 const Label = ({ x, y, t, cls = 'plan-label' }: { x: number; y: number; t: string; cls?: string }) => (
   <text x={x} y={y} className={cls} textAnchor="middle" style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}>
     {t}
@@ -80,25 +81,15 @@ const Label = ({ x, y, t, cls = 'plan-label' }: { x: number; y: number; t: strin
 type SpotId = 'front' | 'paving' | 'tree' | 'extension' | 'curb' | 'road' | 'detail'
 
 /** a few hand-drawn things, reused by the plan and by the magnifier */
-const STONE = '#ddd3c1'
-const SOIL = '#b0906a'
-const CONCRETE = '#e6e0d4'
-const ASPHALT = '#8d877f'
+// the catalog's tones: white volumes in three greys, one warm-grey line, flat green, the catalog's figures
+const STONE = '#F2EEE7'
+const SOIL = '#D8D1C4'
+const CONCRETE = '#FBF9F4'
+const ASPHALT = '#D3CEC4'
 /** a tree canopy seen from above: a bumpy loop, not a perfect circle */
 /** a tree seen from above: a cloud of round leaves, outlined once around the outside */
-function Canopy({ cx, cy, r, w }: { cx: number; cy: number; r: number; w: number }) {
-  const puffs = [[0, 0, 0.62], [0.42, -0.2, 0.42], [-0.4, -0.25, 0.44], [0.3, 0.38, 0.44], [-0.35, 0.35, 0.42], [0, -0.48, 0.38], [0.5, 0.12, 0.36], [-0.52, 0.05, 0.36]]
-  return (
-    <g>
-      {puffs.map(([dx, dy, rr], i) => (
-        <circle key={'o' + i} cx={cx + dx * r} cy={cy + dy * r} r={rr * r} fill="#6f9a4c" stroke="#6f9a4c" strokeWidth={w * 2} />
-      ))}
-      {puffs.map(([dx, dy, rr], i) => (
-        <circle key={'f' + i} cx={cx + dx * r} cy={cy + dy * r} r={rr * r} fill={i % 3 === 1 ? '#97c06a' : 'var(--green)'} />
-      ))}
-      <circle cx={cx - 0.2 * r} cy={cy - 0.22 * r} r={0.22 * r} fill="#c8e29e" />
-    </g>
-  )
+function Canopy({ cx, cy, r }: { cx: number; cy: number; r: number; w?: number }) {
+  return <circle cx={cx} cy={cy} r={r * 0.8} fill="#BCD6BE" stroke={LINE} strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
 }
 
 function Defs({ id }: { id: string }) {
@@ -111,9 +102,7 @@ function Defs({ id }: { id: string }) {
       </filter>
       <pattern id={`${id}-stone`} width={0.4} height={0.2} patternUnits="userSpaceOnUse">
         <rect width={0.4} height={0.2} fill={STONE} />
-        <rect x={0.2} y={0} width={0.2} height={0.1} fill="#d4c9b4" />
-        <rect x={0.1} y={0.1} width={0.2} height={0.1} fill="#e4dbcb" />
-        <path d="M 0 0 H 0.4 M 0 0.1 H 0.4 M 0 0 V 0.1 M 0.2 0 V 0.1 M 0.1 0.1 V 0.2 M 0.3 0.1 V 0.2" fill="none" stroke="var(--ink)" strokeOpacity={0.45} strokeWidth={0.014} />
+                <path d="M 0 0 H 0.4 M 0 0.1 H 0.4 M 0 0 V 0.1 M 0.2 0 V 0.1 M 0.1 0.1 V 0.2 M 0.3 0.1 V 0.2" fill="none" stroke={LINE} strokeOpacity={0.5} strokeWidth={0.014} />
       </pattern>
       <pattern id={`${id}-concrete`} width={0.5} height={0.5} patternUnits="userSpaceOnUse">
         <rect width={0.5} height={0.5} fill={CONCRETE} />
@@ -159,10 +148,10 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
   return (
     <svg className={`plan is-drawn${big ? ' is-big' : ''}${active ? ' has-active' : ''}`} viewBox={`0 ${-F} ${L} ${F + g.curb + ROAD}`} {...(big ? { role: 'img', 'aria-label': `מבט מלמעלה: ${name}, מדרכה ${m(S)}, מעבר פנוי ${m(g.free)}` } : { 'aria-hidden': true })}>
       <Defs id={id} />
-      <g filter={`url(#${id}-hand)`}>
+      <g>
         {/* building front */}
         <g {...hit('front')}>
-          <rect x={0} y={-F} width={L} height={F} fill="#eee2cb" />
+          <rect x={0} y={-F} width={L} height={F} fill="#E7E1D7" />
           {big && <Label x={1.6} y={-0.12} t="חזית בניין / גדר" />}
         </g>
         <line x1={0} y1={0} x2={L} y2={0} {...ink} strokeWidth={2.4} />
@@ -183,14 +172,14 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
         )}
         {/* the curb: precast concrete blocks */}
         <g {...hit('curb')}>
-          <rect x={0} y={g.curb - 0.15} width={L} height={0.15} fill="#cfc8ba" />
+          <rect x={0} y={g.curb - 0.15} width={L} height={0.15} fill="#E7E1D7" />
           {Array.from({ length: 20 }, (_, i) => i + 1).map((x) => (
-            <line key={x} x1={x} y1={g.curb - 0.15} x2={x} y2={g.curb} stroke="#b3ab9c" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
+            <line key={x} x1={x} y1={g.curb - 0.15} x2={x} y2={g.curb} stroke={LINE} strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
           ))}
         </g>
         <g {...hit('road')}>
           <rect x={0} y={g.curb} width={L} height={ROAD} fill={`url(#${id}-asphalt)`} />
-          <line x1={0} y1={g.curb + ROAD - 0.25} x2={L} y2={g.curb + ROAD - 0.25} stroke="#f4efe4" strokeWidth={2} strokeDasharray="10 8" vectorEffect="non-scaling-stroke" />
+          <line x1={0} y1={g.curb + ROAD - 0.25} x2={L} y2={g.curb + ROAD - 0.25} stroke="#FBF9F4" strokeWidth={2} strokeDasharray="10 8" vectorEffect="non-scaling-stroke" />
           {big && <Label x={1.6} y={g.curb + ROAD / 2 + 0.1} t="נתיב" cls="plan-label is-light" />}
         </g>
 
@@ -202,14 +191,14 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
             </g>
           )}
           {spot === 'path' &&
-            Array.from({ length: 33 }, (_, i) => 0.3 + i * 0.6).map((x) => <rect key={x} x={x} y={0.9} width={0.25} height={0.25} rx={0.05} fill="#c79a5a" />)}
+            Array.from({ length: 33 }, (_, i) => 0.3 + i * 0.6).map((x) => <rect key={x} x={x} y={0.9} width={0.25} height={0.25} rx={0.05} fill="#F0CF5A" stroke={LINE} strokeWidth={0.8} vectorEffect="non-scaling-stroke" />)}
           {spot === 'path' && big && <Label x={5.2} y={0.75} t={name} />}
           {spot === 'crossing' && (
             <g>
               {[0, 1, 2, 3].map((i) => (
                 <rect key={i} x={5.6 + (i % 2) * 0.45} y={S + 0.15 + i * 0.45} width={0.4} height={0.4} rx={0.03} fill="var(--yellow)" />
               ))}
-              <rect x={6.6} y={S + g.ext - 0.6} width={0.4} height={0.4} rx={0.03} fill="#e05a4f" />
+              <rect x={6.6} y={S + g.ext - 0.6} width={0.4} height={0.4} rx={0.03} fill="#DC7880" />
               <circle cx={7.4} cy={S + g.ext - 0.3} r={0.12} fill="var(--ink)" />
               <line x1={0} y1={g.curb - 0.04} x2={L} y2={g.curb - 0.04} stroke="var(--yellow)" strokeWidth={big ? 3 : 2} vectorEffect="non-scaling-stroke" />
               {big && <Label x={3.2} y={S + g.ext / 2 + 0.1} t={name} />}
@@ -230,8 +219,8 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
         </g>
 
         {/* a child and an adult: side by side if there is room for two (1.5 m), one behind the other if not */}
-        <circle cx={two ? 8.2 : 7.8} cy={two ? mid - 0.3 : mid} r={0.17} fill="#f2c94c" />
-        <circle cx={two ? 8.2 : 8.6} cy={two ? mid + 0.3 : mid} r={0.24} fill="#7fb3d5" />
+        <circle cx={two ? 8.2 : 7.8} cy={two ? mid - 0.3 : mid} r={0.17} fill="#E0A33A" stroke={LINE} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <circle cx={two ? 8.2 : 8.6} cy={two ? mid + 0.3 : mid} r={0.24} fill="#BFB7AA" stroke={LINE} strokeWidth={1} vectorEffect="non-scaling-stroke" />
       </g>
       {dim(-F, 0, m(F))}
       {c.trees ? dim(0, g.walk[1], `${m(g.free)} פנוי`, g.free < 2.4) : dim(0, S, m(S))}
@@ -286,7 +275,7 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
   return (
     <svg className="section" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`חתך: ${item.name}`}>
       {/* building / fence */}
-      <rect x={0} y={y(1.9)} width={F} height={1.9} fill="var(--ink)" fillOpacity={0.12} />
+      <rect x={0} y={y(1.9)} width={F} height={1.9} fill="#E7E1D7" stroke={LINE} strokeWidth={1} vectorEffect="non-scaling-stroke" />
       <line x1={F} y1={y(0)} x2={F} y2={y(1.9)} {...ink} strokeWidth={2} />
       {/* ground: sidewalk, extension, kerb down to the road */}
       <path d={`M 0 ${y(0)} H ${X(g.curb)} V ${y(-0.15)} H ${W}`} fill="none" {...ink} strokeWidth={2} />
@@ -317,11 +306,11 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
       {/* a child (about 1.15 m) and an adult (about 1.70 m) in the free path */}
       {g.free > 0.3 && (
         <g>
-          <rect x={kid - 0.12} y={y(1.15)} width={0.24} height={1.15} rx={0.12} fill="#f2c94c" />
-          <rect x={kid + 0.35} y={y(1.7)} width={0.36} height={1.7} rx={0.18} fill="#7fb3d5" />
+          <image href={`${import.meta.env.BASE_URL}illustrations/child-catalog.svg`} x={kid - 0.25} y={y(1.15)} width={0.5} height={1.15} preserveAspectRatio="xMidYMax meet" />
+          <image href={`${import.meta.env.BASE_URL}illustrations/adult-catalog.svg`} x={kid + 0.25} y={y(1.7)} width={0.6} height={1.7} preserveAspectRatio="xMidYMax meet" />
         </g>
       )}
-      <path d={`M ${X(g.walk[0])} ${y(-0.1)} H ${X(g.walk[1])}`} stroke={g.free < 2.4 ? '#c4473a' : 'var(--ink)'} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+      <path d={`M ${X(g.walk[0])} ${y(-0.1)} H ${X(g.walk[1])}`} stroke={g.free < 2.4 ? '#DC7880' : LINE} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
       <text x={X((g.walk[0] + g.walk[1]) / 2)} y={y(-0.24)} textAnchor="middle" className="plan-label" style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}>
         {`${m(g.free)} פנוי`}
       </text>
@@ -400,8 +389,8 @@ export function OptionsChoices({ item, c, set, peek }: { item: CatalogItem; c: C
                 <svg viewBox="0 0 5 5" aria-hidden="true">
                   <rect x={0} y={0} width={5} height={o.w} fill={STONE} />
                   <rect x={0} y={o.w} width={5} height={5 - o.w} fill={ASPHALT} />
-                  <circle cx={2.1} cy={o.w / 2} r={0.3} fill="#f2c94c" />
-                  <circle cx={2.9} cy={o.w / 2} r={0.4} fill="#7fb3d5" />
+                  <circle cx={2.1} cy={o.w / 2} r={0.3} fill="#E0A33A" />
+                  <circle cx={2.9} cy={o.w / 2} r={0.4} fill="#BFB7AA" />
                 </svg>
                 <span>{o.w.toFixed(1)} מ׳</span>
               </button>
@@ -473,12 +462,12 @@ function Rung({ min }: { min: number }) {
   const H = 2.6
   const y0 = (H - min) / 2
   const mid = H / 2
-  const kid = (x: number, y: number) => <circle cx={x} cy={y} r={0.17} fill="#f2c94c" />
-  const adult = (x: number, y: number) => <circle cx={x} cy={y} r={0.24} fill="#7fb3d5" />
+  const kid = (x: number, y: number) => <circle cx={x} cy={y} r={0.17} fill="#E0A33A" />
+  const adult = (x: number, y: number) => <circle cx={x} cy={y} r={0.24} fill="#BFB7AA" />
   const chair = (x: number, y: number) => (
     <g>
-      <rect x={x - 0.33} y={y - 0.33} width={0.66} height={0.66} rx={0.12} fill="#b9b2a6" />
-      <circle cx={x} cy={y} r={0.2} fill="#8d877f" />
+      <rect x={x - 0.33} y={y - 0.33} width={0.66} height={0.66} rx={0.12} fill="#E7E1D7" />
+      <circle cx={x} cy={y} r={0.2} fill="#D8D1C4" />
     </g>
   )
   return (
