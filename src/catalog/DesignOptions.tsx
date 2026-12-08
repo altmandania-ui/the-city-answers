@@ -2,13 +2,13 @@
 // Sizes come from the Figma file (designSpecs.ts): the street from "חתך א־א" (building front 1.0 m, sidewalk 3.0 m,
 // extension at the crossing 2.2 m), the detail's heights, materials and sizes from "פרטים · הדמיה איזומטרית".
 // The choices are only real numbers: sidewalk 2.4 / 4.8 m (the proposal's range, ע״י 130) and 3.0 m (the street today),
-// tree pits of 1.5 m (GDCI), paving (the existing interlocking stone is the default). The free path is checked against
+// tree pits of 1.5 m (GDCI). The paving is the existing interlocking stone (חתך א־א), with its paver count. The free path is checked against
 // the rules in streetRules.ts. Each detail stands where it belongs (SPOT); only 10 and 11 are not placed by the material.
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { catalogItems, type CatalogItem } from './catalogData'
 import { SPECS, STREET } from './designSpecs'
 import { RULES, TREE_PIT, sources } from './streetRules'
-import { MODULES, PAVINGS, PavingModule, PavingPatterns, PavingSwatch, type Paving } from './pavings'
+import { MODULES, PavingModule, PavingPatterns, type Paving } from './pavings'
 
 type Place = 'fence' | 'curb'
 type Choice = { width: number; trees: boolean; place: Place; paving: Paving }
@@ -226,55 +226,39 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
   )
 }
 
-function Strip<T extends string>({ title, options, value, onPick, preview }: { title: string; options: { id: T; label: string }[]; value: T; onPick: (v: T) => void; preview: (v: T) => ReactNode }) {
+/** A row of plain choice buttons, placed right above the drawing it changes. */
+function Seg<T extends string>({ label, options, value, onPick }: { label: string; options: { id: T; label: string }[]; value: T; onPick: (v: T) => void }) {
   return (
-    <section className="opt-row" aria-label={title}>
-      <h4>{title}</h4>
-      <ul className="opt-strip">
-        {options.map((o) => (
-          <li key={o.id}>
-            <button type="button" className="opt" aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
-              {preview(o.id)}
-              <span>{o.label}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="seg" role="group" aria-label={label}>
+      <span className="seg-label">{label}</span>
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
   )
 }
 
-/** How the chosen paving is put together, and how many pavers 10 m of this sidewalk takes. */
+/** The existing paving (interlocking stone, חתך א־א): its repeating unit and how many pavers 10 m of this sidewalk takes. */
 function PavingCount({ c }: { c: Choice }) {
-  const md = MODULES[c.paving]
-  const name = PAVINGS.find((p) => p.id === c.paving)!.label
-  if (!md)
-    return (
-      <div className="opt-count">
-        <PavingModule id="mod" paving={c.paving} />
-        <p>
-          <b>{name}:</b> אבנים לא סדירות, בלי מודול שחוזר. אי אפשר לספור מראש, מזמינים לפי מ״ר.
-        </p>
-      </div>
-    )
-  const area = md.w * md.h
-  const perModule = md.pieces.reduce((a, [n]) => a + n, 0)
-  const perM2 = perModule / area
+  const md = MODULES.bond
+  const perM2 = md.pieces.reduce((a, [n]) => a + n, 0) / (md.w * md.h)
   // 10 m of sidewalk; tree pits (one every 4.2 m, as drawn) are not paved; 5% more for cuts at the edges
   const pits = c.trees ? (10 / 4.2) * TREE_PIT * TREE_PIT : 0
   const paved = c.width * 10 - pits
   const total = Math.ceil(Math.round(paved * perM2 * 1.05 * 1000) / 10000) * 10 // round away float noise, then up to the next 10
   const fmt = (n: number) => n.toLocaleString('he-IL', { maximumFractionDigits: 1 })
   return (
-    <div className="opt-count">
-      <PavingModule id="mod" paving={c.paving} />
+    <section className="opt-count" aria-label="הריצוף">
+      <PavingModule id="mod" paving="bond" />
       <p>
-        <b>המודול:</b> {md.pieces.map(([n, size]) => `${n} × ${size}`).join(' + ')}, יחידה של {Math.round(md.w * 100)}×{Math.round(md.h * 100)} ס״מ שחוזרת על עצמה.
+        <b>ריצוף: אבן משתלבת קיימת</b> (חתך א־א). {md.pieces.map(([n, size]) => `${n} אבנים של ${size}`).join(' + ')} ס״מ חוזרות ביחידה של {Math.round(md.w * 100)}×{Math.round(md.h * 100)}.
         <br />
-        <b>{fmt(perM2)}</b> יחידות למ״ר · ל־10 מ׳ מדרכה של {m(c.width)}: <b>כ־{fmt(total)}</b> {c.trees ? '(בלי בורות העצים) ' : ''}
+        {fmt(perM2)} למ״ר · ל־10 מ׳ מדרכה של {m(c.width)}: <b>כ־{fmt(total)} אבנים</b> {c.trees ? '(בלי בורות העצים) ' : ''}
         <span className="muted">כולל 5% לחיתוכים</span>
       </p>
-    </div>
+    </section>
   )
 }
 
@@ -312,10 +296,25 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
       </ul>
 
       <div className="opt-body">
+        {/* the drawing, with the choices that change it right above it */}
         <div className="opt-preview">
+          <div className="opt-controls">
+            <Seg label="רוחב המדרכה" options={WIDTHS.map((w) => ({ id: w.id, label: w.label }))} value={widthId} onPick={(id) => set({ width: WIDTHS.find((w) => w.id === id)!.w })} />
+            <Seg
+              label={`עצים בשפה (בור ${m(TREE_PIT)})`}
+              options={[
+                { id: 'no', label: 'בלי' },
+                { id: 'yes', label: 'עם עצים' },
+              ]}
+              value={c.trees ? 'yes' : 'no'}
+              onPick={(v) => set({ trees: v === 'yes' })}
+            />
+            {spot === 'open' && <Seg label="איפה הפרט (לא נקבע)" options={PLACES} value={c.place} onPick={(place) => set({ place })} />}
+          </div>
           <Plan c={c} name={item.name} spot={spot} big />
           <Section c={c} item={item} spot={spot} />
         </div>
+        {/* what it means: the free path, the paving, the detail's own materials */}
         <div className="opt-side">
           <div className={`opt-verdict-box is-${tone}`} aria-live="polite">
             <p className="opt-verdict-head">
@@ -350,34 +349,12 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
                 )
               })}
             </ol>
-            <p className="opt-where">
-              <b>{why}.</b> {spot === 'gate' || spot === 'open' ? 'הגודל של הפרט לא נקבע, ולכן הוא לא נספר.' : 'הוא לא לוקח מהמעבר.'}
-            </p>
           </div>
-          <Strip
-            title="רוחב המדרכה"
-            options={WIDTHS.map((w) => ({ id: w.id, label: w.label }))}
-            value={widthId}
-            onPick={(id) => set({ width: WIDTHS.find((w) => w.id === id)!.w })}
-            preview={(id) => <Plan c={{ ...c, width: WIDTHS.find((w) => w.id === id)!.w }} name={item.name} spot={spot} />}
-          />
-          <Strip
-            title={`עצים בשפת המדרכה (בור עץ ${m(TREE_PIT)}, GDCI)`}
-            options={[
-              { id: 'no', label: 'בלי עצים' },
-              { id: 'yes', label: 'עם עצים' },
-            ]}
-            value={c.trees ? 'yes' : 'no'}
-            onPick={(v) => set({ trees: v === 'yes' })}
-            preview={(v) => <Plan c={{ ...c, trees: v === 'yes' }} name={item.name} spot={spot} />}
-          />
-          {spot === 'open' && (
-            <Strip title="איפה הפרט עומד (לא נקבע)" options={PLACES} value={c.place} onPick={(place) => set({ place })} preview={(place) => <Plan c={{ ...c, place }} name={item.name} spot={spot} />} />
-          )}
-          <Strip title="ריצוף המדרכה" options={PAVINGS} value={c.paving} onPick={(paving) => set({ paving })} preview={(paving) => <PavingSwatch id={`sw-${paving}`} paving={paving} />} />
-          <PavingCount c={c} />
-          <details className="opt-spec">
-            <summary>{spec ? `חומרים ומידות (${spec.lines.length})` : 'חומרים ומידות'}</summary>
+          <p className="opt-where">
+            <b>איפה הפרט:</b> {why}. {spot === 'gate' || spot === 'open' ? 'הגודל שלו לא נקבע, ולכן הוא לא נספר.' : 'הוא לא לוקח מהמעבר.'}
+          </p>
+          <details className="opt-spec" open>
+            <summary>חומרים ומידות של הפרט</summary>
             {spec ? (
               <>
                 <ul>
@@ -390,8 +367,8 @@ export function DesignOptions({ item, onPick, onBack }: { item: CatalogItem; onP
             ) : (
               <p className="opt-size">בפיגמה עוד אין מידות וחומרים לפרט הזה.</p>
             )}
-            <p className="opt-size">רוחב הרחוב: ״חתך א־א״. {STREET.base}.</p>
           </details>
+          <PavingCount c={c} />
         </div>
       </div>
     </section>

@@ -2275,3 +2275,20 @@ button {
 .section { max-height: 180px; }
 .opt-side .opt { width: 6.4rem; }
 .section { max-height: 165px; }
+
+/* design options: controls sit on the drawing they change; results beside it */
+.opt-controls { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+.seg { display: inline-flex; align-items: center; gap: 0; border: 1.4px solid var(--ink); border-radius: 999px; overflow: hidden; background: #fff; }
+.seg-label { padding: 0.25rem 0.7rem; font-size: 0.8rem; font-weight: 700; border-inline-end: 1.4px solid var(--ink); background: var(--paper); }
+.seg button { font: inherit; font-size: 0.8rem; padding: 0.25rem 0.7rem; color: var(--ink); background: none; border: 0; border-inline-end: 1px solid rgba(43,38,36,0.3); cursor: pointer; }
+.seg button:last-child { border-inline-end: 0; }
+.seg button[aria-pressed='true'] { background: var(--path); font-weight: 700; }
+.seg button:focus-visible { outline: 2px dashed var(--ink); outline-offset: -3px; }
+.opt-body { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.1rem; }
+.opt-side { max-height: none; overflow: visible; gap: 0.6rem; }
+.opt-where { margin: 0; font-size: 0.88rem; }
+.opt-spec { border-top: 1.2px solid var(--ink); padding-top: 0.4rem; }
+.opt-spec ul { font-size: 0.82rem; }
+.opt-count { grid-template-columns: 5rem 1fr; }
+.plan.is-big { max-height: 330px; }
+.section { max-height: 175px; }
