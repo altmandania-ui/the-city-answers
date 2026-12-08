@@ -9,6 +9,7 @@ export const day = {
   yellow: '#ffe84f', // lemon yellow
   blue: '#a9cfe8',
   green: '#a8cf6e',
+  muted: '#6f6a64', // descriptions and labels, the grey of the Figma frames
   placeholder: '#ece7dc', // grey boxes that stand in for vignettes until they are drawn
   pathLit: '#fab7d9', // night: the squares around the token (same as path by day)
   litInk: '#2b2624', // text on a lit square
@@ -31,6 +32,7 @@ export const night = {
   yellow: '#f2d27a',
   blue: '#8cc3d8',
   green: '#9fc2aa',
+  muted: '#b3ada2',
   placeholder: '#3d4652',
   pathLit: '#f3d99a', // the soft lit squares around the token
   litInk: '#2b2624',

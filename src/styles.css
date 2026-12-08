@@ -2300,121 +2300,143 @@ button {
 .sheet-palette { margin: 0; font-size: 0.85rem; }
 .sheet-palette span { opacity: 0.75; }
 
-/* the shared legend */
-.lgd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: 0.35rem 0.7rem; background: #fff; border: 1.4px solid var(--ink); border-radius: 8px; }
-.lgd-title { margin: 0; font-family: var(--font-display); font-size: 1.15rem; line-height: 1; }
-.lgd-list { display: contents; list-style: none; }
-.lgd-item { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; line-height: 1.2; }
-.lgd-sym { width: 30px; height: 20px; flex: none; }
-.lgd-tag { font: 700 9px var(--font-map, sans-serif); fill: #fff; text-anchor: middle; }
-.lgd-num { font: 700 10px var(--font-map, sans-serif); fill: var(--ink); text-anchor: middle; }
-.lgd-note { flex-basis: 100%; margin: 0; font-size: 0.75rem; opacity: 0.75; }
-.lgd-time { font: 700 10px var(--font-display); fill: var(--accent); text-anchor: middle; }
-.lgd { width: 100%; box-sizing: border-box; justify-self: stretch; align-self: start; }
-.lgd-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; flex: 1 1 0; min-width: 0; }
-.lgd-item { white-space: nowrap; }
-.lgd { font-family: var(--font-map); font-size: 1rem; padding: 0.3rem 0.7rem; } .lgd-item { font-size: 0.82rem; } .lgd-note { font-size: 0.75rem; }
-.lgd { flex: none; }
-.lgd-time { font-size: 13px; }
-.opt-preview .plan.is-big { max-height: 285px; }
-.opt-preview .section { max-height: 160px; }
-.sheet-svg { height: calc(100vh - 355px); }
+/* ---------- one visual system, from the Figma frames ----------
+   Figma ("פרטים · הדמיה"): key-cap titles; one text family in three weights; descriptions in grey;
+   a 2px rule under each intro; the open question in a pale-pink box with an ink border.
+   Three roles look different everywhere:
+     label  – small, grey, bold            (what a group is)
+     choice – plain words, the chosen one with a pink highlighter stroke
+     action – a pill with an ink outline; the main one filled pink */
 
-/* less is more: one quiet legend line, no boxes inside boxes */
-.lgd { background: none; border: 0; border-top: 1px solid rgba(47, 44, 42, 0.25); border-radius: 0; padding: 0.4rem 0 0; gap: 0.2rem 0.9rem; }
-.lgd-title { font-family: var(--font-text); font-size: 0.8rem; font-weight: 700; }
-.lgd-item { font-size: 0.78rem; opacity: 0.85; }
-.opt-preview { grid-template-rows: none; grid-auto-rows: auto; }
-.opt-count-wrap .opt-count { margin-top: 0.4rem; border: 0; padding: 0; background: none; }
-.sheet-palette { margin-top: 0.6rem; font-size: 0.85rem; }
-.sheet-palette summary { cursor: pointer; font-weight: 700; }
-.sheet-palette p { margin: 0.3rem 0 0; }
-.sheet-svg { height: calc(100vh - 320px); }
-
-/* ---------- no boxes: drawings sit on the paper, choices are plain words ----------
-   Borders stay only on things you press (.btn, the board toggle), on the side card,
-   and on the small pop-ups that float over a drawing. */
-
-/* drawings: no frame */
-.map-svg, .sheet-figure, .plan, .section, .iso-item, .iso-big, .catalog-item, .stamp-card,
-.paving-module, .iso-sibling, .opt-verdict-box, .sheet-question, .iso-fact {
-  border: 0;
-  border-radius: 0;
+/* labels */
+.seg-label, .lgd-title, .iso-count, .card-body h3, .map-card .card-body h3, .iso-card .card-body h3, .sheet-card h3 {
+  font-family: var(--font-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0;
+  margin: 0 0 0.3rem;
 }
-.sheet-figure, .iso-item, .iso-big, .catalog-item, .stamp-card { background: none; }
-.iso-item::before, .catalog-item::before { display: none; }
-.iso-item:hover, .iso-item:focus-visible { background: rgba(47, 44, 42, 0.04); }
-.opt-preview { gap: 0.6rem; }
 
-/* the map legend: a rule above it, like the other legends */
-.map-legend-panel { border: 0; border-top: 1px solid rgba(47, 44, 42, 0.25); border-radius: 0; background: none; }
-
-/* tabs, filters, layers, options: words; the chosen one is marked like a highlighter */
+/* choices: tabs, filters, layers, options */
 .map-tabs button, .sheet-tabs button, .opt-items button, .iso-filter button, .direction-filter button,
-.mode-tabs button, .chip, .seg button, .map-chip {
+.mode-tabs button, .chip, .seg button {
+  font-family: var(--font-text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink);
   border: 0;
   border-radius: 0;
   background: none;
-  padding-inline: 0.35rem;
+  padding: 0.15rem 0.3rem;
+  min-height: 0;
+  transform: none;
 }
 .map-tabs button::before, .direction-filter button::before, .mode-tabs button::before, .chip::before { display: none; }
-.seg { border: 0; border-radius: 0; background: none; gap: 0.1rem; overflow: visible; }
-.seg-label { border: 0; background: none; padding-inline: 0 0.3rem; }
-.seg button { border: 0; }
 .map-tabs button[aria-pressed='true'], .sheet-tabs button[aria-pressed='true'], .opt-items button[aria-pressed='true'],
 .iso-filter button[aria-pressed='true'], .direction-filter button[aria-pressed='true'], .mode-tabs button[aria-pressed='true'],
-.chip[aria-pressed='true'], .seg button[aria-pressed='true'] {
+.chip[aria-pressed='true'], .seg button[aria-pressed='true'], .iso-item[aria-pressed='true'] .iso-name {
   background: none;
   font-weight: 700;
   text-decoration: underline;
   text-decoration-color: var(--path);
-  text-decoration-thickness: 0.4em;
-  text-underline-offset: -0.15em;
+  text-decoration-thickness: 0.45em;
+  text-underline-offset: -0.2em;
   text-decoration-skip-ink: none;
 }
 .map-tabs button:hover, .sheet-tabs button:hover, .opt-items button:hover, .iso-filter button:hover,
-.direction-filter button:hover, .mode-tabs button:hover, .chip:hover, .seg button:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-}
-.map-tile { border: 0; border-radius: 0; background: none; } .map-tile:hover, .map-tile[aria-pressed='true'] { background: rgba(47, 44, 42, 0.06); }
+.direction-filter button:hover, .mode-tabs button:hover, .chip:hover, .seg button:hover { color: var(--accent); }
+.seg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.4rem; border: 0; background: none; overflow: visible; }
+.seg-label { padding: 0; margin: 0 0 0 0.4rem; border: 0; background: none; }
+.opt-controls { display: grid; gap: 0.2rem; }
 
-/* ---------- no cubes ----------
-   Titles are plain letters, the side card is a column with a thin rule beside it, buttons have no outline. */
-.key-title { gap: 0.55rem; }
-.key-word { gap: 0; }
-.key-title .key {
-  display: inline;
-  width: auto;
-  height: auto;
-  font-size: 2.5rem;
-  background: none;
-  border: 0;
-  border-radius: 0;
-}
-
-.card {
-  border: 0;
-  border-radius: 0;
-  background: none;
-  border-inline-start: 1px solid rgba(47, 44, 42, 0.25);
-  transform: none;
-}
-.card-station { border: 0; }
-
+/* actions */
 .btn {
-  border: 0;
+  min-height: 2.4rem;
+  padding: 0.3rem 1.1rem;
+  font-family: var(--font-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
   border-radius: 999px;
-  background: rgba(47, 44, 42, 0.06);
   transform: none;
 }
-.btn:hover:not(:disabled) { background: color-mix(in oklab, var(--path) 45%, var(--paper)); }
-.btn-primary { background: var(--path); transform: none; }
-.btn:disabled { background: none; }
+.btn:hover:not(:disabled) { background: color-mix(in oklab, var(--path) 40%, var(--paper)); }
+.btn-primary { background: var(--path); }
+.btn:disabled { opacity: 0.35; }
+.opt-open { width: 100%; }
 
-.board-toggle { border: 0; background: none; }
+/* the day / answer switch: a real switch */
+.board-toggle { border: 1.5px solid var(--ink); background: var(--paper); }
 .board-toggle button[aria-pressed='true'] { outline: 0; }
-/* the chosen catalog item: its name is marked, no grey square behind it */
-.iso-item[aria-pressed='true'], .iso-item:hover, .iso-item:focus-visible { background: none; }
-.iso-item[aria-pressed='true'] .iso-name { text-decoration: underline; text-decoration-color: var(--path); text-decoration-thickness: 0.4em; text-underline-offset: -0.15em; text-decoration-skip-ink: none; }
+
+/* titles: keys, as in Figma */
+.key-title { gap: 0.7rem; }
+.key-word { gap: 0.2rem; }
+
+/* the side card: an open column; its head closes with Figma's 2px rule */
+.card { border: 0; border-radius: 0; background: none; padding: 0.4rem 0.2rem 1rem; transform: none; }
+.card-head { padding-bottom: 0.8rem; border-bottom: 2px solid var(--ink); }
+.card-station { border: 0; }
+.card-body { gap: 1.1rem; }
+
+/* drawings sit on the paper */
+.map-svg, .sheet-figure, .plan, .section, .iso-item, .iso-big, .catalog-item, .stamp-card, .paving-module, .iso-sibling, .iso-fact, .map-tile {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.iso-item::before, .catalog-item::before { display: none; }
+.iso-item { padding: 0.4rem; }
+.iso-item:hover .iso-name { color: var(--accent); }
+.iso-grid { gap: 1.4rem 1rem; }
+.map-tile:hover, .map-tile[aria-pressed='true'] { background: color-mix(in oklab, var(--path) 30%, transparent); }
+
+/* the result of a choice: a pale fill, no outline */
+.opt-verdict-box { border: 0; border-radius: 4px; }
+/* the open question, as drawn in Figma */
+.sheet-question { margin: 0.4rem 0 0.8rem; padding: 0.6rem 0.8rem; background: #f6ddd5; border: 2px solid var(--ink); border-radius: 6px; }
+.sheet-question h3 { color: var(--ink); }
+.sheet-question p { margin: 0; font-weight: 700; }
+.sheet-intro { margin: 0; color: var(--muted); }
+.sheet-palette { margin-top: 0.6rem; font-size: 0.85rem; }
+.sheet-palette summary { cursor: pointer; font-weight: 700; }
+.sheet-palette p { margin: 0.3rem 0 0; }
+
+/* the legend: one quiet line under its drawing */
+.lgd { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; width: 100%; padding: 0.5rem 0 0; font-family: var(--font-text); border-top: 1px solid color-mix(in oklab, var(--ink) 25%, transparent); }
+.lgd-title { margin: 0; }
+.lgd-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; flex: 1 1 0; min-width: 0; }
+.lgd-item { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; line-height: 1.2; white-space: nowrap; }
+.lgd-sym { width: 30px; height: 20px; flex: none; }
+.lgd-tag { font: 700 9px var(--font-text); fill: #fff; text-anchor: middle; }
+.lgd-num { font: 700 10px var(--font-text); fill: var(--ink); text-anchor: middle; }
+.lgd-time { font: 700 13px var(--font-display); fill: var(--accent); text-anchor: middle; }
+.lgd-note { flex-basis: 100%; margin: 0; font-size: 0.75rem; color: var(--muted); }
+.map-legend-panel { border: 0; border-top: 1px solid color-mix(in oklab, var(--ink) 25%, transparent); border-radius: 0; background: none; }
+
+/* sizes that were set several times above, settled here */
+.opt-preview { gap: 0.6rem; grid-template-rows: none; grid-auto-rows: auto; }
+.opt-preview .plan.is-big { max-height: 285px; }
+.opt-preview .section { max-height: 160px; }
+.opt-count-wrap .opt-count { margin-top: 0.4rem; border: 0; padding: 0; background: none; }
+.sheet-svg { height: calc(100vh - 330px); }
+
+/* history: the ribbon runs above the milestones, the text hangs under it */
+.stamps { padding-top: 150px; }
+.stamp-card { transform: none; padding: 0.2rem 0.4rem; }
+.stamp:nth-child(3n + 1) .stamp-card, .stamp:nth-child(3n + 2) .stamp-card { transform: none; }
+
+/* the highlighter reads in day, night and Shabbat alike */
+.map-tabs button[aria-pressed='true'], .sheet-tabs button[aria-pressed='true'], .opt-items button[aria-pressed='true'],
+.iso-filter button[aria-pressed='true'], .direction-filter button[aria-pressed='true'], .mode-tabs button[aria-pressed='true'],
+.chip[aria-pressed='true'], .seg button[aria-pressed='true'], .iso-item[aria-pressed='true'] .iso-name {
+  text-decoration-color: color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+/* the map legend's title is a label, like every legend */
+.legend-bar h3 { font-family: var(--font-text); font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.legend-min { font-family: var(--font-text); font-size: 0.75rem; color: var(--muted); }
