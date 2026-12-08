@@ -1,45 +1,83 @@
-// The sidewalk's paving: the kinds of sidewalk common in Israeli streets, to choose from in the design options.
-// The first, interlocking stone in running bond, is the existing paving ("ריצוף אבן משתלבת קיים", חתך א־א in Figma);
-// the others are there to compare. Each has a close-up scan of the real material (public/materials, CC0) for its
-// button and magnifier, and a hand-drawn pattern (in metres) for the plan.
+// The sidewalk's paving, chosen in two steps: the kind of sidewalk (common in Israeli streets), then its pattern.
+// The patterns are the ones on Dania's reference sheet of paver patterns (8.12.2026), each under the kind it is laid in.
+// The existing paving is interlocking stone in running bond ("ריצוף אבן משתלבת קיים", חתך א־א in Figma).
+// Each kind has a close-up scan of the real material (public/materials, CC0); each pattern is drawn by hand, in metres.
 
-export type Paving = 'bond' | 'herring' | 'tile' | 'stone' | 'concrete' | 'asphalt'
+export type Kind = 'bond' | 'tile' | 'stone' | 'concrete' | 'asphalt'
+export type Pattern =
+  | 'running' | 'herring' | 'basket' | 'mock' | 'pinwheel' | 'stacked'
+  | 'square' | 'diamond' | 'fish'
+  | 'ashlar' | 'cobble' | 'flag'
+  | 'poured' | 'asphalt'
 
-export const PAVINGS: { id: Paving; label: string; src: string }[] = [
-  { id: 'bond', label: 'אבן משתלבת', src: 'materials/pave-bond.jpg' },
-  { id: 'herring', label: 'משתלבת באדרה', src: 'materials/pave-herring.jpg' },
-  { id: 'tile', label: 'אריחי בטון', src: 'materials/pave-tile.jpg' },
-  { id: 'stone', label: 'אבן טבעית', src: 'materials/pave-stone.jpg' },
-  { id: 'concrete', label: 'בטון יצוק', src: 'materials/pave-concrete.jpg' },
-  { id: 'asphalt', label: 'אספלט', src: 'materials/pave-asphalt.jpg' },
+export const KINDS: { id: Kind; label: string; src: string; patterns: Pattern[] }[] = [
+  { id: 'bond', label: 'אבן משתלבת', src: 'materials/pave-bond.jpg', patterns: ['running', 'herring', 'basket', 'mock', 'pinwheel', 'stacked'] },
+  { id: 'tile', label: 'אריחי בטון', src: 'materials/pave-tile.jpg', patterns: ['square', 'diamond', 'fish'] },
+  { id: 'stone', label: 'אבן טבעית', src: 'materials/pave-stone.jpg', patterns: ['ashlar', 'cobble', 'flag'] },
+  { id: 'concrete', label: 'בטון יצוק', src: 'materials/pave-concrete.jpg', patterns: ['poured'] },
+  { id: 'asphalt', label: 'אספלט', src: 'materials/pave-asphalt.jpg', patterns: ['asphalt'] },
 ]
 
-/** the plan's patterns for the kinds that the street drawing does not already have (it has stone, concrete and asphalt) */
+/** the patterns' names, from the reference sheet */
+export const PATTERN_LABEL: Record<Pattern, string> = {
+  running: 'שורות מוסטות',
+  herring: 'אדרה',
+  basket: 'קליעה',
+  mock: 'קליעה באלכסון',
+  pinwheel: 'סחרחרה',
+  stacked: 'שורות ישרות',
+  square: 'מרובעים',
+  diamond: 'מתומנים',
+  fish: 'קשקשי דג',
+  ashlar: 'לוחות אבן',
+  cobble: 'אבנים קטנות',
+  flag: 'אבן שבורה',
+  poured: 'יציקה',
+  asphalt: 'אספלט',
+}
+
+const PAVER = '#ddd3c1'
+const GREY = '#d6d3cc'
+const SAND = '#e8dcc2'
+
+/** every pattern as an SVG pattern in metres: `${id}-p-${pattern}` */
 export function PavingPatterns({ id }: { id: string }) {
   const j = { fill: 'none', stroke: 'var(--ink)', strokeOpacity: 0.4, strokeWidth: 0.012 }
+  const P = ({ name, w, h, fill, d, rot }: { name: Pattern; w: number; h: number; fill: string; d: string; rot?: number }) => (
+    <pattern id={`${id}-p-${name}`} width={w} height={h} patternUnits="userSpaceOnUse" patternTransform={rot ? `rotate(${rot})` : undefined}>
+      <rect width={w} height={h} fill={fill} />
+      <path d={d} {...j} />
+    </pattern>
+  )
   return (
     <>
-      {/* herringbone: 20×10 pavers at 45°, in a zigzag */}
-      <pattern id={`${id}-herring`} width={0.3} height={0.3} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width={0.3} height={0.3} fill="#d9d6d0" />
-        <path d="M 0 0 H 0.2 V 0.1 H 0 Z M 0.2 0 V 0.2 H 0.3 V 0 M 0 0.1 V 0.3 H 0.1 V 0.1 M 0.1 0.2 H 0.3 V 0.3" {...j} />
-      </pattern>
-      {/* concrete tiles 40×40 with grooves */}
-      <pattern id={`${id}-tile`} width={0.4} height={0.4} patternUnits="userSpaceOnUse">
-        <rect width={0.4} height={0.4} fill="#d4d1c9" />
-        <path d="M 0 0 H 0.4 M 0 0 V 0.4" {...j} strokeWidth={0.016} />
-        <path d="M 0.1 0.05 V 0.35 M 0.2 0.05 V 0.35 M 0.3 0.05 V 0.35" {...j} strokeOpacity={0.18} />
-      </pattern>
-      {/* natural stone: cream limestone slabs in courses of different lengths */}
-      <pattern id={`${id}-natstone`} width={1.2} height={0.6} patternUnits="userSpaceOnUse">
-        <rect width={1.2} height={0.6} fill="#e8dcc2" />
-        <rect x={0.4} y={0} width={0.4} height={0.3} fill="#e2d3b6" />
-        <rect x={0} y={0.3} width={0.6} height={0.3} fill="#ede3cd" />
-        <path d="M 0 0 H 1.2 M 0 0.3 H 1.2 M 0.4 0 V 0.3 M 0.8 0 V 0.3 M 0.6 0.3 V 0.6 M 0.25 0.3 V 0.6 M 0.95 0.3 V 0.6" {...j} />
-      </pattern>
+      <P name="running" w={0.4} h={0.2} fill={PAVER} d="M 0 0 H 0.4 M 0 0.1 H 0.4 M 0 0 V 0.1 M 0.2 0 V 0.1 M 0.1 0.1 V 0.2 M 0.3 0.1 V 0.2" />
+      <P name="herring" w={0.3} h={0.3} fill={PAVER} rot={45} d="M 0 0 H 0.2 V 0.1 H 0 Z M 0.2 0 V 0.2 H 0.3 V 0 M 0 0.1 V 0.3 H 0.1 V 0.1 M 0.1 0.2 H 0.3 V 0.3" />
+      <P name="basket" w={0.4} h={0.4} fill={PAVER} d="M 0 0 H 0.4 V 0.4 H 0 Z M 0 0.1 H 0.2 M 0 0.2 H 0.4 M 0.2 0 V 0.4 M 0.3 0 V 0.2 M 0.1 0.2 V 0.4 M 0.2 0.3 H 0.4" />
+      <P name="mock" w={0.4} h={0.4} fill={PAVER} rot={45} d="M 0 0 H 0.4 V 0.4 H 0 Z M 0 0.1 H 0.2 M 0 0.2 H 0.4 M 0.2 0 V 0.4 M 0.3 0 V 0.2 M 0.1 0.2 V 0.4 M 0.2 0.3 H 0.4" />
+      <P name="pinwheel" w={0.3} h={0.3} fill={PAVER} d="M 0 0 H 0.3 V 0.3 H 0 Z M 0 0.1 H 0.2 M 0.2 0 V 0.2 M 0.1 0.2 H 0.3 M 0.1 0.1 V 0.3" />
+      <P name="stacked" w={0.1} h={0.2} fill={PAVER} d="M 0 0 H 0.1 M 0 0 V 0.2" />
+      <P name="square" w={0.4} h={0.4} fill={GREY} d="M 0 0 H 0.4 M 0 0 V 0.4" />
+      <P name="diamond" w={0.3} h={0.3} fill={GREY} d="M 0.06 0 H 0.24 L 0.3 0.06 V 0.24 L 0.24 0.3 H 0.06 L 0 0.24 V 0.06 Z" />
+      <P name="fish" w={0.6} h={0.3} fill={GREY} d="M 0 0.3 A 0.3 0.3 0 0 1 0.6 0.3 M -0.3 0.15 A 0.3 0.3 0 0 1 0.3 0.15 M 0.3 0.15 A 0.3 0.3 0 0 1 0.9 0.15" />
+      <P name="ashlar" w={0.9} h={0.6} fill={SAND} d="M 0 0 H 0.9 V 0.6 H 0 Z M 0.6 0 V 0.6 M 0 0.3 H 0.6 M 0.3 0 V 0.3 M 0.15 0.3 V 0.6 M 0.6 0.45 H 0.9 M 0.75 0 V 0.45 M 0.3 0.45 H 0.6" />
+      <P name="cobble" w={0.48} h={0.24} fill={SAND} d="M 0.01 0.01 h 0.1 v 0.1 h -0.1 Z M 0.13 0.01 h 0.13 v 0.1 h -0.13 Z M 0.28 0.01 h 0.08 v 0.1 h -0.08 Z M 0.38 0.01 h 0.09 v 0.1 h -0.09 Z M 0.01 0.13 h 0.07 v 0.1 h -0.07 Z M 0.1 0.13 h 0.11 v 0.1 h -0.11 Z M 0.23 0.13 h 0.13 v 0.1 h -0.13 Z M 0.38 0.13 h 0.09 v 0.1 h -0.09 Z" />
+      <P name="flag" w={0.9} h={0.7} fill={SAND} d="M 0 0 L 0.35 0.05 L 0.5 0 M 0.35 0.05 L 0.3 0.35 L 0 0.3 M 0.3 0.35 L 0.55 0.4 L 0.62 0.12 L 0.35 0.05 M 0.62 0.12 L 0.9 0.05 M 0.55 0.4 L 0.9 0.42 M 0.55 0.4 L 0.45 0.7 M 0.3 0.35 L 0.12 0.7 M 0 0.3 L 0 0.7" />
+      <P name="poured" w={1.5} h={1.5} fill="#e6e0d4" d="M 0 0 H 1.5 M 0 0 V 1.5" />
+      <P name="asphalt" w={0.5} h={0.5} fill="#a39d95" d="M 0.1 0.2 h 0.01 M 0.35 0.1 h 0.01 M 0.4 0.38 h 0.01 M 0.2 0.42 h 0.01" />
     </>
   )
 }
 
-/** which pattern of the plan draws each kind */
-export const PAVING_FILL: Record<Paving, string> = { bond: 'stone', herring: 'herring', tile: 'tile', stone: 'natstone', concrete: 'concrete', asphalt: 'asphalt' }
+/** a small round sample of a pattern, about 1 m across */
+export function PatternSwatch({ pattern }: { pattern: Pattern }) {
+  const id = `sw-${pattern}`
+  return (
+    <svg viewBox="0 0 1 1" aria-hidden="true">
+      <defs>
+        <PavingPatterns id={id} />
+      </defs>
+      <rect width={1} height={1} fill={`url(#${id}-p-${pattern})`} />
+    </svg>
+  )
+}

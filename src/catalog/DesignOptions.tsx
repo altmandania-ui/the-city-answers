@@ -7,14 +7,13 @@
 import { useId, useRef, useState } from 'react'
 import { type CatalogItem } from './catalogData'
 import { STREET } from './designSpecs'
-import { itemMaterials } from './itemMaterials'
 import { RULES, TREE_PIT, sources } from './streetRules'
-import { PAVINGS, PAVING_FILL, PavingPatterns, type Paving } from './pavings'
+import { KINDS, PATTERN_LABEL, PatternSwatch, PavingPatterns, type Kind, type Pattern } from './pavings'
 import { Swatch } from './Swatch'
 import type { Photo } from './itemMaterials'
 
 type Place = 'fence' | 'curb'
-type Choice = { width: number; trees: boolean; place: Place; paving: Paving }
+type Choice = { width: number; trees: boolean; place: Place; paving: Kind; pattern: Pattern }
 
 const PLACES: { id: Place; label: string }[] = [
   { id: 'fence', label: 'ליד הגדר' },
@@ -168,7 +167,7 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
         </g>
         <line x1={0} y1={0} x2={L} y2={0} {...ink} strokeWidth={2.4} />
         {/* the stones of the sidewalk */}
-        <rect x={0} y={0} width={L} height={S} fill={`url(#${id}-${PAVING_FILL[c.paving]})`} {...hit('paving')} />
+        <rect x={0} y={0} width={L} height={S} fill={`url(#${id}-p-${c.pattern})`} {...hit('paving')} />
         {c.trees &&
           [0.4, 4.6, 8.8, 13, 17.2].map((x) => (
             <g key={x} {...hit('tree')}>
@@ -245,7 +244,7 @@ function Plan({ c, name, spot, big = false, onSpot, active }: { c: Choice; name:
 /** real photos of the street's materials (Wikimedia Commons, free licences; credits in public/materials/CREDITS.md) */
 const PHOTO = (what: SpotId, c: Choice): Photo | null =>
   ({
-    paving: { src: PAVINGS.find((p) => p.id === c.paving)!.src },
+    paving: { src: KINDS.find((p) => p.id === c.paving)!.src },
     extension: { src: 'materials/pave-concrete.jpg' },
     curb: { src: 'materials/curb.jpg' },
     road: { src: 'materials/road.jpg' },
@@ -254,10 +253,8 @@ const PHOTO = (what: SpotId, c: Choice): Photo | null =>
 /** the material's name: the Figma file's own words, only the name */
 const matName = (what: SpotId, item: CatalogItem, c: Choice = defaultChoice) => {
   const base = STREET.base.split(' · ') // [חומרי בסיס, ריצוף אבן משתלבת קיים, אבן שפה מבטון טרומי, הרחבות המדרכה ביציקת בטון באותו גוון]
-  return { paving: c.paving === 'bond' ? base[1] : PAVINGS.find((p) => p.id === c.paving)!.label, curb: base[2], extension: base[3], tree: `בור עץ ${m(TREE_PIT)}`, front: 'חזית בניין / גדר', road: 'נתיב', detail: item.name }[what]
+  return { paving: c.paving === 'bond' && c.pattern === 'running' ? base[1] : `${KINDS.find((p) => p.id === c.paving)!.label} · ${PATTERN_LABEL[c.pattern]}`, curb: base[2], extension: base[3], tree: `בור עץ ${m(TREE_PIT)}`, front: 'חזית בניין / גדר', road: 'נתיב', detail: item.name }[what]
 }
-/** the parts that have a material to show, in the order of the street from the building to the road */
-const MENU: SpotId[] = ['tree', 'extension', 'curb', 'road']
 
 type LensData = { name: string; photo: Photo | null; drawing?: string }
 const streetLens = (what: SpotId, item: CatalogItem, c: Choice): LensData =>
@@ -336,7 +333,7 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
 
 
 export type { Choice }
-export const defaultChoice: Choice = { width: STREET.sidewalk, trees: false, place: 'fence', paving: 'bond' }
+export const defaultChoice: Choice = { width: STREET.sidewalk, trees: false, place: 'fence', paving: 'bond', pattern: 'running' }
 
 /** the choices, in as few words as possible, on one line above the drawings they change */
 const SHORT_WIDTHS: { w: number; label: string; title: string }[] = [
@@ -346,101 +343,16 @@ const SHORT_WIDTHS: { w: number; label: string; title: string }[] = [
 ]
 
 /** the drawings of the design options: choices on top, then the plan and the section at one width, and their legend */
-export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice; set: (p: Partial<Choice>) => void }) {
+export function OptionsDrawing({ item, c }: { item: CatalogItem; c: Choice; set?: (p: Partial<Choice>) => void }) {
   const { spot } = SPOT[item.n]
   const wrap = useRef<HTMLDivElement>(null)
   const [lens, setLens] = useState<{ what: SpotId; key: string; d: LensData; x: number; y: number } | null>(null)
-  const mats = itemMaterials(item.n)
-  const g = layout(c, spot)
-  /** where a part sits on the drawing, in pixels: the middle of its band */
-  const at = (what: SpotId) => {
-    const b = wrap.current!.getBoundingClientRect()
-    const H = STREET.front + g.curb + ROAD
-    const ym = { front: -STREET.front / 2, paving: g.walk[0] + 0.4, tree: c.width - TREE_PIT / 2, extension: c.width + g.ext / 2, curb: g.curb - 0.07, road: g.curb + ROAD / 2, detail: 0 }[what]
-    const xm = what === 'tree' ? 13 + TREE_PIT / 2 : 10
-    return { x: (xm / L) * b.width, y: ((ym + STREET.front) / H) * b.height }
-  }
-  /** the item itself on the drawing: the middle of its drawn mark */
-  const atItem = () => {
-    const b = wrap.current!.getBoundingClientRect()
-    const r = wrap.current!.querySelector('[data-spot="detail"]')?.getBoundingClientRect()
-    return r && r.width ? { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top } : { x: b.width / 2, y: b.height / 2 }
-  }
   const show = (what: SpotId, p: { x: number; y: number }, d: LensData = streetLens(what, item, c), key: string = what) => {
     const b = wrap.current!.getBoundingClientRect()
     setLens({ what, key, d, x: Math.max(100, Math.min(b.width - 100, p.x)), y: Math.max(95, Math.min(b.height - 95, p.y)) })
   }
   return (
     <div className="opt-preview">
-      {/* the choices are little drawings: a strip of sidewalk at its real width, and a tree that is planted or not */}
-      <div className="opt-bar">
-        <div className="opt-pick" role="group" aria-label="רוחב המדרכה">
-          {SHORT_WIDTHS.map((o) => (
-            <button key={o.w} type="button" className="opt-swatch" title={o.title} aria-label={`מדרכה ${m(o.w)}`} aria-pressed={c.width === o.w} onClick={() => set({ width: o.w })}>
-              <svg viewBox="0 0 5 5" aria-hidden="true">
-                <rect x={0} y={0} width={5} height={o.w} fill={STONE} />
-                <rect x={0} y={o.w} width={5} height={5 - o.w} fill={ASPHALT} />
-                <circle cx={2.1} cy={o.w / 2} r={0.3} fill="#f2c94c" />
-                <circle cx={2.9} cy={o.w / 2} r={0.4} fill="#7fb3d5" />
-              </svg>
-              <span>{o.w.toFixed(1)}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="opt-swatch opt-tree" title={`עצים בשפת המדרכה (בור ${m(TREE_PIT)})`} aria-label="עצים" aria-pressed={c.trees} onClick={() => set({ trees: !c.trees })}>
-          <svg viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true">
-            <Canopy cx={0} cy={0} r={1} w={0.03} />
-          </svg>
-          <span>עצים</span>
-        </button>
-        <div className="opt-pick opt-pavings" role="group" aria-label="סוג המדרכה">
-          {PAVINGS.map((pv) => (
-            <button key={pv.id} type="button" className="opt-swatch opt-paving" title={pv.label} aria-label={pv.label} aria-pressed={c.paving === pv.id} onClick={() => set({ paving: pv.id })}>
-              <span className="mat-circle">
-                <Swatch p={{ src: pv.src }} />
-              </span>
-              <span>{pv.label}</span>
-            </button>
-          ))}
-        </div>
-        {spot === 'open' && (
-          <div className="opt-pick" role="group" aria-label="איפה הפרט (לא נקבע)">
-            {PLACES.map((o) => (
-              <button key={o.id} type="button" className="opt-word" aria-pressed={c.place === o.id} onClick={() => set({ place: o.id })}>
-                {o.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="opt-bar opt-mats-row">
-        <div className="opt-pick opt-materials" role="group" aria-label="החומרים">
-          {MENU.filter((w) => w !== 'tree' || c.trees).map((w) => (
-            <button key={w} type="button" className="opt-swatch opt-mat" title={matName(w, item, c)} aria-label={matName(w, item, c)} aria-pressed={lens?.key === w} onClick={() => (lens?.key === w ? setLens(null) : show(w, at(w)))}>
-              <span className="mat-circle">
-                <Swatch p={PHOTO(w, c)!} />
-              </span>
-            </button>
-          ))}
-          {mats.map((mt, i) => (
-            <button
-              key={'m' + i}
-              type="button"
-              className="opt-swatch opt-mat is-item"
-              title={mt.name}
-              aria-label={mt.name}
-              aria-pressed={lens?.key === 'm' + i}
-              onClick={() =>
-                lens?.key === 'm' + i ? setLens(null) : show('detail', atItem(), { name: mt.name, photo: mt.photo }, 'm' + i)
-              }
-            >
-              <span className="mat-circle">
-                <Swatch p={mt.photo} />
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
       <div className="plan-wrap" ref={wrap} onClick={() => setLens(null)}>
         <Plan
           c={c}
@@ -456,6 +368,89 @@ export function OptionsDrawing({ item, c, set }: { item: CatalogItem; c: Choice;
         {lens && <Lens d={lens.d} x={lens.x} y={lens.y} />}
       </div>
       <Section c={c} item={item} spot={spot} />
+      <div className="opt-result">
+        <OptionsSide item={item} c={c} />
+      </div>
+    </div>
+  )
+}
+
+
+/** the choices, beside the drawings they change: each group under one word */
+export function OptionsChoices({ item, c, set }: { item: CatalogItem; c: Choice; set: (p: Partial<Choice>) => void }) {
+  const { spot } = SPOT[item.n]
+  return (
+    <div className="opt-choices">
+      {/* the choices, each group under one word: the width, the trees, the kind of paving and its pattern */}
+      <div className="opt-bar">
+        <div className="opt-group">
+          <span className="opt-group-name">רוחב</span>
+          <div className="opt-pick" role="group" aria-label="רוחב המדרכה">
+            {SHORT_WIDTHS.map((o) => (
+              <button key={o.w} type="button" className="opt-swatch" title={o.title} aria-label={`מדרכה ${m(o.w)}`} aria-pressed={c.width === o.w} onClick={() => set({ width: o.w })}>
+                <svg viewBox="0 0 5 5" aria-hidden="true">
+                  <rect x={0} y={0} width={5} height={o.w} fill={STONE} />
+                  <rect x={0} y={o.w} width={5} height={5 - o.w} fill={ASPHALT} />
+                  <circle cx={2.1} cy={o.w / 2} r={0.3} fill="#f2c94c" />
+                  <circle cx={2.9} cy={o.w / 2} r={0.4} fill="#7fb3d5" />
+                </svg>
+                <span>{o.w.toFixed(1)} מ׳</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="opt-group">
+          <span className="opt-group-name">עצים</span>
+          <button type="button" className="opt-swatch opt-tree" title={`בור עץ ${m(TREE_PIT)}`} aria-label="עצים" aria-pressed={c.trees} onClick={() => set({ trees: !c.trees })}>
+            <svg viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true">
+              <Canopy cx={0} cy={0} r={1} w={0.03} />
+            </svg>
+            <span>{c.trees ? 'יש' : 'אין'}</span>
+          </button>
+        </div>
+        <div className="opt-group">
+          <span className="opt-group-name">ריצוף</span>
+          <div className="opt-pick" role="group" aria-label="סוג המדרכה">
+            {KINDS.map((k) => (
+              <button key={k.id} type="button" className="opt-swatch" title={k.label} aria-label={k.label} aria-pressed={c.paving === k.id} onClick={() => set({ paving: k.id, pattern: k.patterns[0] })}>
+                <span className="mat-circle">
+                  <Swatch p={{ src: k.src }} />
+                </span>
+                <span>{k.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {spot === 'open' && (
+          <div className="opt-group">
+            <span className="opt-group-name">איפה הפרט</span>
+            <div className="opt-pick" role="group" aria-label="איפה הפרט (לא נקבע)">
+              {PLACES.map((o) => (
+                <button key={o.id} type="button" className="opt-word" aria-pressed={c.place === o.id} onClick={() => set({ place: o.id })}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      {KINDS.find((k) => k.id === c.paving)!.patterns.length > 1 && (
+        <div className="opt-bar">
+          <div className="opt-group">
+            <span className="opt-group-name">דוגמה</span>
+            <div className="opt-pick" role="group" aria-label="דוגמת הריצוף">
+              {KINDS.find((k) => k.id === c.paving)!.patterns.map((pt) => (
+                <button key={pt} type="button" className="opt-swatch" title={PATTERN_LABEL[pt]} aria-label={PATTERN_LABEL[pt]} aria-pressed={c.pattern === pt} onClick={() => set({ pattern: pt })}>
+                  <span className="mat-circle">
+                    <PatternSwatch pattern={pt} />
+                  </span>
+                  <span>{PATTERN_LABEL[pt]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

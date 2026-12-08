@@ -2805,3 +2805,31 @@ b, strong, th { font-weight: 500; }
 .item-mats li .mat-circle { width: 4.2rem; height: 4.2rem; filter: saturate(0.25); transition: filter 0.15s; }
 .item-mats li button:hover .mat-circle, .item-mats li button[aria-pressed='true'] .mat-circle { filter: none; }
 .item-mat-big .mat-circle { width: 7rem; height: 7rem; }
+
+/* ---------- choices in named groups ---------- */
+.opt-bar { gap: 0.6rem 2rem; align-items: start; }
+.opt-group { display: grid; gap: 0.35rem; justify-items: start; }
+.opt-group-name { font-size: 0.85rem; font-weight: 500; color: var(--ink); }
+.opt-group .opt-pick { gap: 0.7rem; }
+.opt-swatch > span:last-child { font-size: 0.75rem; white-space: nowrap; }
+.opt-swatch .mat-circle, .opt-swatch > svg { width: 2.6rem; height: 2.6rem; border-radius: 50%; }
+/* the choices in the left column, one group under another */
+.opt-choices { display: grid; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+.opt-choices .opt-bar { display: grid; gap: 1rem; }
+.opt-choices .opt-pick { flex-wrap: wrap; row-gap: 0.6rem; }
+.item-side:has(.opt-choices) .opt-big-num { font-size: 2.4rem; }
+.item-side:has(.opt-choices) .opt-scale { gap: 0.45rem; }
+/* the result under the drawings: the free width big, the four rules beside it */
+.opt-result { display: grid; grid-template-columns: auto 1fr; gap: 2.5rem; align-items: center; padding-top: 0.6rem; border-top: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+.opt-result .opt-big-num { font-size: 2.6rem; }
+.opt-result .opt-scale { grid-template-columns: repeat(2, 1fr); column-gap: 2rem; margin: 0; }
+.opt-result .opt-scale::before { display: none; }
+.opt-choices { border-bottom: 0; }
+.opt-choices .opt-bar { gap: 0.9rem; }
+.opt-choices .opt-pick { gap: 0.5rem 0.4rem; }
+.opt-choices .opt-swatch { width: 4rem; }
+.opt-choices .opt-swatch > span:last-child { white-space: normal; text-align: center; line-height: 1.2; }
+.opt-choices .opt-group-row { display: flex; gap: 2rem; }
+.opt-choices > .opt-bar:first-child { grid-template-columns: auto 1fr; column-gap: 2rem; }
+.opt-choices > .opt-bar:first-child > .opt-group:nth-child(n + 3) { grid-column: 1 / -1; }
+.opt-choices .opt-pick { align-items: start; } .opt-choices .opt-swatch { align-content: start; }

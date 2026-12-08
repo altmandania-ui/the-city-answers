@@ -7,7 +7,7 @@ import { catalogItems, isGateItem } from './catalogData'
 import { itemNote, itemSrc, placesOnMap } from './IsoCatalog'
 import { itemMaterials } from './itemMaterials'
 import { Swatch } from './Swatch'
-import { defaultChoice, OptionsDrawing, OptionsSide, type Choice } from './DesignOptions'
+import { defaultChoice, OptionsChoices, OptionsDrawing, type Choice } from './DesignOptions'
 import { DetailSheet } from '../details/DetailSheet'
 import { detailsSheet } from '../details/detailsData'
 import { vignettesSheet } from '../details/vignettesData'
@@ -157,7 +157,11 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
           {shown === 'drawing' && big === 'sheet' && detailsSheet.missingMarks.length > 0 && (
             <p className="item-missing">חסר בפיגמה: פריט {detailsSheet.missingMarks.join(', ')}</p>
           )}
-          {shown === 'options' && <OptionsSide item={item} c={c} />}
+          {shown === 'options' && (
+            <>
+              <OptionsChoices item={item} c={c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />
+            </>
+          )}
 
           {shown !== 'options' && (
             <>
