@@ -148,7 +148,7 @@ function MapLegend({ show, setShow }: { show: Show; setShow: (s: Show) => void }
               </button>
             </li>
           </ul>
-          <p className="legend-note">לחיצה על סמל מסומן מסתירה או מציגה אותו במפה.</p>
+          
         </>
       )}
     </section>
@@ -377,7 +377,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         </foreignObject>
       </svg>
       <MapLegend show={show} setShow={setShow} />
-      <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על תווית מקרבת אליה.</p>
+      <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על תווית מקרבת אליה, ולחיצה על סמל במקרא מסתירה או מציגה אותו.</p>
     </div>
   )
 }

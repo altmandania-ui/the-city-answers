@@ -2047,3 +2047,21 @@ button {
 .opt-note { margin: 0; font-size: 0.78rem; opacity: 0.75; }
 .catalog-main, .design-options, .opt-rows, .opt-row { min-width: 0; }
 .design-options { overflow: hidden; }
+
+/* the legend sits in a strip under the map, so it never covers the drawing */
+.map-svg { height: calc(100vh - 300px); }
+.map-legend-panel {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-top: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.map-legend-panel .legend-bar { flex: none; flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+.map-legend-panel .legend-list { margin: 0; display: flex; flex-wrap: wrap; gap: 0.1rem 0.4rem; }
+.map-legend-panel .legend-item { width: auto; font-size: 0.8rem; padding: 0.05rem 0.2rem; }
+.map-legend-panel .swatch { width: 1.9rem; height: 1rem; }
+.map-legend-panel .legend-note { display: none; }
