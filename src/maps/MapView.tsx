@@ -155,6 +155,28 @@ function MapLegend({ show, setShow }: { show: Show; setShow: (s: Show) => void }
   )
 }
 
+/** The map drawing itself. A vector map is drawn right into the page, so it stays sharp at any zoom. */
+const artCache = new Map<string, string>()
+function MapArt({ src, w, h }: { src: string; w: number; h: number }) {
+  const [inner, setInner] = useState<string | null>(artCache.get(src) ?? null)
+  useEffect(() => {
+    if (!src.endsWith('.svg') || artCache.has(src)) return
+    let live = true
+    fetch(src)
+      .then((r) => r.text())
+      .then((t) => {
+        const body = t.slice(t.indexOf('>', t.indexOf('<svg')) + 1, t.lastIndexOf('</svg>'))
+        artCache.set(src, body)
+        if (live) setInner(body)
+      })
+    return () => {
+      live = false
+    }
+  }, [src])
+  if (!src.endsWith('.svg')) return <image href={src} x={0} y={0} width={w} height={h} />
+  return inner ? <g className="map-art" fill="none" dangerouslySetInnerHTML={{ __html: inner }} /> : <rect width={w} height={h} fill="#fbfaf6" />
+}
+
 type SvgProps = {
   frame: MapFrame
   picked: number | null
@@ -185,7 +207,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
   const clamp = useCallback(
     (b: Box): Box => {
       // the closest zoom: one pixel of the map image per pixel on screen, so the picture is never stretched and blurred
-      const minW = Math.min(maxW, boxW / (frame.imageScale ?? 1))
+      // a vector map stays sharp: stop at about a street's width across (1100 map units), close enough to see windows and people
+      const minW = Math.min(maxW, frame.image.endsWith('.svg') ? 1100 : boxW / (frame.imageScale ?? 1))
       const w = Math.min(maxW, Math.max(minW, b.w))
       const h = w / aspect
       const lim = (v: number, size: number, total: number) => (size >= total ? (total - size) / 2 : Math.min(total - size, Math.max(0, v)))
@@ -337,7 +360,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
           flyZoom(e.shiftKey ? 2 : 1 / 2, p.x, p.y)
         }}
       >
-        <image href={`${import.meta.env.BASE_URL}${frame.image}`} x={0} y={0} width={frame.w} height={frame.h} />
+        <MapArt src={`${import.meta.env.BASE_URL}${frame.image}`} w={frame.w} h={frame.h} />
 
         <g className="map-streets" aria-hidden="true">
           {frame.streets.map((s) => (
@@ -410,12 +433,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
             ))}
           </g>
         )}
-
-
-        <foreignObject x={frame.footnote.x} y={frame.footnote.y} width={frame.footnote.w} height={60} aria-hidden="true">
-          <div className="map-footnote">{frame.footnote.text}</div>
-        </foreignObject>
       </svg>
+      <p className="map-credit">{frame.footnote.text}</p>
       <MapLegend show={show} setShow={setShow} />
       <p className="map-hint">גלגלת או + ו־− לקירוב, גרירה להזזה. לחיצה על תווית מקרבת אליה, ולחיצה על סמל במקרא מסתירה או מציגה אותו.</p>
     </div>

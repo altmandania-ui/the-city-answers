@@ -2065,3 +2065,20 @@ button {
 .map-legend-panel .legend-item { width: auto; font-size: 0.8rem; padding: 0.05rem 0.2rem; }
 .map-legend-panel .swatch { width: 1.9rem; height: 1rem; }
 .map-legend-panel .legend-note { display: none; }
+/* the map's credit line stays in the corner, like on a real map */
+.map-frame { position: relative; }
+.map-credit {
+  position: absolute;
+  inset-inline: 0.6rem;
+  top: calc(100vh - 300px - 1.5rem);
+  margin: 0;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: var(--ink);
+  background: color-mix(in srgb, #fbfaf6 85%, transparent);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
