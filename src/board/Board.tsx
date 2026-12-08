@@ -96,7 +96,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   const [hover, setHover] = useState<number | null>(null)
   const [open, setOpen] = useState(false)
   const isOpen = open && !!more
-  const focus = isOpen ? current : hover
+  const focus = isOpen ? current : hover ?? current
   // the square that was clicked opens when the child gets there
   const [want, setWant] = useState<number | null>(null)
   useEffect(() => {
@@ -129,7 +129,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   const riso = grain.opacity > 0 ? `url(#riso-${layout.name})` : undefined
   const shift = (k: keyof typeof misregistration) => `translate(${misregistration[k][0]} ${misregistration[k][1]})`
   const token = placed.cells[current]
-  const tokenSize = layout.name === 'wide' ? 64 : 58
+  const tokenSize = layout.name === 'wide' ? 92 : 72
   // the token stands on the upper edge of its square, so the square's text stays readable
   const tokenAt = token
     ? (() => {
@@ -148,7 +148,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
 
   return (
     <svg
-      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}${focus !== null ? ' has-focus' : ''}`}
+      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}${isOpen ? ' has-focus' : ''}`}
       style={layerColour ? { ['--lc' as string]: layerColour } : undefined}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       role="group"
@@ -249,9 +249,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                       )}
                       {text && <span className="visually-hidden">: </span>}
                       {text && (
-                        <span className="cell-text" style={{ fontSize: fs }}>
-                          {text}
-                        </span>
+                        <span className="visually-hidden">{text}</span>
                       )}
                       {/* pictures instead of words: a back arrow where today sends the child back, the layer colours where the city answers */}
                       {board === 'today' && cell.kind === 'square' && cell.penalty && (
@@ -376,16 +374,17 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         const st = c.kind === 'walk' ? null : stationById.get(c.stationId)
         const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' && board === 'today' ? st?.childExperience : ''
         if (!isOpen && !words) return null
-        const W = 520
-        const H = 260
-        const below = pc.center.y < layout.height / 2
-        const x = Math.max(4, Math.min(layout.width - W - 4, pc.center.x - W / 2))
-        const y = below ? pc.center.y + layout.band * 0.55 : pc.center.y - layout.band * 0.55 - H
+        const W = 620
+        const H = 300
+        const anchor = focus === current ? { x: tokenAt.x, y: tokenAt.y - tokenSize * 0.95 } : { x: pc.center.x, y: pc.center.y - layout.band * 0.5 }
+        const x = Math.max(4, Math.min(layout.width - W - 4, anchor.x - W / 2))
+        const y = Math.max(-40, anchor.y - H)
         return (
-          <foreignObject x={x} y={Math.max(0, Math.min(layout.height - H, y))} width={W} height={H} className="say-fo">
-            <div className={`say${below ? ' is-below' : ' is-above'}${isOpen ? ' is-open' : ''}`}>
-              {words && <span className="say-words">{words}</span>}
+          <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
+            <div className={`say${isOpen ? ' is-open' : ''}${focus === current ? ' is-child' : ''}`} style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
               {isOpen && <span className="say-more">{more!(focus)}</span>}
+              {words && <span className="say-words">{words}</span>}
+              {words && <span className="say-tip" aria-hidden="true" />}
             </div>
           </foreignObject>
         )
