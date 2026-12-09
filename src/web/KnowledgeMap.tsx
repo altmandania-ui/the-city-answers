@@ -2512,6 +2512,7 @@ function LayerPanel({ id, onSel }: { id: string; onSel: (s: Sel) => void }) {
         <LayerGlyph id={id} size={30} /> {l.name}
       </h2>
       <p className="km-small">{l.whatCityDoes}</p>
+      <span className="km-label">בדרך, מהדלת לשער</span>
       {/* on the walk: door to gate, each station a circle; filled in the layer's colour where it has squares, larger for more */}
       <svg className="km-walkline" width={W} height={64} viewBox={`0 0 ${W} 64`} role="img" aria-label="איפה בדרך">
         <line x1={x(0)} y1={30} x2={x(ORDER.length - 1)} y2={30} stroke={INK} strokeWidth={1.4} />
@@ -2526,55 +2527,50 @@ function LayerPanel({ id, onSel }: { id: string; onSel: (s: Sel) => void }) {
           )
         })}
       </svg>
-      {/* woven with: two rings crossed, its colour and the other's */}
       {others.length > 0 && (
-        <div className="km-row" title="נשזרת עם">
-          {others.map((o) => (
-            <button key={o.id} type="button" className="km-knotbtn" title={o.name} onClick={() => onSel({ kind: 'pair', a: id, b: o.id })}>
-              <svg width="38" height="26" aria-hidden="true">
-                <circle cx="13" cy="13" r="10" fill="none" stroke={col} strokeWidth="3.5" />
-                <circle cx="25" cy="13" r="10" fill="none" stroke={layerColours[o.id]} strokeWidth="3.5" />
-              </svg>
-            </button>
-          ))}
-        </div>
+        <>
+          <span className="km-label">נשזרת עם</span>
+          <LayerNames ids={others.map((o) => o.id)} onSel={onSel} pick={(o) => ({ kind: 'pair', a: id, b: o })} />
+        </>
       )}
-      {/* what gives it: the catalog drawings; full frame = the board ties it, dashed = proposed */}
       {items.length > 0 && (
-        <div className="km-thumbs">
-          {items.map((n) => (
-            <button key={n} type="button" className={`km-thumbbtn${cov(n) === 'proposed' ? ' is-maybe' : ''}`} title={itemName(n)} onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })}>
-              <img src={itemImg(n)} alt="" />
-            </button>
-          ))}
-        </div>
+        <>
+          <span className="km-label">מהקטלוג</span>
+          <div className="km-pcards">
+            {items.map((n) => (
+              <ItemCard key={n} n={n} onSel={onSel} faint={cov(n) === 'proposed'} />
+            ))}
+          </div>
+        </>
       )}
-      {/* where on the map: the two rings, as on the map */}
       {st + mb > 0 && (
-        <div className="km-row">
+        <>
+          <span className="km-label">במפה</span>
           {st > 0 && (
-            <span className="km-fact" title="מקומות שהחומר שם בהם פריט של השכבה">
-              <svg width="26" height="26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="#ffe84f" stroke={INK} strokeWidth="2.4" /></svg> {st}
-            </span>
+            <p className="km-line">
+              <svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffe84f" fillOpacity="0.9" /></svg>
+              {st} {st === 1 ? 'מקום שהחומר שם בו פריט של השכבה' : 'מקומות שהחומר שם בהם פריט של השכבה'}
+            </p>
           )}
           {mb > 0 && (
-            <span className="km-fact" title="מקומות מאותו סוג שבהם פריט של השכבה יכול לעמוד">
-              <svg width="26" height="26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="#ffe84f" fillOpacity="0.55" stroke={INK} strokeWidth="1.8" strokeDasharray="4 3" /></svg> {mb}
-            </span>
+            <p className="km-line">
+              <svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffe84f" fillOpacity="0.45" /></svg>
+              {mb} עוד מאותו סוג, שפריט של השכבה יכול לעמוד בהם
+            </p>
           )}
-        </div>
+        </>
       )}
     </div>
   )
 }
 
 /** layers as plain lines: the sign and the full name, pressing opens the layer (no chips, no boxes) */
-function LayerNames({ ids, onSel }: { ids: string[]; onSel: (s: Sel) => void }) {
+function LayerNames({ ids, onSel, pick }: { ids: string[]; onSel: (s: Sel) => void; pick?: (id: string) => Sel }) {
   return (
     <ul className="km-lnames">
       {ids.map((id) => (
         <li key={id}>
-          <button type="button" onClick={() => onSel({ kind: 'layer', id })}>
+          <button type="button" onClick={() => onSel(pick ? pick(id) : { kind: 'layer', id })}>
             <LayerGlyph id={id} size={20} />
             {LAYERS.find((l) => l.id === id)?.name}
           </button>
@@ -2584,9 +2580,9 @@ function LayerNames({ ids, onSel }: { ids: string[]; onSel: (s: Sel) => void }) 
   )
 }
 /** a catalog item as the catalog shows it: the drawing, its name, the small signs of its layers */
-function ItemCard({ n, onSel }: { n: number; onSel: (s: Sel) => void }) {
+function ItemCard({ n, onSel, faint }: { n: number; onSel: (s: Sel) => void; faint?: boolean }) {
   return (
-    <button type="button" className="km-pcard" onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })}>
+    <button type="button" className={`km-pcard${faint ? ' is-prop' : ''}`} title={faint ? 'הצעה: הלוח לא קושר אותו לשכבה הזאת' : undefined} onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })}>
       <img src={itemImg(n)} alt="" />
       <span className="km-pcardname">{itemName(n)}</span>
       <span className="km-pcardsub">

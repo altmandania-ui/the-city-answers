@@ -3613,3 +3613,4 @@ html, body { overflow-x: hidden; }
 .km-layerchip { background: none !important; border: 0 !important; padding: 2px 0 !important; font-size: 15px; }
 .km-chiprow { display: grid; gap: 2px; }
 .km-placesrow { border: 0 !important; padding: 2px 0 !important; }
+.km-pcard.is-prop img { opacity: 0.55; }
