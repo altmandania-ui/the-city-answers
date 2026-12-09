@@ -22,11 +22,17 @@ export const MoreMark = ({ open = false, sources = false }: { open?: boolean; so
 )
 
 /** the walk arrow (drawn pointing right; the board turns it along the path); with a bar: back to the start */
-export const GoMark = ({ toStart = false, angle = 180 }: { toStart?: boolean; angle?: number }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${angle}deg)` }}>
-    <path d={toStart ? 'M3 12 H16 M10.5 6.5 L16 12 L10.5 17.5 M20.5 5.5 V18.5' : 'M4 12 H20 M13.5 5.5 L20 12 L13.5 18.5'} />
-  </svg>
-)
+export const GoMark = ({ toStart = false, angle = 180 }: { toStart?: boolean; angle?: number }) =>
+  toStart ? (
+    // the walk again, from the door: a round arrow, upright, never tilted along the path
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M19 12 A7 7 0 1 1 16.2 6.4 M12.5 6.4 H16.6 V2.4" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${angle}deg)` }}>
+      <path d="M4 12 H20 M13.5 5.5 L20 12 L13.5 18.5" />
+    </svg>
+  )
 
 /** the same square on the other board */
 export const SwapMark = () => (
