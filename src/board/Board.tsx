@@ -430,6 +430,10 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         // its height is cut to the room there is, and a long text scrolls inside it
         // the walk ends at the gate: there, today, the turn to the other board leads; where the city answers, the ending is said
         const atEnd = current === placed.cells.length - 1
+        // the same square on the other board, as a quiet second line: the problem and its answer are read together,
+        // and the line itself is the way across (it takes the place of the small swap sign)
+        const other = board === 'today' ? 'responsive' : 'today'
+        const pair = onSwap && c.kind === 'square' && words && timeRows.length === 0 ? cellText(c, other, dir) : ''
         const PAD = layout.name === 'wide' ? 40 : 6
         const W = Math.min(680, layout.width - PAD * 2)
         const anchor = { x: tokenAt.x, y: tokenAt.y - FIG_H * 0.95 }
@@ -470,13 +474,19 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                       <MoreMark open={!!open} sources={!hasText} />
                     </button>
                   )}
-                  {onSwap && (
+                  {onSwap && !pair && (
                     <button type="button" className="sign-btn is-swap" aria-label={atEnd && board === 'today' ? 'אותה דרך, כשהעיר עונה' : board === 'today' ? 'אותה משבצת, כשהעיר עונה' : 'אותה משבצת, היום'} title={board === 'today' ? 'כשהעיר עונה' : 'היום'} onClick={onSwap}>
                       <SwapMark />
                     </button>
                   )}
                 </span>
                 {atEnd && ending && !open && <span className="say-end">{ending}</span>}
+                {pair && !open && (
+                  <button type="button" className={`say-pair is-${other}`} aria-label={other === 'responsive' ? `כשהעיר עונה: ${pair}` : `היום: ${pair}`} onClick={onSwap}>
+                    <i aria-hidden="true" />
+                    {pair}
+                  </button>
+                )}
                 {open && <WhyText w={w} more={whyMore || !hasText} setMore={setWhyMore} />}
                 {/* the walk button sits on the bubble's edge, on the side she walks to, and its arrow points along the path */}
                 {onNext && (

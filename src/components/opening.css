@@ -266,3 +266,13 @@ button.sign-btn:hover { filter: brightness(0.94); }
 .app:not(.is-responsive) .say-fo .say.is-end .say-line { flex-wrap: wrap; row-gap: 10px; }
 .app:not(.is-responsive) .say-fo .say.is-end .say-line .sign-btn.is-swap { flex-basis: auto; order: 9; margin-inline: calc(50% - 22px); width: 44px; height: 44px; }
 @media (min-aspect-ratio: 16/10) and (min-width: 1200px) { .note-line .opening .opening-lead > span:last-child { white-space: nowrap; } }
+
+/* ==== the pair: under her sentence, the same square on the other board, quiet, with that board's colour ============== */
+.say-pair { display: flex; align-items: baseline; justify-content: center; gap: 8px; width: 100%; margin-top: 6px; padding: 6px 0 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); background: none; font: inherit; font-size: 19px; font-weight: 300; line-height: 1.4; color: color-mix(in srgb, var(--ink) 62%, transparent); text-align: center; cursor: pointer; }
+.say-pair i { flex: none; width: 11px; height: 11px; border-radius: 50%; transform: translateY(1px); }
+.say-pair.is-responsive i { background: #F0CF5A; }
+.say-pair.is-today i { background: #EAA3A8; }
+.say-pair:hover { color: var(--ink); }
+.say-fo .say.is-child .say-words:has(.say-pair) { display: flex; flex-direction: column; align-items: center; }
+.mode-night .say-pair { color: #C9CDD6; border-top-color: #5d6270; }
+.say-pair { font-size: 21px; }
