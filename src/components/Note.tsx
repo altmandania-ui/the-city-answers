@@ -6,7 +6,15 @@ import { useState, type ReactNode } from 'react'
 import { SourceList, tagsIn } from './Sources'
 
 /** Aya's text without its [tags], for reading */
-export const untag = (t = '') => t.replace(/\s*\[[^\]]*\]/g, '').replace(/\s+([.,:;])/g, '$1').replace(/\s{2,}/g, ' ').trim()
+export const untag = (t = '') =>
+  t
+    .replace(/\s*\[[^\]]*\]/g, '')
+    .replace(/\s+([.,:;])/g, '$1')
+    // where a tag stood between two marks, or opened the text, only its punctuation is left: keep the last mark, drop the orphans
+    .replace(/[,;:]+(?=[.,:;])/g, '')
+    .replace(/^[.,:;\s]+/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
 /** the first sentence of a text, as written */
 export const firstSentence = (t = '') => {
   const u = untag(t)
