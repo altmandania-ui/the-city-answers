@@ -276,3 +276,29 @@ button.sign-btn:hover { filter: brightness(0.94); }
 .say-fo .say.is-child .say-words:has(.say-pair) { display: flex; flex-direction: column; align-items: center; }
 .mode-night .say-pair { color: #C9CDD6; border-top-color: #5d6270; }
 .say-pair { font-size: 21px; }
+
+/* ==== the drawings answer her ======================================================================================
+   the drawing of the place she is at wakes: it grows a little toward her and its tie to the path darkens; the others rest.
+   today, on a square that stops her, it shudders once with her; where the city answers, it lifts once, like an answer.
+   a drawing that changes (other board, night, Shabbat) comes in softly, so the change is seen */
+.board .vignette image { transform-box: fill-box; transform-origin: 50% 60%; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+.board .vignette { animation: vg-in 0.45s ease-out both; }
+.board.has-here .vignette:not(.is-here) { opacity: 0.55; filter: saturate(0.55); }
+.board.has-here .vignette:not(.is-here):hover { opacity: 1; filter: none; }
+.board .vignette.is-here image, .board .vignette.is-here.is-link:hover image { transform: scale(1.18); }
+.board .vignette.is-here { animation: vg-in 0.45s ease-out both; }
+.board.is-responsive .vignette.is-here image { animation: vg-answer 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both; }
+.board.is-today .vignette.is-here.is-stopped image { animation: vg-stop 0.5s ease-in-out both; }
+.board .ties path { transition: stroke 0.3s, stroke-width 0.3s, opacity 0.3s; }
+.board .ties path.is-here { stroke: var(--ink); stroke-width: 2; opacity: 1; }
+@keyframes vg-in { from { opacity: 0; } }
+@keyframes vg-answer { 0% { transform: scale(1); } 45% { transform: scale(1.26) translateY(-6px); } 100% { transform: scale(1.18); } }
+@keyframes vg-stop { 0%, 100% { transform: scale(1.18); } 20% { transform: scale(1.18) translateX(-5px); } 45% { transform: scale(1.18) translateX(5px); } 70% { transform: scale(1.18) translateX(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .board .vignette, .board .vignette image { animation: none !important; transition: none; }
+  .board .vignette.is-here image { transform: scale(1.18) !important; }
+}
+.say.is-child.is-aside .say-tip { display: none; }
+/* beside her: the note keeps to the end of its room that is nearest her */
+.say.is-child.is-aside-r .say-words { margin-left: auto; margin-right: 0; }
+.say.is-child.is-aside-l .say-words { margin-right: auto; margin-left: 0; }

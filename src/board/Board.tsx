@@ -110,6 +110,17 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   // hover (and keyboard focus) only lifts a square; only the child speaks, on her own square
   const [hover, setHover] = useState<number | null>(null)
   const focus = current
+  // the drawing she is at: the one of her own square, else the nearest drawing of the place she is walking through
+  // (a walk square belongs to the place before it). It wakes when she arrives and answers her state; the others rest.
+  const here = useMemo(() => {
+    const placeOf = (i: number) => { const c = cells[i]; return c.kind === 'walk' ? null : c.stationId }
+    let at = current
+    while (at > 0 && !placeOf(at)) at--
+    const place = placeOf(at)
+    const mine = placed.vignettes.filter((v) => placeOf(v.cellIndex) === place)
+    if (mine.length === 0) return -1
+    return mine.reduce((a, b) => (Math.abs(b.cellIndex - current) < Math.abs(a.cellIndex - current) ? b : a)).cellIndex
+  }, [current, placed])
   // the square whose "למה?" is open: the child's (in her bubble) or a drawing's (beside the drawing)
   const [whyAt, setWhyAt] = useState<number | null>(null)
   const [whyMore, setWhyMore] = useState(false)
@@ -175,7 +186,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
   return (
     <svg
       ref={svgRef}
-      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}`}
+      className={`board board-${layout.name} is-${board} mode-${m} dir-${dir}${layer ? ' has-layer' : ''}${here !== -1 ? ' has-here' : ''}`}
       style={layerColour ? { ['--lc' as string]: layerColour } : undefined}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       role="group"
@@ -213,7 +224,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
       {/* dashed ties from each vignette to its square, under everything */}
       <g className="ties" aria-hidden="true">
         {placed.vignettes.map((v, i) => (
-          <path key={v.id} d={sketches.ties[i]} />
+          <path key={v.id} className={v.cellIndex === here ? 'is-here' : undefined} d={sketches.ties[i]} />
         ))}
       </g>
 
@@ -338,7 +349,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
           ) : (
             <g
               key={file}
-              className={`vignette vignette-${v.size}${focus === v.cellIndex ? ' is-focus' : ''}${inLayer(v.cellIndex) ? ' in-layer' : ''}${faded(v.cellIndex) ? ' is-faded' : ''}${why ? ' is-link' : ''}`}
+              className={`vignette vignette-${v.size}${v.cellIndex === here ? ` is-here${held ? ' is-stopped' : ''}` : ''}${focus === v.cellIndex ? ' is-focus' : ''}${inLayer(v.cellIndex) ? ' in-layer' : ''}${faded(v.cellIndex) ? ' is-faded' : ''}${why ? ' is-link' : ''}`}
               role={why ? 'button' : undefined}
               tabIndex={why ? 0 : undefined}
               aria-label={why ? `למה: ${placeLabel(v.cellIndex)}` : undefined}
@@ -435,16 +446,35 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         const other = board === 'today' ? 'responsive' : 'today'
         const pair = onSwap && c.kind === 'square' && words && timeRows.length === 0 ? cellText(c, other, dir) : ''
         const PAD = layout.name === 'wide' ? 40 : 6
-        const W = Math.min(680, layout.width - PAD * 2)
         const anchor = { x: tokenAt.x, y: tokenAt.y - FIG_H * 0.95 }
-        const below = anchor.y < 330
-        const top = below ? tokenAt.y + layout.band * 0.8 : 0
+        const under = tokenAt.y + layout.band * 0.8
+        // closed, the note is small and steps aside from the drawing that is answering her; open, it takes the room it needs
+        const W = Math.min(open ? 680 : 480, layout.width - PAD * 2)
+        const clampX = (v: number) => Math.max(PAD, Math.min(layout.width - W - PAD, v))
+        const hv = placed.vignettes.find((v) => v.cellIndex === here)
+        const hits = (bx: number, y0: number, y1: number) => !!hv && bx < hv.box.x + hv.box.w + 10 && bx + W > hv.box.x - 10 && y0 < hv.box.y + hv.box.h && y1 > hv.box.y
+        const zone = (isBelow: boolean): [number, number] => (isBelow ? [under, under + 150] : [anchor.y - 150, anchor.y])
+        const fits = (isBelow: boolean) => (isBelow ? layout.height - under - 8 : anchor.y - 8) >= 150
+        const first = anchor.y < 330
+        let below = first
+        let drop = under
+        let x = clampX(anchor.x - W / 2)
+        if (!open && hv && hits(x, ...zone(below))) {
+          // beside the drawing, with her still under the note; else on her other side
+          const sides = [hv.box.x - 10 - W, hv.box.x + hv.box.w + 10].map(clampX).filter((bx) => !hits(bx, ...zone(below)) && anchor.x > bx - 280 && anchor.x < bx + W + 280)
+          if (sides.length > 0) x = sides.reduce((p, q) => (Math.abs(q - (anchor.x - W / 2)) < Math.abs(p - (anchor.x - W / 2)) ? q : p))
+          else if (fits(!below) && !hits(x, ...zone(!below))) below = !below
+          // no room beside it or on her other side: the note opens just under the drawing
+          else if (below && layout.height - (hv.box.y + hv.box.h + 8) - 8 >= 150) drop = hv.box.y + hv.box.h + 8
+        }
+        // beside her, not over her: the little tail would point at nothing, so it is left out
+        const aside = anchor.x < x + 30 || anchor.x > x + W - 30
+        const top = below ? drop : 0
         const H = Math.max(120, below ? Math.min(720, layout.height - top - 8) : Math.min(720, anchor.y - 8))
-        const x = Math.max(PAD, Math.min(layout.width - W - PAD, anchor.x - W / 2))
         const y = below ? top : anchor.y - H
         return (
           <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
-            <div className={`say is-child${below ? ' is-below' : ''}${atEnd ? ' is-end' : ''}`} style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
+            <div className={`say is-child${below ? ' is-below' : ''}${atEnd ? ' is-end' : ''}${aside ? ` is-aside is-aside-${anchor.x > x + W / 2 ? 'r' : 'l'}` : ''}`} style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
               <span className={`say-words${open ? ' is-open' : ''}`} style={{ maxHeight: H - 24 }} aria-live="polite">
                 <span className="say-line">
                   {timeRows.length > 0 ? (
