@@ -3596,3 +3596,20 @@ html, body { overflow-x: hidden; }
 .km-pcardsub { display: flex; gap: 4px; }
 @media (prefers-reduced-motion: reduce) { .km-pcard img { transition: none; } }
 .km-layerrail.is-calm button:not([aria-pressed='true']):not(:hover) > * { filter: grayscale(1); opacity: 0.5; }
+/* panels in the catalog's language: a big drawing, quiet grey labels, plain lines, small thumbnails */
+.km-text > .km-label { margin: 18px 0 6px; }
+.km-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0; font-size: 15px; }
+.km-line .km-label { display: inline; margin: 0 0 0 6px; }
+.km-thumbrow { display: flex; gap: 16px; margin: 4px 0 14px; }
+.km-thumbrow figure { margin: 0; display: grid; justify-items: center; gap: 2px; }
+.km-thumbrow img { width: 110px; height: 84px; object-fit: contain; }
+.km-thumbrow figcaption { font-size: 12px; color: var(--muted); }
+.km-lnames { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.km-lnames button { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 2px 0; cursor: pointer; font: inherit; font-size: 15px; color: var(--ink); }
+.km-lnames button:hover { text-decoration: underline; text-decoration-color: var(--path); text-decoration-thickness: 3px; }
+.km-ringkey { margin: 14px 0 4px; }
+.km-ringrow { display: flex; align-items: center; gap: 16px; }
+.km-ringkey .km-sub { margin-top: 4px; font-size: 13px; }
+.km-layerchip { background: none !important; border: 0 !important; padding: 2px 0 !important; font-size: 15px; }
+.km-chiprow { display: grid; gap: 2px; }
+.km-placesrow { border: 0 !important; padding: 2px 0 !important; }

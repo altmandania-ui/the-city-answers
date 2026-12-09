@@ -1943,12 +1943,6 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
             </p>
           )
         })()}
-        {treesNear(pl.at) > 0 && (
-          <p className="km-has">
-            <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="#dbe8d2" stroke="#7f9f78" /></svg>
-            {treesNear(pl.at)} עצים גדולים עד 30 מ׳ מכאן
-          </p>
-        )}
         <PlaceTypes pl={pl} onSel={onSel} />
       </div>
     )
@@ -1970,18 +1964,16 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
             </button>
           )
         })()}
-        <div className="km-pair">
-          <MapLens at={PT[st.id]} size={120} label={`${st.name} במפה`} />
+        {v && <img className="km-big" src={`illustrations/${v}.responsive.svg`} alt="העיר עונה" />}
+        <div className="km-thumbrow">
+          <figure>
+            <MapLens at={PT[st.id]} size={84} label={`${st.name} במפה`} />
+            <figcaption>במפה</figcaption>
+          </figure>
           {v && (
             <figure>
               <img src={`illustrations/${v}.today.svg`} alt="" />
               <figcaption>היום</figcaption>
-            </figure>
-          )}
-          {v && (
-            <figure>
-              <img src={`illustrations/${v}.responsive.svg`} alt="" />
-              <figcaption>העיר עונה</figcaption>
             </figure>
           )}
         </div>
@@ -1993,17 +1985,19 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
           <span className="km-label">מה הילדה פוגשת</span>
           {st.childExperience}
         </p>
+        <span className="km-label">השכבות בתחנה</span>
+        <LayerNames ids={LAYERS.map((l) => l.id).filter((l) => count(st.id, l) > 0)} onSel={(x) => onSel(x.kind === 'layer' ? { kind: 'band', station: st.id, layer: x.id } : x)} />
         <Squares list={squares.filter(({ c }) => c.stationId === st.id)} />
-        <p className="km-small">
-          {itemsOf(st.id).map((n, j) => (
-            <span key={n}>
-              {j > 0 && ' · '}
-              <button type="button" className="km-inline" onClick={() => onSel({ kind: 'item', n })}>
-                {catalogItems.find((c) => c.n === n)?.name}
-              </button>
-            </span>
-          ))}
-        </p>
+        {itemsOf(st.id).length > 0 && (
+          <>
+            <span className="km-label">מהקטלוג</span>
+            <div className="km-pcards">
+              {itemsOf(st.id).map((n) => (
+                <ItemCard key={n} n={n} onSel={onSel} />
+              ))}
+            </div>
+          </>
+        )}
       </div>
     )
   }
@@ -2046,23 +2040,20 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
       <p className="km-small">{it.caption}</p>
       {/* the item explained in rows of signs: what kind of place it needs, its sizes, where on the map (and does it fit), what it gives.
           Each row starts with its sign; the words are one or two, the rest is in the tooltips (Dania, 9.12.2026) */}
-      <div className="km-why">
-        <div className="km-whyrow" title="איזה מקום הוא צריך">
-          <svg width="26" height="26" aria-hidden="true"><NeedSign need={need} x={13} y={13} /></svg>
-          <b>{WHERE[it.n] ?? NEED_NAME[need]}</b>
-        </div>
-        {DIMS[it.n] && (
-          <div className="km-whyrow" title="מידות מהחומר">
-            <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-              <rect x="2" y="9" width="22" height="8" fill="#fff" stroke={INK} strokeWidth="1.2" />
-              {[6, 10, 14, 18].map((x) => <line key={x} x1={x} y1="9" x2={x} y2={x % 8 === 2 ? 14 : 12} stroke={INK} strokeWidth="1" />)}
-            </svg>
-            {DIMS[it.n].map((d) => <span key={d} className="km-dim">{d}</span>)}
-          </div>
-        )}
-      </div>
+      <p className="km-line">
+        <span className="km-label">צריך</span>
+        <svg width="22" height="22" aria-hidden="true"><NeedSign need={need} x={11} y={11} /></svg> {WHERE[it.n] ?? NEED_NAME[need]}
+      </p>
+      {DIMS[it.n] && (
+        <p className="km-line">
+          <span className="km-label">מידות</span>
+          {DIMS[it.n].join(' · ')}
+        </p>
+      )}
+      <span className="km-label">השכבות</span>
       <ItemLayers n={it.n} onSel={onSel} />
-      <ItemPlaces stated={where.stated} maybe={where.maybe} why={why} fit={fitTally} onSel={onSel} />
+      <span className="km-label">במפה</span>
+      <ItemPlaces stated={where.stated} maybe={where.maybe} why={why} fit={it.n === 1 ? fitTally : { yes: 0, tight: 0, unknown: 0 }} onSel={onSel} />
       {[1, 2, 12].includes(it.n) && (
         <details className="km-more">
           <summary>במציאות</summary>
@@ -2105,6 +2096,21 @@ function PlaceTypes({ pl, onSel }: { pl: Place; onSel: (s: Sel) => void }) {
   return (
     <>
       {has.length > 0 && <p className="km-sub">{has.join(' · ')}</p>}
+      {/* the colours around its mark on the map, drawn again here, each colour named */}
+      {ringTypes(pl).length > 0 && (
+        <div className="km-ringkey">
+          <span className="km-label">הצבעים סביב הסימון במפה</span>
+          <div className="km-ringrow">
+            <svg width="64" height="64" viewBox="0 0 32 32" aria-hidden="true">
+              {typeRing(16, 16, 11, ringTypes(pl))}
+              <circle cx="16" cy="16" r="5" fill={RED} />
+            </svg>
+            <LayerNames ids={ringTypes(pl)} onSel={onSel} />
+          </div>
+          <p className="km-sub">כל צבע הוא שכבה שהתחנות כאן נותנות</p>
+        </div>
+      )}
+      <span className="km-label">התחנות שמתאימות כאן</span>
       <div className="km-pcards">
         {cands.map((n) => {
           const need = (NEED[n] ?? []).find((x) => x !== 'front' && x !== 'sidewalk' && offers.includes(x))
@@ -2460,11 +2466,10 @@ function ItemPlaces({ stated, maybe, why, fit, onSel }: { stated: Place[]; maybe
         <span>
           {list.length} {label}
         </span>
-        {k === 'maybe' && (
+        {k === 'maybe' && fit.yes + fit.tight > 0 && (
           <span className="km-fitrow">
             {fit.yes > 0 && <span className="km-fit" title="יש מקום: אחרי הפריט נשארת מדרכה רחבה מספיק ממול (2.4 מ׳ ליד בית ספר)"><FitSection state="yes" /> {fit.yes}</span>}
             {fit.tight > 0 && <span className="km-fit" title="צפוף: אחרי הפריט נשארת מדרכה צרה מדי ממול (פחות מ־2.4 מ׳ ליד בית ספר)"><FitSection state="tight" /> {fit.tight}</span>}
-            {fit.unknown > 0 && <span className="km-fit" title="רוחב הרחוב כאן לא נמדד"><FitSection state="unknown" /> {fit.unknown}</span>}
           </span>
         )}
       </button>
@@ -2563,3 +2568,36 @@ function LayerPanel({ id, onSel }: { id: string; onSel: (s: Sel) => void }) {
   )
 }
 
+/** layers as plain lines: the sign and the full name, pressing opens the layer (no chips, no boxes) */
+function LayerNames({ ids, onSel }: { ids: string[]; onSel: (s: Sel) => void }) {
+  return (
+    <ul className="km-lnames">
+      {ids.map((id) => (
+        <li key={id}>
+          <button type="button" onClick={() => onSel({ kind: 'layer', id })}>
+            <LayerGlyph id={id} size={20} />
+            {LAYERS.find((l) => l.id === id)?.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+/** a catalog item as the catalog shows it: the drawing, its name, the small signs of its layers */
+function ItemCard({ n, onSel }: { n: number; onSel: (s: Sel) => void }) {
+  return (
+    <button type="button" className="km-pcard" onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })}>
+      <img src={itemImg(n)} alt="" />
+      <span className="km-pcardname">{itemName(n)}</span>
+      <span className="km-pcardsub">
+        {LAYERS.map((l) => l.id)
+          .filter((l) => itemLayers(n).includes(l))
+          .map((l) => (
+            <span key={l} title={LAYERS.find((x) => x.id === l)?.name}>
+              <LayerGlyph id={l} size={16} />
+            </span>
+          ))}
+      </span>
+    </button>
+  )
+}
