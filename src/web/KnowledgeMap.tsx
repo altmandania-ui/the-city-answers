@@ -20,7 +20,7 @@ import { STATION_LINKS } from './links'
 import { routeMap } from '../maps/mapData'
 import { LayerGlyph } from './glyphs'
 import { DIMS, WHERE, fitAt } from './fit'
-import { itemLayers, itemName, itemImg, BOARD_ITEMS, NEED, treesNear, reasonOf, offersOf, coverage, type Need, type Cover } from './places'
+import { itemLayers, itemName, itemImg, BOARD_ITEMS, NEED, treesNear, reasonOf, offersOf, coverage, type Need } from './places'
 import { TREES, CANOPIES, SHADE, GARDENS, PLAYGROUNDS, KINDERGARTENS, SUN_SHADE, SIDEWALK_LINE, SHADE_INDEX, WALK_TIMES } from './assets'
 import { EXISTING, ASSET_INFO, type AssetId } from './existing'
 import { UNITS_PER_METRE_WALK, WALK_WIDTH, CROSSING_WIDTH, CROSSING_ENDS, WALK_EDGES, PLATES, PLATES_LENGTH, GATE_LINE, FAR_SIDE, EXTENSION } from './streets'
@@ -344,10 +344,11 @@ export function KnowledgeMap() {
   const assetOn: AssetId | null = sel.kind === 'trees' || sel.kind === 'gardens' ? sel.kind : sel.kind === 'chance' ? sel.asset : null
   const treesOn = assetOn === 'trees'
   const assets = assetOn === 'gardens'
-  const [legendOpen, setLegendOpen] = useState(true)
-  const [catOpen, setCatOpen] = useState(true)
+  const [legendOpen, setLegendOpen] = useState((new URLSearchParams(location.search).get('v') ?? 'e') !== 'e')
+  const CALM = (new URLSearchParams(location.search).get('v') ?? 'e') === 'e'
+  const [catOpen, setCatOpen] = useState(!CALM)
   // the catalog box steps aside to its round button while trees or gardens are on, so their signs are not covered; it comes back after
-  useEffect(() => setCatOpen(!assetOn), [assetOn])
+  useEffect(() => setCatOpen(!CALM && !assetOn), [assetOn, CALM])
   const [hour, setHour] = useHour()
   /** legend filters: show only the kinds of place pressed in the legend (none pressed = all) */
   const [filt, setFilt] = useState<string[]>([])
@@ -628,7 +629,7 @@ export function KnowledgeMap() {
   const layerOnMap = on.kind === 'layer' ? on.id : on.kind === 'band' ? on.layer : null
   // options to compare (?v=a|b|c|d in the address), until Dania chooses one:
   // a = faded hints + switches, b = faded hints only, c = everything shown (as before), d = grows from the chosen station
-  const V = new URLSearchParams(location.search).get('v') ?? 'c'
+  const V = new URLSearchParams(location.search).get('v') ?? 'e'
   const weaveOn = V === 'c' || opened.includes('weave') || layFilt.length > 0 || !!layerOnMap || !!pairOn
   const placesOn = V === 'c' || opened.includes('places') || typeFilt.length > 0 || sel.kind === 'place' || on.kind === 'item'
   const nearChosen = (at: P2, d = 420) => sel.kind === 'station' && Math.hypot(PT[sel.id][0] - at[0], PT[sel.id][1] - at[1]) < d
@@ -754,6 +755,15 @@ export function KnowledgeMap() {
             const lit = placeLit(pl)
             const chosen = sel.kind === 'place' && sel.id === pl.id
             const itemOn = on.kind === 'item' ? (pl.items.includes(on.n) ? 'stated' : pl.maybe.includes(on.n) && reasonOf(on.n, pl) ? 'maybe' : null) : null
+            // calm option (?v=e): a place is one small ink dot until something asks for it (chosen, an item, a layer)
+            if (CALM && !chosen && !itemOn && !layerOnMap)
+              return (
+                <g key={pl.id} className="km-place" opacity={assetOn || !passes(pl) ? 0.15 : 1} {...press({ kind: 'place', id: pl.id }, pl.title)}>
+                  <title>{pl.title}</title>
+                  <circle cx={x} cy={y} r={10} fill="transparent" />
+                  {pl.kind === 'risk' ? <path d={`M${x},${y - 4} L${x + 3.6},${y + 2.6} L${x - 3.6},${y + 2.6} Z`} fill={RED} /> : <circle cx={x} cy={y} r={3.4} fill={INK} />}
+                </g>
+              )
             return (
               <g key={pl.id} className={`km-place km-place-${pl.kind}${lit ? '' : ' is-faint'}`} opacity={assetOn || !passes(pl) || (on.kind === 'item' && !itemOn) ? 0.1 : placesOn || (V === 'd' && nearChosen(pl.at)) ? undefined : V === 'd' ? 0 : 0.22} {...press({ kind: 'place', id: pl.id }, pl.title)}>
                 <title>{pl.title}</title>
@@ -1372,7 +1382,7 @@ export function KnowledgeMap() {
             Pressing one filters the map to it and opens it (Dania, 9.12.2026: "accessible all the time, but not heavy") */}
         {mode === 'flat' && (
           <foreignObject x={MAP_RIGHT - 52} y={336} width={46} height={10 * 42 + 24}>
-            <ul className="km-layerrail" aria-label="שכבות">
+            <ul className={`km-layerrail${CALM ? " is-calm" : ""}`} aria-label="שכבות">
               {LAYERS.map((l) => {
                 const pressed = filt.includes(`L:${l.id}`)
                 return (
@@ -2084,97 +2094,33 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
 
 /** a place's station types as icons; under the chosen type, every catalog item of that type, with its sizes and whether it fits here */
 function PlaceTypes({ pl, onSel }: { pl: Place; onSel: (s: Sel) => void }) {
-  // the crossing of the data, read as a conclusion (Dania, 9.12.2026: "a calculator with no logic is not what I meant"):
-  // the walk near this place already answers some layers (the nearest station's board squares). This place offers some
-  // things (measured). The stations it can hold are those whose needs it meets; what matters is which MISSING layers each would add.
+  // in the catalog's own language (Dania, 9.12.2026: "patchy, crammed, not natural"): one quiet grey line of what the place has,
+  // then the stations that fit as catalog drawings, each with its name and the signs of the layers it gives. Nothing else.
   const offers = [...new Set(offersOf(pl).filter((x) => x !== 'front' && x !== 'sidewalk'))]
-  const risks = PLACES.filter((p) => p.kind === 'risk' && Math.hypot(p.at[0] - pl.at[0], p.at[1] - pl.at[1]) < 150).length
   const trees = treesNear(pl.at)
   const cands = [...pl.items, ...pl.maybe]
-  const [only, setOnly] = useState<string | null>(null)
   if (!cands.length) return null
   const ids = LAYERS.map((l) => l.id)
-  const d = (s: string) => (PT[s] ? Math.hypot(PT[s][0] - pl.at[0], PT[s][1] - pl.at[1]) : Infinity)
-  const near = ORDER.reduce((x, s) => (d(s) < d(x) ? s : x), ORDER[0])
-  const here = stationCover(near)
-  const gap = ids.filter((l) => here[l] !== 'stated')
-  const rows = cands
-    .map((n) => ({
-      n,
-      need: (NEED[n] ?? []).find((x) => x !== 'front' && x !== 'sidewalk' && offers.includes(x)) ?? null,
-      fills: ids.filter((l) => itemLayers(n).includes(l) && gap.includes(l)),
-      has: ids.filter((l) => itemLayers(n).includes(l) && !gap.includes(l)),
-    }))
-    .sort((x, y) => y.fills.length - x.fills.length)
-  const filled = new Set(rows.flatMap((r) => r.fills))
-  const list = rows.filter((r) => !only || r.fills.includes(only))
+  const has = [...offers.map((x) => NEED_NAME[x]), ...(trees ? [`${trees} עצים גדולים`] : [])]
   return (
     <>
-      {/* 1 · what the data says about this place */}
-      <div className="km-facts" title="מה יש במקום">
-        {offers.map((x) => (
-          <span key={x} className="km-fact" title={NEED_NAME[x]}>
-            <svg width="24" height="24" aria-hidden="true"><NeedSign need={x} x={12} y={12} /></svg>
-          </span>
-        ))}
-        {trees > 0 && (
-          <span className="km-fact" title={`${trees} עצים גדולים עד 30 מ׳`}>
-            <TreeMark size={20} /> {trees}
-          </span>
-        )}
-        {risks > 0 && (
-          <span className="km-fact" title={`${risks} נקודות סיכון קרובות`}>
-            <svg width="18" height="16" aria-hidden="true"><path d="M9,1 L17,15 L1,15 Z" fill={RED} /></svg> {risks}
-          </span>
-        )}
-      </div>
-      {/* 2 · the eight layer signs once: lit = the walk here has it (nearest station), pink ground = this place can add it, faint = neither */}
-      <div className="km-layerline">
-        <button type="button" className="km-stnum" onClick={() => onSel({ kind: 'station', id: near })} title={`הדרך כאן: ${stationName(near)}`}>
-          {ORDER.indexOf(near) + 1}
-        </button>
-        {ids.map((l) => {
-          const st = here[l] === 'stated' ? 'has' : filled.has(l) ? 'adds' : 'none'
-          const name = LAYERS.find((x) => x.id === l)?.name
+      {has.length > 0 && <p className="km-sub">{has.join(' · ')}</p>}
+      <div className="km-pcards">
+        {cands.map((n) => {
+          const need = (NEED[n] ?? []).find((x) => x !== 'front' && x !== 'sidewalk' && offers.includes(x))
           return (
-            st === 'adds' ? (
-              <button key={l} type="button" className={`km-ll is-adds${only === l ? ' is-only' : ''}`} aria-pressed={only === l} title={`${name}: המקום הזה יכול להוסיף`} onClick={() => setOnly(only === l ? null : l)}>
-                <LayerGlyph id={l} size={26} />
-              </button>
-            ) : (
-              <span key={l} className={`km-ll is-${st}`} title={st === 'has' ? `${name}: יש בדרך כאן` : `${name}: חסר`}>
-                <LayerGlyph id={l} size={26} />
+            <button key={n} type="button" className="km-pcard" onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })}>
+              <img src={itemImg(n)} alt="" />
+              <span className="km-pcardname">{itemName(n)}</span>
+              <span className="km-pcardsub" title={need ? `צריך ${NEED_NAME[need]}, ויש כאן` : 'כתוב כאן בחומר'}>
+                {ids.filter((l) => itemLayers(n).includes(l)).map((l) => (
+                  <span key={l} title={LAYERS.find((x) => x.id === l)?.name}><LayerGlyph id={l} size={16} /></span>
+                ))}
               </span>
-            )
+            </button>
           )
         })}
       </div>
-      {/* 3 · each station that fits: the sign it matches → the drawing → the missing layers it adds */}
-      <ul className="km-fitlist">
-        {list.map(({ n, need, fills, has }) => (
-          <li key={n} className={fills.length ? '' : 'is-none'}>
-            <span className="km-fitwhy" title={need ? `צריך ${NEED_NAME[need]} — יש כאן` : 'כתוב כאן בחומר'}>
-              {need ? (
-                <svg width="22" height="22" aria-hidden="true"><NeedSign need={need} x={11} y={11} /></svg>
-              ) : (
-                <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#ffe84f" /></svg>
-              )}
-            </span>
-            <button type="button" className="km-fitbody" onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })} title={itemName(n)}>
-              <img src={itemImg(n)} alt="" />
-              <span className="km-stname">{itemName(n)}</span>
-            </button>
-            <span className="km-fitadds">
-              {fills.map((l) => (
-                <span key={l} title={`מוסיף: ${LAYERS.find((x) => x.id === l)?.name}`}><LayerGlyph id={l} size={20} /></span>
-              ))}
-              {has.map((l) => (
-                <span key={l} className="is-has" title={`כבר יש בדרך כאן: ${LAYERS.find((x) => x.id === l)?.name}`}><LayerGlyph id={l} size={16} /></span>
-              ))}
-            </span>
-          </li>
-        ))}
-      </ul>
     </>
   )
 }
@@ -2617,9 +2563,3 @@ function LayerPanel({ id, onSel }: { id: string; onSel: (s: Sel) => void }) {
   )
 }
 
-/** a station's layers: its board squares tie them (stated); its catalog items' proposed layers are dashed */
-const stationCover = (s: string): Record<string, Cover> => {
-  const ids = LAYERS.map((l) => l.id)
-  const prop = coverage([...itemsOf(s), ...Object.entries(BOARD_ITEMS).filter(([, b]) => b.station === s).map(([n]) => Number(n))], ids)
-  return Object.fromEntries(ids.map((l) => [l, count(s, l) > 0 ? 'stated' : prop[l] ? 'proposed' : null])) as Record<string, Cover>
-}
