@@ -393,7 +393,16 @@ export default function App() {
             why={whyFor}
             onNext={editing ? undefined : () => (nextStop === -1 ? go(0) : walkTo(nextStop))}
             nextIndex={nextStop}
-            onSwap={editing ? undefined : () => setBoard(board === 'today' ? 'responsive' : 'today')}
+            onSwap={
+              editing
+                ? undefined
+                : () => {
+                    // at the gate, today's walk is over: the turn starts the same way again, where the city answers
+                    if (board === 'today' && current === cells.length - 1) go(0)
+                    setBoard(board === 'today' ? 'responsive' : 'today')
+                  }
+            }
+            ending={board === 'responsive' && shownMode === 'weekday' && shownDirection !== 'C' ? firstSentence(data.gradualIndependence) : undefined}
           />
         </div>
       </main>

@@ -76,9 +76,11 @@ type Props = {
   nextIndex?: number
   /** show this same square on the other board */
   onSwap?: () => void
+  /** at the gate, the walk's ending: the project's own sentence, as written (without its tags) */
+  ending?: string
 }
 
-export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, why, marks, held, onNext, nextIndex = -1, onSwap }: Props) {
+export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, why, marks, held, onNext, nextIndex = -1, onSwap, ending }: Props) {
   const placeLabel = (i: number) => {
     const c = cells[i]
     return c.kind === 'station' ? stationById.get(c.stationId)?.name : c.kind === 'square' ? `משבצת ${c.number}` : ''
@@ -426,6 +428,8 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         const goAngle = Math.round((Math.atan2(goTo.y - pc.center.y, goDx) * 180) / Math.PI)
         // the board is the frame: her bubble never leaves it. Where there is no room above her, it opens under her square;
         // its height is cut to the room there is, and a long text scrolls inside it
+        // the walk ends at the gate: there, today, the turn to the other board leads; where the city answers, the ending is said
+        const atEnd = current === placed.cells.length - 1
         const PAD = layout.name === 'wide' ? 40 : 6
         const W = Math.min(680, layout.width - PAD * 2)
         const anchor = { x: tokenAt.x, y: tokenAt.y - FIG_H * 0.95 }
@@ -436,7 +440,7 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         const y = below ? top : anchor.y - H
         return (
           <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
-            <div className={`say is-child${below ? ' is-below' : ''}`} style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
+            <div className={`say is-child${below ? ' is-below' : ''}${atEnd ? ' is-end' : ''}`} style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
               <span className={`say-words${open ? ' is-open' : ''}`} style={{ maxHeight: H - 24 }} aria-live="polite">
                 <span className="say-line">
                   {timeRows.length > 0 ? (
@@ -467,11 +471,12 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                     </button>
                   )}
                   {onSwap && (
-                    <button type="button" className="sign-btn is-swap" aria-label={board === 'today' ? 'אותה משבצת, כשהעיר עונה' : 'אותה משבצת, היום'} title={board === 'today' ? 'כשהעיר עונה' : 'היום'} onClick={onSwap}>
+                    <button type="button" className="sign-btn is-swap" aria-label={atEnd && board === 'today' ? 'אותה דרך, כשהעיר עונה' : board === 'today' ? 'אותה משבצת, כשהעיר עונה' : 'אותה משבצת, היום'} title={board === 'today' ? 'כשהעיר עונה' : 'היום'} onClick={onSwap}>
                       <SwapMark />
                     </button>
                   )}
                 </span>
+                {atEnd && ending && !open && <span className="say-end">{ending}</span>}
                 {open && <WhyText w={w} more={whyMore || !hasText} setMore={setWhyMore} />}
                 {/* the walk button sits on the bubble's edge, on the side she walks to, and its arrow points along the path */}
                 {onNext && (

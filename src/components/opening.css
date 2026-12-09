@@ -233,3 +233,12 @@ button.sign-btn:hover { filter: brightness(0.94); }
 .say.is-place.is-below { justify-content: flex-start; padding: 6px 0 0; }
 .say.is-place.is-below .say-tip { display: none; }
 .say-fo .say.is-place .say-words { overflow-y: auto; overscroll-behavior: contain; }
+
+/* ==== the ending, at the gate =====================================================================================
+   today: the marks stay on the path and the turn to the other board leads, in that board's colour; the way back is quiet.
+   where the city answers: one light line of the project's own, under the gate's name */
+.app:not(.is-responsive) .say-fo .say.is-end .say-line .sign-btn.is-swap { width: 40px; height: 40px; background: #FBE58B; color: #2b2624; }
+.app:not(.is-responsive) .say-fo .say.is-end .say-line .sign-btn.is-swap svg { width: 20px; height: 20px; }
+.app:not(.is-responsive) .say-fo .say.is-end .say-go { background: none; color: #8A8178; }
+.say-end { display: block; max-width: 520px; margin-top: 6px; font-size: 21px; font-weight: 300; line-height: 1.45; text-align: center; }
+.say-fo .say.is-end .say-words:not(.is-open) { display: flex; flex-direction: column; align-items: center; }
