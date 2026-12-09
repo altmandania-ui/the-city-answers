@@ -5,6 +5,9 @@ import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
 import { tagsIn } from './components/Sources'
 import { Note, firstSentence, untag } from './components/Note'
+import { Opening } from './components/Opening'
+import { Fold } from './components/Fold'
+import { STATION_LINKS } from './web/links'
 import { LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
@@ -137,19 +140,8 @@ export default function App() {
   }, [])
   // a new board starts clean
   useEffect(() => setMarks(new Set()), [board])
-  // the first time the board is seen, the child walks to the first square that stops it, and stops there. Any click cancels.
-  useEffect(() => {
-    if (view !== 'board' || board !== 'today' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const first = cells.findIndex((c) => c.kind === 'square' && c.penalty)
-    const t = window.setTimeout(() => walkTo(first), 900)
-    const cancel = () => {
-      window.clearTimeout(t)
-      window.removeEventListener('pointerdown', cancel)
-    }
-    window.addEventListener('pointerdown', cancel)
-    return cancel
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // nothing moves on load: the child waits at the door, and "הלאה" in her bubble walks her to the next square with something to read
+  const nextStop = cells.findIndex((c, i) => i > current && (c.kind === 'station' || (c.kind === 'square' && !!cellText(c, board, shownDirection))))
 
   // Arrow keys walk the token. Hebrew reads right to left, so the left arrow is "next".
   useEffect(() => {
@@ -241,9 +233,11 @@ export default function App() {
       const full = [...new Set(steps.flatMap((y) => y?.why.map((w) => w.text) ?? []))]
       return { title, lead, full, tags: [...tags, ...sq.flatMap((x) => (x.kind === 'square' ? x.sources : []))] }
     }
-    if (board === 'responsive' && step) return { title: untag(step.title).replace(/\.$/, ''), lead: [firstSentence(step.whatHappens)], full: step.why.map((w) => w.text), tags }
-    if (tags.length === 0) return null
-    return { title, lead: [], full: [], tags }
+    // the catalog items that are this square's answer, where the project's own material states the link (web/links.ts)
+    const items = board === 'responsive' && shownDirection !== 'C' ? (STATION_LINKS.flatMap((l) => l.bySquare).find((b) => b.square === c.id)?.items ?? []) : []
+    if (board === 'responsive' && step) return { title: untag(step.title).replace(/\.$/, ''), lead: [firstSentence(step.whatHappens)], full: step.why.map((w) => w.text), tags, items }
+    if (tags.length === 0 && items.length === 0) return null
+    return { title, lead: [], full: [], tags, items }
   }
 
   return (
@@ -353,7 +347,7 @@ export default function App() {
             />
           )}
           <div className="controls" aria-hidden={board === 'today' || undefined} {...(board === 'today' ? { inert: true } : {})}>
-            <div className="controls-row">
+            <Fold icon="when" label="מתי" peek={shownMode !== 'weekday' ? MODES.find((md) => md.id === shownMode)!.label : undefined}>
               <div className="mode-tabs" role="group" aria-label="מתי">
                 {MODES.map((md) => (
                   <button key={md.id} type="button" aria-pressed={shownMode === md.id} onClick={() => setMode(md.id)}>
@@ -362,6 +356,8 @@ export default function App() {
                 ))}
                 {shownMode !== 'weekday' && <Why on={note === 'mode'} onClick={() => setNote(note === 'mode' ? null : 'mode')} />}
               </div>
+            </Fold>
+            <Fold icon="direction" label="כיוון" peek={shownDirection !== 'both' ? DIRECTIONS.find((d) => d.id === shownDirection)!.label : undefined}>
               <div className="direction-filter" role="group" aria-label="כיוון">
                 {DIRECTIONS.map((d) => (
                   <button key={d.id} type="button" aria-pressed={shownDirection === d.id} onClick={() => setDirection(d.id)}>
@@ -370,18 +366,32 @@ export default function App() {
                 ))}
                 {shownDirection !== 'both' && <Why on={note === 'dir'} onClick={() => setNote(note === 'dir' ? null : 'dir')} />}
               </div>
-            </div>
-            <div className="controls-row">
+            </Fold>
+            <Fold
+              icon="layers"
+              label="שכבות"
+              peek={
+                <span className="fold-dots" aria-hidden="true">
+                  {data.layers.map((l) => (
+                    <i key={l.id} className={layer && layer !== l.id ? 'is-off' : undefined} style={{ background: `var(--${l.colour})` }} />
+                  ))}
+                </span>
+              }
+            >
               <LayerChips active={layer} onChange={setLayer} />
               {layer && <Why on={note === 'layer'} onClick={() => setNote(note === 'layer' ? null : 'layer')} />}
-            </div>
+            </Fold>
           </div>
           {/* one note line, the same place for every "למה?" */}
           <div className="note-line" aria-live="polite">
             {noteContent}
+            <Opening board={board} mode={shownMode} />
           </div>
           <Board layout={layout} board={board} current={current} onSelect={walkTo} marks={marks} held={held} layer={layer} mode={shownMode} direction={shownDirection} onPathChange={editing ? setPath : undefined}
             why={whyFor}
+            onNext={editing ? undefined : () => (nextStop === -1 ? go(0) : walkTo(nextStop))}
+            nextIndex={nextStop}
+            onSwap={editing ? undefined : () => setBoard(board === 'today' ? 'responsive' : 'today')}
           />
         </div>
       </main>

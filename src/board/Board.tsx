@@ -7,6 +7,9 @@ import { EditHandles } from './EditHandles'
 import { placeBoard } from './geometry'
 import type { Layout } from './layouts'
 import { chalkDoodle, sketchLine, sketchPolygon, sketchRect } from './sketch'
+import { GoMark, MoreMark, SayMark, SwapMark } from './signs'
+import { catalogItems } from '../catalog/catalogData'
+import { SPECS } from '../catalog/designSpecs'
 
 const ILLUSTRATIONS = `${import.meta.env.BASE_URL}illustrations/`
 
@@ -53,7 +56,7 @@ type Props = {
   board: BoardState
   current: number
   /** what is said about a square when "למה?" is asked: Aya's sentence, then her full text and sources; null when nothing */
-  why?: (i: number) => { title: string; lead: string[]; full: string[]; tags: string[] } | null
+  why?: (i: number) => { title: string; lead: string[]; full: string[]; tags: string[]; items?: number[] } | null
   onSelect: (i: number) => void
   /** squares where today stopped the child on this walk: a red chalk mark stays */
   marks?: Set<number>
@@ -67,9 +70,15 @@ type Props = {
   direction?: Direction
   /** edit mode: draggable path points; called with the new path while dragging */
   onPathChange?: (d: string) => void
+  /** the walk button in the child's bubble: on to the next square that has something to read */
+  onNext?: () => void
+  /** where that walk goes: a square's index, or -1 for back to the start */
+  nextIndex?: number
+  /** show this same square on the other board */
+  onSwap?: () => void
 }
 
-export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, why, marks, held }: Props) {
+export function Board({ layout, board, current, onSelect, layer = null, mode = 'weekday', direction = 'both', onPathChange, why, marks, held, onNext, nextIndex = -1, onSwap }: Props) {
   const placeLabel = (i: number) => {
     const c = cells[i]
     return c.kind === 'station' ? stationById.get(c.stationId)?.name : c.kind === 'square' ? `משבצת ${c.number}` : ''
@@ -281,6 +290,16 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
                           <path d="M 5 12 A 7 7 0 1 0 8 6.5 M 8 2 V 6.5 H 12.5" />
                         </svg>
                       )}
+                      {/* one quiet sign per square that has something to read: today a small paper bubble (or the stop arrow); where the city answers, its layers' colours */}
+                      {cell.kind === 'square' && text && (board === 'today' ? !cell.penalty : cell.layerIds.length === 0 && !layer) && <SayMark />}
+                      {/* where the city answers, the square wears its layers' colours; the list beside the board names them */}
+                      {board === 'responsive' && !layer && cell.kind === 'square' && text && cell.layerIds.length > 0 && (
+                        <span className="cell-layers" aria-hidden="true">
+                          {cell.layerIds.map((id) => (
+                            <i key={id} style={{ background: `var(--${data.layers.find((l) => l.id === id)?.colour})` }} />
+                          ))}
+                        </span>
+                      )}
                       {/* the chosen layer: one disc on each of its squares; nothing by default */}
                       {board === 'responsive' && layer && inLayer(pc.index) && <span className="cell-disc" aria-hidden="true" />}
                       {board === 'responsive' && cell.kind === 'square' && cell.layerIds.length > 0 && (
@@ -396,26 +415,75 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         const st = c.kind === 'walk' ? null : stationById.get(c.stationId)
         const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' ? (board === 'today' ? st?.childExperience : '') : ''
         const w = why?.(current) ?? null
-        if (!words && !w) return null
+        if (!words && !w && !onNext && !onSwap) return null
         const open = whyAt === current && w
-        const W = 680
-        const H = 720
+        const hasText = !!w && (w.lead.length > 0 || w.full.length > 0 || (w.items?.length ?? 0) > 0)
+        // night and Shabbat: what the project's own time table says each of this square's layers does then, in place of the morning sentence
+        const timeRows = m !== 'weekday' && c.kind === 'square' && words ? c.layerIds.flatMap((id) => { const r = data.timeModes.table.find((t) => t.layerId === id); const l = data.layers.find((x) => x.id === id); return r && l ? [{ id, layer: r.layer, colour: l.colour, text: r[m] }] : [] }) : []
+        const goTo = placed.cells[nextIndex === -1 ? 0 : nextIndex].center
+        const goDx = goTo.x - pc.center.x
+        const goAngle = Math.round((Math.atan2(goTo.y - pc.center.y, goDx) * 180) / Math.PI)
+        // the board is the frame: her bubble never leaves it. Where there is no room above her, it opens under her square;
+        // its height is cut to the room there is, and a long text scrolls inside it
+        const PAD = layout.name === 'wide' ? 40 : 6
+        const W = Math.min(680, layout.width - PAD * 2)
         const anchor = { x: tokenAt.x, y: tokenAt.y - FIG_H * 0.95 }
-        const x = Math.max(4, Math.min(layout.width - W - 4, anchor.x - W / 2))
-        const y = anchor.y - H
+        const below = anchor.y < 330
+        const top = below ? tokenAt.y + layout.band * 0.8 : 0
+        const H = Math.max(120, below ? Math.min(720, layout.height - top - 8) : Math.min(720, anchor.y - 8))
+        const x = Math.max(PAD, Math.min(layout.width - W - PAD, anchor.x - W / 2))
+        const y = below ? top : anchor.y - H
         return (
           <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
-            <div className="say is-child" style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
-              <span className={`say-words${open ? ' is-open' : ''}`} aria-live="polite">
+            <div className={`say is-child${below ? ' is-below' : ''}`} style={{ ['--tip' as string]: `${anchor.x - x}px` }}>
+              <span className={`say-words${open ? ' is-open' : ''}`} style={{ maxHeight: H - 24 }} aria-live="polite">
                 <span className="say-line">
-                  {words}
+                  {timeRows.length > 0 ? (
+                    <span className="say-time">
+                      {timeRows.map((r) => (
+                        <span key={r.id} className="say-time-row">
+                          <span className="say-time-layer">
+                            <i style={{ background: `var(--${r.colour})` }} />
+                            {r.layer}
+                          </span>
+                          {r.text}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    words
+                  )}
                   {w && (
-                    <button type="button" className="why say-why" aria-expanded={!!open} onClick={() => toggleWhy(current)}>
-                      {open ? 'סגירה' : 'למה?'}
+                    <button
+                      type="button"
+                      className="sign-btn is-quiet"
+                      aria-expanded={!!open}
+                      aria-label={open ? 'סגירה' : hasText ? 'עוד על המשבצת' : 'מקורות'}
+                      title={open ? 'סגירה' : hasText ? 'עוד' : 'מקורות'}
+                      onClick={() => toggleWhy(current)}
+                    >
+                      <MoreMark open={!!open} sources={!hasText} />
+                    </button>
+                  )}
+                  {onSwap && (
+                    <button type="button" className="sign-btn is-swap" aria-label={board === 'today' ? 'אותה משבצת, כשהעיר עונה' : 'אותה משבצת, היום'} title={board === 'today' ? 'כשהעיר עונה' : 'היום'} onClick={onSwap}>
+                      <SwapMark />
                     </button>
                   )}
                 </span>
-                {open && <WhyText w={w} more={whyMore} setMore={setWhyMore} />}
+                {open && <WhyText w={w} more={whyMore || !hasText} setMore={setWhyMore} />}
+                {/* the walk button sits on the bubble's edge, on the side she walks to, and its arrow points along the path */}
+                {onNext && (
+                  <button
+                    type="button"
+                    className={`sign-btn is-go say-go is-${goDx < 0 ? 'left' : 'right'}${!words && !w ? ' is-bare' : ''}`}
+                    aria-label={nextIndex === -1 ? 'חזרה להתחלה' : 'הלאה, למשבצת הבאה שיש בה מה לקרוא'}
+                    title={nextIndex === -1 ? 'מההתחלה' : 'הלאה'}
+                    onClick={onNext}
+                  >
+                    <GoMark toStart={nextIndex === -1} angle={goAngle} />
+                  </button>
+                )}
               </span>
               <span className="say-tip" aria-hidden="true" />
             </div>
@@ -458,10 +526,30 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
 }
 
 /** the answer to "למה?": Aya's leading sentence; her full text and sources wait behind a quiet link */
-function WhyText({ w, more, setMore }: { w: { lead: string[]; full: string[]; tags: string[] }; more: boolean; setMore: (m: boolean) => void }) {
+function WhyText({ w, more, setMore }: { w: { lead: string[]; full: string[]; tags: string[]; items?: number[] }; more: boolean; setMore: (m: boolean) => void }) {
   const tags = [...new Set([...w.tags, ...w.full.flatMap(tagsIn)])]
+  const items = (w.items ?? []).flatMap((n) => catalogItems.find((i) => i.n === n) ?? [])
+  // the items' real parts, sizes and materials (designSpecs.ts, copied from the Figma sheet); items of one moment share one list
+  const specs = [...new Map(items.flatMap((i) => (SPECS[i.n] ? [[SPECS[i.n].from, SPECS[i.n]] as const] : []))).values()]
   return (
     <span className="say-why-text">
+      {items.length > 0 && (
+        <span className="say-items">
+          {items.map((i) => (
+            <span key={i.n} className="say-item">
+              <img src={`${import.meta.env.BASE_URL}${i.image}`} alt="" />
+              <span className="say-item-name">{i.name}</span>
+            </span>
+          ))}
+        </span>
+      )}
+      {specs.map((sp) => (
+        <span key={sp.from} className="say-spec">
+          {sp.lines.map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </span>
+      ))}
       {w.lead.filter(Boolean).map((l) => (
         <span key={l} className="say-lead">
           {l}

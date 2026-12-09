@@ -1,0 +1,224 @@
+/* ---- signs instead of words --------------------------------------------------------------------------------
+   One round button for every sign. Colour says which board: pink is today, yellow is the city answering.
+   The walk arrow wears this board's colour, the swap wears the other board's, and "more" stays paper-grey. */
+.sign-btn { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; color: var(--ink); background: #F2EEE7; vertical-align: middle; }
+button.sign-btn { cursor: pointer; pointer-events: auto; }
+.sign-btn svg { width: 16px; height: 16px; }
+.sign-btn path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sign-btn.is-go { background: #EAA3A8; }
+.sign-btn.is-swap { background: #FBE58B; }
+.app.is-responsive .sign-btn.is-go { background: #FBE58B; }
+.app.is-responsive .sign-btn.is-swap { background: #EAA3A8; }
+.mode-night .sign-btn { color: #2b2624; }
+button.sign-btn:hover { filter: brightness(0.94); }
+
+/* in her bubble: "more" and "swap" close the sentence; the walk arrow sits on the bubble's edge, on the side she walks to */
+.say-fo .say-line .sign-btn { align-self: center; }
+.say-fo .say-go { position: absolute; z-index: 3; top: 50%; width: 46px; height: 46px; margin-top: -23px; }
+.say-fo .say-go svg { width: 24px; height: 24px; }
+.say-fo .say-go.is-left { left: -30px; }
+.say-fo .say-go.is-right { right: -30px; }
+.say-fo .say-go.is-bare { position: static; margin: 0; }
+
+/* the small bubble on every square that has something to read */
+.board .cell-say { width: 30px; height: 30px; flex: none; }
+.cell-say path { fill: #FBE58B; stroke: #8A8178; stroke-width: 1.2; stroke-linejoin: round; }
+.mode-night .cell-say path { fill: #F0CF5A; stroke: none; }
+
+/* ---- the title block ---------------------------------------------------------------------------------------- */
+.stage-board .note-line:has(.opening) { align-self: stretch; }
+.note-line .note.opening { justify-content: center; align-items: center; gap: 6px 16px; }
+.note-line .opening .opening-lead { display: inline-flex; align-items: baseline; gap: 10px; font-size: 22px; font-weight: 500; line-height: 1.4; }
+.opening-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #EAA3A8; }
+.app.is-responsive .opening-dot { background: #F0CF5A; }
+.opening-keys { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }
+.opening-key { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.opening-key .cell-say, .opening-key .cell-penalty { position: static; width: 22px; height: 22px; flex: none; }
+.opening-key .sign-btn { width: 22px; height: 22px; }
+.opening-key .sign-btn svg { width: 12px; height: 12px; }
+.opening-key .cell-penalty path { fill: none; stroke: #A8434F; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.opening .sign-btn.is-quiet { width: 24px; height: 24px; }
+.opening .sign-btn.is-quiet svg { width: 13px; height: 13px; }
+/* in the line above the board, another note takes the line */
+.note-line > .note ~ .opening { display: none; }
+
+/* wide screen: the block stands in the margin beside the board, under the site title, as a map's title block does */
+@media (min-aspect-ratio: 16/10) and (min-width: 1200px) {
+  .note-line > .note ~ .opening { display: flex; }
+  .note-line .note.opening { position: absolute; top: -30px; inset-inline-start: 0; width: 232px; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; gap: 18px; text-align: start; }
+  .note-line .opening .opening-lead { font-size: 19px; line-height: 1.45; gap: 8px; }
+  .note-line .opening .opening-dot { width: 12px; height: 12px; }
+  .opening-keys { flex-direction: column; flex-wrap: nowrap; gap: 9px; }
+  .note-line .opening .note-full { top: 30px; inset-inline: 262px auto; width: min(46rem, calc(100vw - 600px)); max-width: none; padding-top: 0; }
+}
+
+/* phone */
+@media (max-width: 760px) {
+  .note-line .note.opening { justify-content: flex-start; }
+  .note-line .opening .opening-lead { font-size: 18px; }
+  .opening-dot { width: 11px; height: 11px; }
+  .say-fo .say-words { max-width: 100%; font-size: 22px !important; }
+  .say-fo .say-line { flex-wrap: wrap; justify-content: center; }
+  .say-fo .say-go, .say-fo .say-go.is-left, .say-fo .say-go.is-right { position: static; margin: 4px 0 0; }
+}
+
+/* ---- the layers' colours on the squares ---------------------------------------------------------------------- */
+.board .cell-layers { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+.board .cell-layers i { width: 12px; height: 12px; border-radius: 50%; outline: 1px solid #8A8178; }
+
+/* ---- wide screen: the choices of "העיר עונה" stand in the other margin, as three named lists --------------------
+   when · which direction · which layer. Each list is headed by its own name (the group's aria-label), one choice per row,
+   and the layers keep their colours, large, so the list is also the key to the dots on the squares. */
+@media (min-aspect-ratio: 16/10) and (min-width: 1200px) {
+  .stage-board .board-wrap { position: relative; padding-top: 36px; }
+  .stage-board .controls .why { align-self: flex-end; }
+  /* a note about a choice keeps to the board's own width, between the two margins */
+  .note-line > .note:not(.opening) { margin-inline: 262px; justify-content: center; }
+  .note-line > .note:not(.opening) .note-full { inset-inline: 262px; }
+  .stage-board .controls { position: absolute; z-index: 4; top: 6px; inset-inline-end: 0; width: 232px; height: auto; display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
+  .stage-board .controls-row { flex-direction: column; align-items: stretch; gap: 22px; }
+  .stage-board .controls .mode-tabs, .stage-board .controls .direction-filter, .stage-board .controls .layer-chips { flex-direction: column; align-items: flex-end; gap: 5px; }
+  .stage-board .controls .mode-tabs::before, .stage-board .controls .direction-filter::before, .stage-board .controls .layer-chips::before { content: attr(aria-label); margin-bottom: 3px; padding-inline: 4px; font-size: 13px; font-weight: 600; color: #6f6a64; }
+  .stage-board .controls button, .stage-board .controls .layer-chips .chip { min-height: 30px; font-size: 14px; }
+  .stage-board .controls .direction-filter button { font-size: 14px; }
+  .stage-board .controls .layer-chips .chip { flex-direction: row-reverse; gap: 8px; background: none; padding-inline: 6px 4px; }
+  .stage-board .controls .layer-chips .chip[aria-pressed='true'] { background: #F2EEE7; }
+  .stage-board .controls .layer-chips .chip .chip-dot { width: 16px; height: 16px; }
+}
+
+
+/* ==== LIGHT: one hierarchy =====================================================================================
+   1 the board, the girl and her sentence · 2 the title and the two boards · 3 everything else, quiet.
+   Nothing explains where to click: signs are small and few, lists are plain text, colour is kept for the layers. */
+
+/* the sentence under the title: a quiet subtitle */
+.note-line .opening .opening-lead { font-size: 16px; font-weight: 400; line-height: 1.5; color: #6f6a64; }
+.note-line .opening .opening-dot { width: 9px; height: 9px; }
+.opening .sign-btn.is-quiet { width: 20px; height: 20px; background: none; color: #8A8178; }
+
+/* signs on the squares: small and soft */
+.board .cell-say { width: 22px; height: 22px; }
+.cell-say path { fill: #FBF9F4; stroke: none; }
+.app.is-responsive .cell-say path { stroke: #B9B2A8; stroke-width: 1.2; }
+.board .cell-layers { gap: 3px; margin-top: 0; }
+.board .cell-layers i { width: 10px; height: 10px; outline: 0; }
+
+/* in her bubble: the walk arrow is the one coloured thing; the rest are small and grey */
+.say-fo .say-line .sign-btn { width: 24px; height: 24px; background: none; color: #8A8178; }
+.say-fo .say-line .sign-btn svg { width: 15px; height: 15px; }
+.say-fo .say-line .sign-btn path { stroke-width: 2; }
+.say-fo .say-line .sign-btn:hover { color: var(--ink); filter: none; }
+.say-fo .say-go { width: 40px; height: 40px; margin-top: -20px; }
+.say-fo .say-go svg { width: 20px; height: 20px; }
+.say-fo .say-go.is-left { left: -26px; }
+.say-fo .say-go.is-right { right: -26px; }
+
+@media (min-aspect-ratio: 16/10) and (min-width: 1200px) {
+  .note-line .note.opening { width: 210px; gap: 0; }
+  /* the three lists: plain words, no pills; the chosen one is simply darker */
+  .stage-board .controls { gap: 18px; width: 200px; }
+  .stage-board .controls-row { gap: 18px; }
+  .stage-board .controls .mode-tabs, .stage-board .controls .direction-filter, .stage-board .controls .layer-chips { gap: 0; }
+  .stage-board .controls .mode-tabs::before, .stage-board .controls .direction-filter::before, .stage-board .controls .layer-chips::before { margin-bottom: 2px; padding-inline: 0; font-size: 12px; font-weight: 500; color: #A8A198; }
+  .stage-board .controls button, .stage-board .controls .layer-chips .chip, .stage-board .controls .direction-filter button { min-height: 25px; padding: 0; font-size: 14px; font-weight: 400; color: color-mix(in srgb, var(--ink) 55%, transparent) !important; background: none !important; }
+  .stage-board .controls button:hover { color: var(--ink) !important; }
+  .stage-board .controls button[aria-pressed='true'], .stage-board .controls .layer-chips .chip[aria-pressed='true'] { color: var(--ink) !important; font-weight: 600; }
+  .stage-board .controls .layer-chips .chip .chip-dot { width: 11px; height: 11px; }
+  .stage-board .controls .why { min-height: 22px; padding: 0 9px; font-size: 12px; color: var(--ink) !important; background: #FBE58B !important; }
+}
+/* the note line is only as clickable as what is in it, so it never lies over the lists beside the board */
+.stage-board .note-line { pointer-events: none; }
+.stage-board .note-line > * { pointer-events: auto; }
+.app .say-fo .say-line .sign-btn.is-swap, .app .say-fo .say-line .sign-btn.is-quiet { background: none; }
+.mode-night .stage-board .controls .why { color: #2b2624 !important; }
+
+
+/* ==== the board is a frame ====================================================================================== */
+.say.is-child.is-below { justify-content: flex-start; padding: 6px 0 0; }
+.say.is-child.is-below .say-tip { display: none; }
+.say-fo .say.is-child .say-words { overflow-y: auto; overscroll-behavior: contain; }
+/* the walk arrow must not be cut by the bubble's own scrolling box */
+.say-fo .say.is-child .say-words:not(.is-open) { overflow: visible; }
+
+/* ==== lighter type in every note ================================================================================ */
+.say-fo .say-words { font-size: 24px !important; font-weight: 400; line-height: 1.4; }
+.say-fo .say.is-place .say-words { font-size: 20px !important; font-weight: 400; }
+.say-fo .say-title { font-weight: 500; }
+.say-fo .say-why-text { font-size: 18px; font-weight: 300; line-height: 1.55; }
+.say-fo .say-full { font-size: 17px; }
+.say-fo .say-why-text .source-list { font-size: 14px; }
+.say-fo .say-more-link { font-size: 15px; }
+.note-line .note-title { font-size: 16px; font-weight: 500; }
+.note-line .note-lead { font-size: 15px; font-weight: 300; }
+.note-line .opening .opening-lead { font-size: 15px; font-weight: 300; }
+.note-line .note-chip { font-size: 13px; font-weight: 400; }
+.note-line .note-full { font-size: 15px; font-weight: 300; }
+
+/* ==== the filters, folded ========================================================================================
+   three small icons with their names; a peek at what is chosen (the layers peek is their colours); a click opens the list */
+.stage-board .controls { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 6px 26px; height: auto; min-height: 34px; }
+.fold { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.stage-board .controls .fold-head { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0; font: inherit; font-size: 14px; font-weight: 400; color: color-mix(in srgb, var(--ink) 65%, transparent) !important; background: none !important; border: 0; border-radius: 0; cursor: pointer; opacity: 1; }
+.stage-board .controls .fold-head:hover, .stage-board .controls .fold.is-open .fold-head { color: var(--ink) !important; }
+.fold-icon { flex: none; width: 22px; height: 22px; }
+.fold-icon path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fold-peek { font-size: 13px; font-weight: 500; color: var(--ink); }
+.fold-dots { display: inline-flex; gap: 3px; }
+.fold-dots i { width: 9px; height: 9px; border-radius: 50%; }
+.fold-dots i.is-off { opacity: 0.25; }
+.fold-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-inline-start: 30px; }
+
+@media (min-aspect-ratio: 16/10) and (min-width: 1200px) {
+  .stage-board .controls { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-end; gap: 12px; }
+  .fold { align-items: flex-end; width: 100%; }
+  .stage-board .controls .fold-head { flex-direction: row-reverse; }
+  .fold-body { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 0; padding-inline: 0 30px; margin-bottom: 6px; }
+  .stage-board .controls .mode-tabs::before, .stage-board .controls .direction-filter::before, .stage-board .controls .layer-chips::before { content: none; }
+}
+/* an open note scrolls inside itself, so the walk arrow comes inside it, under the text */
+.say-fo .say-words.is-open .say-go, .say-fo .say-words.is-open .say-go.is-left, .say-fo .say-words.is-open .say-go.is-right { position: static; margin: 8px 0 0; }
+
+/* ==== notes backed by the catalog =================================================================================
+   where the project's material ties a square to catalog items, "+" shows them: the catalog's own drawing and name,
+   then the parts, sizes and materials from the detail sheet */
+.say-items { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+.say-item { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; }
+.say-item img { width: 150px; height: 110px; object-fit: contain; }
+.say-item-name { font-size: 16px; font-weight: 500; line-height: 1.3; }
+.say-spec { display: grid; gap: 3px; justify-self: stretch; text-align: start; font-size: 15px; font-weight: 300; line-height: 1.45; }
+.say-spec > span { padding-inline-start: 12px; text-indent: -12px; }
+.say-spec > span::before { content: '· '; }
+.say-fo .say-lead { font-size: 17px; }
+
+/* ==== night and Shabbat ============================================================================================
+   her bubble speaks the time table: one line per layer of the square, the layer named in its own colour */
+.say-time { display: grid; gap: 6px; text-align: start; }
+.say-time-row { display: grid; gap: 0; font-size: 21px; line-height: 1.35; }
+.say-time-layer { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; opacity: 0.75; }
+.say-time-layer i { width: 9px; height: 9px; border-radius: 50%; }
+/* everything of mine reads on the dark paper too: tones come from the ink, not from fixed greys */
+.note-line .opening .opening-lead { color: color-mix(in srgb, var(--ink) 68%, transparent); }
+.opening .sign-btn.is-quiet, .say-fo .say-line .sign-btn { color: color-mix(in srgb, var(--ink) 60%, transparent); }
+.mode-night .say-fo .say-line .sign-btn { color: #C9CDD6; }
+.mode-night .say-fo .say-line .sign-btn:hover { color: #fff; }
+.mode-night .say-spec, .mode-night .say-item-name { color: #F2EEE7; }
+.mode-night .say-item img { background: #F2EEE7; border-radius: 10px; }
+.mode-night .say-fo .say-why-text .source-list, .mode-night .say-fo .say-more-link { color: #C9CDD6; }
+.mode-night .opening-dot { background: #F0CF5A; }
+
+/* sizes inside the bubble are in the board's own units (the board is drawn about two thirds of its size on a laptop),
+   so they are set large enough to read there; the lightness comes from the weight, not from shrinking */
+.say-fo .say-words { font-size: 27px !important; }
+.say-fo .say-why-text { font-size: 22px; }
+.say-fo .say-lead { font-size: 22px; }
+.say-fo .say-full { font-size: 21px; }
+.say-fo .say-why-text .source-list { font-size: 17px; }
+.say-fo .say-more-link { font-size: 18px; }
+.say-item { width: 170px; }
+.say-item img { width: 170px; height: 124px; }
+.say-item-name { font-size: 20px; }
+.say-spec { font-size: 20px; gap: 4px; }
+.say-time-row { font-size: 25px; }
+.say-time-layer { font-size: 17px; }
+.say-time-layer i { width: 11px; height: 11px; }
+.say-fo .say-words.is-open { max-width: 640px; }
