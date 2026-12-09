@@ -499,15 +499,18 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         if (!w || !v) return null
         const c = placed.cells[whyAt].cell
         const words = c.kind === 'square' ? cellText(c, board, dir) : ''
-        const W = 620
-        const H = 720
+        // the board is the frame here too: with no room above the drawing, the note opens under it; a long text scrolls inside
+        const W = Math.min(620, layout.width - 8)
         const ax = v.box.x + v.box.w / 2
         const x = Math.max(4, Math.min(layout.width - W - 4, ax - W / 2))
-        const y = v.box.y + 6 - H
+        const below = v.box.y < 400
+        const top = v.box.y + v.box.h - 6
+        const H = Math.max(160, below ? Math.min(720, layout.height - top - 8) : Math.min(720, v.box.y - 2))
+        const y = below ? top : v.box.y + 6 - H
         return (
           <foreignObject x={x} y={y} width={W} height={H} className="say-fo">
-            <div className="say is-place" style={{ ['--tip' as string]: `${ax - x}px` }}>
-              <span className="say-words is-open" role="dialog" aria-label={w.title}>
+            <div className={`say is-place${below ? ' is-below' : ''}`} style={{ ['--tip' as string]: `${ax - x}px` }}>
+              <span className="say-words is-open" style={{ maxHeight: H - 24 }} role="dialog" aria-label={w.title}>
                 <span className="say-line">
                   <strong className="say-title">{w.title}</strong>
                   <button type="button" className="sign-btn is-quiet" aria-label="סגירה" title="סגירה" onClick={() => setWhyAt(null)}>

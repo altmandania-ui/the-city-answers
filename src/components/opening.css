@@ -228,3 +228,8 @@ button.sign-btn:hover { filter: brightness(0.94); }
 .sign-btn.close-x svg { width: 18px; height: 18px; }
 .say-fo .say.is-place .say-line { align-items: center; }
 .say-fo .say.is-child .say-line:has(> .sign-btn:first-child) { justify-content: center; }
+
+/* a drawing's note keeps to the frame like the girl's: under the drawing where there is no room above it */
+.say.is-place.is-below { justify-content: flex-start; padding: 6px 0 0; }
+.say.is-place.is-below .say-tip { display: none; }
+.say-fo .say.is-place .say-words { overflow-y: auto; overscroll-behavior: contain; }
