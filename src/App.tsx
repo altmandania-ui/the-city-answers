@@ -1,3 +1,4 @@
+import { catalogItems } from './catalog/catalogData'
 import { ItemView } from './catalog/ItemView'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board, cellText } from './board/Board'
@@ -11,6 +12,7 @@ import { STATION_LINKS } from './web/links'
 import { LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
+import { KnowledgeMap } from './web/KnowledgeMap'
 import { IsoCatalog } from './catalog/IsoCatalog'
 import { Catalog, PlaceCard } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
@@ -66,9 +68,7 @@ export default function App() {
   const shownMode: Mode = board === 'today' ? 'weekday' : mode
   const [current, setCurrent] = useState(0)
   const [layer, setLayer] = useState<string | null>(null)
-  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map'>(() =>
-    location.hash === '#history' ? 'history' : location.hash === '#catalog' || location.hash === '#details' ? 'catalog' : location.hash === '#map' || location.hash === '#gate' ? 'map' : 'board',
-  )
+  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web'>(() => viewOf(location.hash))
   // the place whose details are open (a drawing that was clicked)
   // night and Shabbat colour only the board; every other page keeps the day paper
   useEffect(() => applyPalette(view === 'board' && shownMode === 'night' ? night : view === 'board' && shownMode === 'shabbat' ? shabbat : day), [shownMode, view])
@@ -76,9 +76,30 @@ export default function App() {
   const [note, setNote] = useState<'mode' | 'dir' | 'layer' | null>(null)
   const [place, setPlace] = useState<string | null>(null)
   // the details catalog: which tab, which item is open, which map code it is filtered by
-  const [catalogTab, setCatalogTab] = useState<'iso' | 'places'>('iso')
-  // #details opens the first item, whose 1:20 detail is one click away
-  const [isoOpen, setIsoOpen] = useState<number | null>(() => (location.hash === '#details' ? 1 : null))
+  const [catalogTab, setCatalogTab] = useState<'iso' | 'places'>(() => (location.hash === '#catalog/places' ? 'places' : 'iso'))
+  // #details opens the first item, whose 1:20 detail is one click away; #catalog/7 opens item 7
+  const [isoOpen, setIsoOpen] = useState<number | null>(() => itemOf(location.hash))
+  // every page and every catalog item has its own address, to send a specific thing (the knowledge map keeps its own part after #web)
+  useEffect(() => {
+    const h = location.hash
+    const want =
+      view === 'catalog' ? `#catalog${isoOpen ? `/${isoOpen}` : catalogTab === 'places' ? '/places' : ''}`
+      : view === 'web' ? (h.startsWith('#web') ? h : '#web')
+      : view === 'map' ? (h === '#gate' ? h : '#map')
+      : `#${view}`
+    if (h !== want) history.replaceState(null, '', want)
+  }, [view, isoOpen, catalogTab])
+  useEffect(() => {
+    const on = () => {
+      setView(viewOf(location.hash))
+      if (location.hash.startsWith('#catalog') || location.hash === '#details') {
+        setIsoOpen(itemOf(location.hash))
+        setCatalogTab(location.hash === '#catalog/places' ? 'places' : 'iso')
+      }
+    }
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
   // where the map opens when another view sends us there
   const [mapStart, setMapStart] = useState<{ map: 'route' | 'gate'; code: string | null } | null>(null)
@@ -252,6 +273,7 @@ export default function App() {
               ['board', 'הלוח'],
               ['map', 'מפה'],
               ['catalog', 'פרטים'],
+              ['web', 'מפת הידע'],
               ['history', 'איך הגענו לכאן'],
             ] as const
           ).map(([v, label]) => (
@@ -281,7 +303,11 @@ export default function App() {
         )}
       </header>
 
-      {view === 'map' ? (
+      {view === 'web' ? (
+        <main className="stage stage-web is-full">
+          <KnowledgeMap />
+        </main>
+      ) : view === 'map' ? (
         <MapView
           onOpenCode={openCodeInCatalog}
           start={mapStart}
@@ -420,3 +446,13 @@ function Why({ on, onClick }: { on: boolean; onClick: () => void }) {
   )
 }
 
+/** the page an address opens: #board, #map (#gate), #catalog (#details, #catalog/7), #web (and its own parts), #history */
+function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' {
+  const first = hash.replace(/^#/, '').split('/')[0]
+  return first === 'web' ? 'web' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
+}
+function itemOf(hash: string): number | null {
+  if (hash === '#details') return 1
+  const m = /^#(?:catalog|details)\/(\d+)$/.exec(hash)
+  return m && catalogItems.some((c) => c.n === Number(m[1])) ? Number(m[1]) : null
+}
