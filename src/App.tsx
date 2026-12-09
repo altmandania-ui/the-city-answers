@@ -231,7 +231,9 @@ export default function App() {
       const lead = [...new Set(sq.map((x) => cellText(x, 'responsive', shownDirection)).filter(Boolean))]
       const steps = sq.flatMap((x) => (x.kind === 'square' && x.step ? [data.scenarios.find((y) => y.id === x.step![0])?.steps.find((y) => y.n === Number(x.step!.slice(1)))] : []))
       const full = [...new Set(steps.flatMap((y) => y?.why.map((w) => w.text) ?? []))]
-      return { title, lead, full, tags: [...tags, ...sq.flatMap((x) => (x.kind === 'square' ? x.sources : []))] }
+      // the station's catalog items: those stated for its squares (web/links.ts)
+      const stItems = shownDirection === 'C' ? [] : [...new Set((STATION_LINKS.find((l) => l.stationId === st.id)?.bySquare ?? []).flatMap((b) => b.items))]
+      return { title, lead, full, tags: [...tags, ...sq.flatMap((x) => (x.kind === 'square' ? x.sources : []))], items: stItems }
     }
     // the catalog items that are this square's answer, where the project's own material states the link (web/links.ts)
     const items = board === 'responsive' && shownDirection !== 'C' ? (STATION_LINKS.flatMap((l) => l.bySquare).find((b) => b.square === c.id)?.items ?? []) : []

@@ -4,6 +4,7 @@ import { cells, stationById, type SquareCell } from '../data'
 import { Rich } from './Card'
 import { layerById } from './Layers'
 import { Sources, tagsIn } from './Sources'
+import { MoreMark } from '../board/signs'
 
 const ILLUSTRATIONS = `${import.meta.env.BASE_URL}illustrations/`
 
@@ -132,8 +133,8 @@ export function PlaceCard({ id, onSelect, onClose }: { id: string; onSelect: (i:
         <Sources tags={tags} />
       </div>
       <div className="step-nav">
-        <button type="button" className="btn" onClick={onClose}>
-          סגירה
+        <button type="button" className="sign-btn close-x" aria-label="סגירה" title="סגירה" onClick={onClose}>
+          <MoreMark open />
         </button>
       </div>
     </section>

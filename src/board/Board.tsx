@@ -413,7 +413,8 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
         const pc = placed.cells[current]
         const c = pc.cell
         const st = c.kind === 'walk' ? null : stationById.get(c.stationId)
-        const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' ? (board === 'today' ? st?.childExperience : '') : ''
+        // a station where the city answers has no sentence of its own in the material: she says its name, and "+" opens its answers
+        const words = c.kind === 'square' ? cellText(c, board, dir) : c.kind === 'station' ? (board === 'today' ? st?.childExperience : st?.name) : ''
         const w = why?.(current) ?? null
         if (!words && !w && !onNext && !onSwap) return null
         const open = whyAt === current && w
@@ -509,8 +510,8 @@ export function Board({ layout, board, current, onSelect, layer = null, mode = '
               <span className="say-words is-open" role="dialog" aria-label={w.title}>
                 <span className="say-line">
                   <strong className="say-title">{w.title}</strong>
-                  <button type="button" className="why say-why" onClick={() => setWhyAt(null)}>
-                    סגירה
+                  <button type="button" className="sign-btn is-quiet" aria-label="סגירה" title="סגירה" onClick={() => setWhyAt(null)}>
+                    <MoreMark open />
                   </button>
                 </span>
                 {words && <span className="say-sub">{words}</span>}

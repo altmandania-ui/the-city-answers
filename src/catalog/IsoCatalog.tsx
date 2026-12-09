@@ -7,6 +7,7 @@ import { routeMap, gateMap } from '../maps/mapData'
 import { KeyTitle } from '../maps/MapView'
 import { SPECS } from './designSpecs'
 import { catalogItems, catalogSubtitle, catalogTitle, isGateItem, itemsForCode, type CatalogItem } from './catalogData'
+import { MoreMark } from '../board/signs'
 
 const NONE = 'none'
 /** the caption without its map codes: what is left is the catalog's own note about the detail */
@@ -187,8 +188,8 @@ export function IsoCard({ open, onOpen, onShowOnMap, onOpenGate }: Pick<Props, '
           </strong>{' '}
           {item.caption}
         </p>
-        <button type="button" className="btn" onClick={() => setBig(false)}>
-          סגירה
+        <button type="button" className="sign-btn close-x" aria-label="סגירה" title="סגירה" onClick={() => setBig(false)}>
+          <MoreMark open />
         </button>
       </dialog>
     </section>
