@@ -28,12 +28,12 @@ export const sources: Record<Source['id'], Source> = {
     url: 'https://he.wikisource.org/wiki/תקנות_שוויון_זכויות_לאנשים_עם_מוגבלות_(התאמות_נגישות_למקום_ציבורי_שאינו_בניין)',
   },
   U95: { id: 'U95', name: 'Urban95', url: 'https://vanleerfoundation.org/urban95/' },
-  PROJ: { id: 'PROJ', name: 'ההצעה: רצועת הליכה 2.4–4.8 מ׳ [ע״י 130]', url: '' },
+  PROJ: { id: 'PROJ', name: 'ההצעה: רצועת הליכה 2.4-4.8 מ׳ [ע״י 130]', url: '' },
 }
 
 /** the thresholds, in metres, of the clear walking path that is left */
 export const RULES = [
-  { min: 2.4, short: 'מינימום ההצעה, וליד בית ספר', text: 'רצועת הליכה 2.4–4.8 מ׳ לפי ההצעה [ע״י 130]; גם המעבר המומלץ והמינימום ליד בית ספר', src: ['PROJ', 'GDCI', 'FHWA'] as const },
+  { min: 2.4, short: 'מינימום ההצעה, וליד בית ספר', text: 'רצועת הליכה 2.4-4.8 מ׳ לפי ההצעה [ע״י 130]; גם המעבר המומלץ והמינימום ליד בית ספר', src: ['PROJ', 'GDCI', 'FHWA'] as const },
   { min: 1.8, short: 'שני כיסאות גלגלים עוברים', text: 'מינימום מוחלט למעבר חופשי (1.8 מ׳)', src: ['GDCI'] as const },
   { min: 1.5, short: 'ילד ומלווה זה לצד זה', text: 'מינימום לשני אנשים שהולכים יחד (1.5 מ׳)', src: ['FHWA'] as const },
   { min: 1.1, short: 'מותר רק להיצרות של עד 5 מ׳', text: 'תקנות הנגישות: היצרות עד 1.10 מ׳, לאורך 5 מ׳ לכל היותר', src: ['ISR'] as const },

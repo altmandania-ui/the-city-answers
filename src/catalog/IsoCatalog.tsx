@@ -77,7 +77,7 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
       <Key
         items={[
           { sym: SYM.people, label: 'ילד · מבוגר' },
-          { sym: SYM.tag, label: 'סימון במפה (א1–א6)' },
+          { sym: SYM.tag, label: 'סימון במפה (א1-א6)' },
         ]}
       />
     </section>

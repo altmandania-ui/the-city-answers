@@ -181,7 +181,7 @@ export const legend: LegendItem[] = [
   { label: 'נקודת סיכון', tx: 1034, ty: 2817, toggles: 'risks', swatch: { kind: 'triangle', x: 1064, y: 2815, w: 32, h: 26 } },
   { label: 'אלמנט במסלול', tx: 674, ty: 2643, toggles: 'tags', swatch: { kind: 'tag', x: 693, y: 2641, w: 54, h: 30 } },
   { label: 'מקום שהייה והתכנסות', tx: 674, ty: 2701, swatch: { kind: 'ellipse', x: 701, y: 2695, d: 38, fill: '#f6d55c', stroke: '#b8860f', width: 1.4, dash: '5 4' } },
-  { label: 'רחוב השער, סגור 07:30–08:15', tx: 674, ty: 2759, swatch: { kind: 'line', x: 690, y: 2772, w: 60, colour: '#f6d55c', width: 22 } },
+  { label: 'רחוב השער, סגור 07:30-08:15', tx: 674, ty: 2759, swatch: { kind: 'line', x: 690, y: 2772, w: 60, colour: '#f6d55c', width: 22 } },
   { label: 'רחוב סגור לרכב (קיים)', tx: 674, ty: 2817, swatch: { kind: 'line', x: 690, y: 2830, w: 60, colour: '#b9d8bd', width: 22 } },
   { label: 'אתר בנייה פעיל', tx: 314, ty: 2643, swatch: { kind: 'rect', x: 342, y: 2641, w: 36, h: 30, fill: '#f7d9d2', stroke: '#c4473a', width: 1.2, dash: '5 3' } },
   { label: 'עץ קיים (סקר העצים העירוני)', tx: 314, ty: 2701, swatch: { kind: 'ellipse', x: 347, y: 2701, d: 26, fill: '#dbe8d2', stroke: '#7f9f78', width: 1 } },

@@ -65,7 +65,18 @@ type Data = {
   }
 }
 
-export const data = raw as unknown as Data
+// The site shows no long dashes: a range reads with a short hyphen ("5-7"), and a dash between two phrases becomes a comma.
+// project.md and data.json keep the text as written; only what is shown changes, tags included, so they still match each other.
+const noDash = (v: unknown): unknown =>
+  typeof v === 'string'
+    ? v.replace(/\s*\u2014\s*/g, ', ').replace(/\u2013/g, '-')
+    : Array.isArray(v)
+      ? v.map(noDash)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, noDash(x)]))
+        : v
+
+export const data = noDash(raw) as Data
 export const cells = data.board.cells
 export const stationById = new Map(data.stations.map((s) => [s.id, s]))
 

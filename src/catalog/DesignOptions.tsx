@@ -41,11 +41,11 @@ const SPOT: Record<number, { spot: Spot; why: string }> = {
 /** heights given in "פרטים · הדמיה איזומטרית", drawn in the section. at: on the fence line, or on the pole at the curb */
 type Mark = { y0: number; y1: number; label: string; at: 'fence' | 'curb' }
 const HEIGHTS: Record<number, Mark[]> = {
-  1: [{ y0: 0.95, y1: 1.25, label: 'פס הזמן 95–125 ס״מ', at: 'curb' }],
+  1: [{ y0: 0.95, y1: 1.25, label: 'פס הזמן 95-125 ס״מ', at: 'curb' }],
   4: [{ y0: 1.05, y1: 1.15, label: 'הקיפוד, מרכז ב־1.10 מ׳', at: 'fence' }],
   7: [
-    { y0: 0.95, y1: 1.15, label: 'חלון ילד 0.95–1.15', at: 'fence' },
-    { y0: 1.4, y1: 1.6, label: 'חלון מבוגר 1.40–1.60', at: 'fence' },
+    { y0: 0.95, y1: 1.15, label: 'חלון ילד 0.95-1.15', at: 'fence' },
+    { y0: 1.4, y1: 1.6, label: 'חלון מבוגר 1.40-1.60', at: 'fence' },
     { y0: 0, y1: 0.15, label: 'מדרך 15 ס״מ', at: 'fence' },
   ],
 }
@@ -288,7 +288,7 @@ function Section({ c, item, spot }: { c: Choice; item: CatalogItem; spot: Spot }
       {/* the eye band, 95–130 cm */}
       <rect x={0} y={y(1.3)} width={W} height={0.35} fill="var(--yellow)" fillOpacity={0.25} />
       <text x={W - 0.05} y={y(1.3) - 0.05} textAnchor="end" className="plan-label is-red">
-        גובה עיניים 95–130 ס״מ [איה]
+        גובה עיניים 95-130 ס״מ [איה]
       </text>
       {/* the detail's heights, from "פרטים · הדמיה איזומטרית" */}
       {marks.map((mk) => {
