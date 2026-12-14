@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 470 1420 330" fill="none"><g><path d="M1480 470H60V800H1480V470Z" fill="white" stroke="#D9DFE7" />
+<path d="M1480 470H60V514H1480V470Z" fill="#C96A35" />
+<path d="M1382 546H1440Z" fill="black" />
+<path d="M1382 546H1440" stroke-width="9" stroke-linecap="round" stroke="#C96A35" />
+<path d="M1382 610H1440Z" fill="black" />
+<path d="M1382 610H1440" stroke-width="9" stroke-linecap="round" stroke="#4E7FA0" />
+<path d="M1382 674H1440Z" fill="black" />
+<path d="M1382 674H1385.38M1440 674H1436.62M1390.22 674H1396.98M1401.82 674H1408.58M1413.42 674H1420.18M1425.02 674H1431.78" stroke-width="2" stroke-linecap="round" stroke="#C96A35" />
+<path d="M1412 751C1419.18 751 1425 745.18 1425 738C1425 730.82 1419.18 725 1412 725C1404.82 725 1399 730.82 1399 738C1399 745.18 1404.82 751 1412 751Z" fill="white" stroke-width="4" stroke="#C96A35" />
+<path d="M1412 743C1414.76 743 1417 740.761 1417 738C1417 735.239 1414.76 733 1412 733C1409.24 733 1407 735.239 1407 738C1407 740.761 1409.24 743 1412 743Z" fill="#C96A35" />
+<path d="M1062 532L1047 558H1077L1062 532Z" fill="#C96A35" stroke-width="2" stroke-linejoin="round" stroke="white" />
+<path d="M1062 626C1076.36 626 1088 618.837 1088 610C1088 601.163 1076.36 594 1062 594C1047.64 594 1036 601.163 1036 610C1036 618.837 1047.64 626 1062 626Z" fill="#F1CDB0" fill-opacity="0.55" />
+<path d="M1087.78 607.924C1087.93 608.603 1088 609.296 1088 610C1088 610.704 1087.93 611.397 1087.78 612.076M1086.17 604.091C1085.45 602.974 1084.53 601.919 1083.44 600.942M1080.06 598.488C1078.91 597.804 1077.65 597.184 1076.31 596.639M1072.34 595.316C1071.03 594.966 1069.67 594.68 1068.25 594.466M1064.09 594.051C1063.4 594.017 1062.7 594 1062 594C1061.3 594 1060.6 594.017 1059.91 594.051M1055.75 594.466C1054.33 594.68 1052.97 594.966 1051.66 595.316M1047.69 596.639C1046.35 597.184 1045.09 597.804 1043.94 598.488M1040.56 600.942C1039.47 601.919 1038.55 602.974 1037.83 604.091M1036.22 607.924C1036.07 608.603 1036 609.296 1036 610C1036 610.704 1036.07 611.397 1036.22 612.076M1037.83 615.909C1038.55 617.026 1039.47 618.081 1040.56 619.058M1043.94 621.512C1045.09 622.196 1046.35 622.816 1047.69 623.361M1051.66 624.684C1052.97 625.034 1054.33 625.32 1055.75 625.534M1059.91 625.949C1060.6 625.983 1061.3 626 1062 626C1062.7 626 1063.4 625.983 1064.09 625.949M1068.25 625.534C1069.67 625.32 1071.03 625.034 1072.34 624.684M1076.31 623.361C1077.65 622.816 1078.91 622.196 1080.06 621.512M1083.44 619.058C1084.53 618.081 1085.45 617.026 1086.17 615.909" stroke="#C96A35" />
+<path d="M1044 664V684Z" fill="black" />
+<path d="M1044 664V684" stroke-width="2.4" stroke="#2F3A4A" />
+<path d="M1052 664V684Z" fill="black" />
+<path d="M1052 664V684" stroke-width="2.4" stroke="#2F3A4A" />
+<path d="M1060 664V684Z" fill="black" />
+<path d="M1060 664V684" stroke-width="2.4" stroke="#2F3A4A" />
+<path d="M1068 664V684Z" fill="black" />
+<path d="M1068 664V684" stroke-width="2.4" stroke="#2F3A4A" />
+<path d="M1076 664V684Z" fill="black" />
+<path d="M1076 664V684" stroke-width="2.4" stroke="#2F3A4A" />
+<path d="M1062 752V736Z" fill="black" />
+<path d="M1062 752V736" stroke-width="1.4" stroke="#2F3A4A" />
+<path d="M1063.5 724H1060.5C1059.67 724 1059 724.672 1059 725.5V734.5C1059 735.328 1059.67 736 1060.5 736H1063.5C1064.33 736 1065 735.328 1065 734.5V725.5C1065 724.672 1064.33 724 1063.5 724Z" fill="#2F3A4A" />
+<path d="M722 540H688V560H722V540Z" fill="#F7D9D2" />
+<path d="M688 542.083V540H690.656M688 544.583V548.75M688 551.25V555.417M688 557.917V560H690.656M693.844 560H699.156M702.344 560H707.656M710.844 560H716.156M719.344 560H722V557.917M722 555.417V551.25M722 548.75V544.583M722 542.083V540H719.344M716.156 540H710.844M707.656 540H702.344M699.156 540H693.844" stroke-width="1.4" stroke="#C4473A" />
+<path d="M705 550V528M694 528H730M726 528V537" stroke-width="1.4" stroke="#C96A35" />
+<g opacity="0.8">
+<path d="M682 610H740Z" fill="black" />
+<path d="M682 610H683.611M740 610H738.389M690.056 610H693.278M699.722 610H702.944M709.389 610H712.611M719.056 610H722.278M728.722 610H731.944" stroke-width="7" stroke="#C4473A" />
+</g>
+<path d="M712 662L702 682H722L712 662Z" fill="white" stroke-width="1.6" stroke="#2F3A4A" />
+<path d="M682 738H740Z" fill="black" />
+<path d="M682 738H683.055M740 738H738.945M692.545 738H694.655M704.145 738H706.255M715.745 738H717.855M727.345 738H729.455" stroke-width="2.2" stroke-linecap="round" stroke="#2F3A4A" />
+<path d="M362 560V544Z" fill="black" />
+<path d="M362 560V544" stroke-width="1.2" stroke="#6F675E" />
+<path d="M366 534H358C356.895 534 356 534.895 356 536V542C356 543.105 356.895 544 358 544H366C367.105 544 368 543.105 368 542V536C368 534.895 367.105 534 366 534Z" fill="white" stroke-width="1.2" stroke="#6F675E" />
+<path d="M368 604H356V616H368V604Z" fill="white" stroke-width="1.6" stroke="#56657D" />
+<path d="M362 685C370.837 685 378 680.075 378 674C378 667.925 370.837 663 362 663C353.163 663 346 667.925 346 674C346 680.075 353.163 685 362 685Z" fill="#E6EDE8" stroke-width="1.4" stroke="#7F9F78" />
+<path d="M340 736L360 726L380 734L360 744L340 736Z" fill="#9AA6B6" stroke-width="0.8" stroke="#6F7F98" />
+<path d="M340 736V746L360 754V744L340 736Z" fill="#C3CCD8" stroke-width="0.8" stroke="#6F7F98" />
+<path d="M360 754L380 744V734L360 744V754Z" fill="#AAB6C6" stroke-width="0.8" stroke="#6F7F98" />
+</g><g transform="translate(60 479)"><text fill="white" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="22" font-weight="bold" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="1344.31" y="22.75">מקרא</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="1070.18" y="75.5">מסלול לכוכב הצפון (ממלכתי)</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="1063.77" y="139.5">מסלול לאלומות (ממלכתי־דתי)</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="1122.5" y="203.5">מסלול קטן (פחות מ־6</tspan><tspan x="1240.65" y="229.5">כתובות)</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="1181.43" y="267.5">שער בית הספר</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="766.254" y="75.5">נקודת סיכון (ממוספרת)</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="784.555" y="139.5">אזור סיכון סביב צומת</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="798.48" y="203.5">מעבר חצייה (OSM)</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="849.555" y="267.5">רמזור (OSM)</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="400.902" y="75.5">אתר בנייה רשום · מנוף =</tspan><tspan x="544.379" y="101.5">בעבודה</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="423.324" y="139.5">עבודות כביש מתוכננות</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="411.723" y="203.5">מבנה עם צו מבנה מסוכן</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="503.93" y="267.5">גבול השכונה</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="139.887" y="75.5">תחנת אוטובוס</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="195.004" y="139.5">גן ילדים</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="146.859" y="203.5">גינת משחקים</tspan></text>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="20" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="132.992" y="267.5">מבני בית הספר</tspan></text>
+</g></svg>

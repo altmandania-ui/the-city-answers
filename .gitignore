@@ -27,3 +27,5 @@ dist-ssr
 screenshots/
 design/
 .playwright-mcp/
+.backup/
+scripts/sheets/sources/

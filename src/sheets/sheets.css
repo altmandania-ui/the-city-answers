@@ -1,0 +1,61 @@
+/* ---------- Aya's neighbourhood analysis sheets (from Figma, Page 1: "ניתוח שכונה · …") ----------
+   The page follows the map page and the catalog: paper, ink, one rule under a head, no boxes.
+   The two school colours are the frames' own (sheetsData.ts sheetInk): they key the panel to the routes on the map. */
+.stage-sheet { align-items: start; }
+.sheet-main { display: grid; gap: 0.6rem; min-width: 0; }
+.sheet-tag { margin: 0; display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; font-size: 0.8rem; color: var(--muted); }
+.sheet-tag b { font-weight: 500; color: var(--ink); }
+.sheet-cols { display: grid; grid-template-columns: 23rem minmax(0, 1fr); gap: 1.6rem; align-items: start; }
+.sheet-map-col { display: grid; gap: 0.6rem; min-width: 0; position: sticky; top: 0.6rem; }
+.map-svg.sheet-svg { height: calc(100vh - 400px); min-height: 22rem; background: #f7f8fa; }
+/* the frame's own marks keep the frame's own font, so every line sits where it was set */
+.sheet-marks, .sheet-cut { font-family: 'IBM Plex Sans Hebrew', var(--font-map); }
+.sheet-marks { pointer-events: none; }
+.sheet-legends { display: grid; grid-template-columns: 1420fr 760fr; gap: 0.8rem; align-items: start; }
+.sheet-cut { display: block; width: 100%; height: auto; }
+
+.sheet-panel { display: grid; gap: 1.5rem; font-family: var(--font-map); color: var(--ink); min-width: 0; }
+.sheet-sec { display: grid; gap: 0.55rem; }
+.sheet-head { margin: 0; padding-bottom: 0.3rem; font-family: var(--font-display); font-size: 1.05rem; font-weight: 500; border-bottom: 2px solid var(--ink); }
+.sheet-text { margin: 0; font-size: 0.9rem; line-height: 1.55; }
+.sheet-note { margin: 0; font-size: 0.74rem; line-height: 1.45; color: var(--muted); }
+.sheet-small { margin: 0; font-size: 0.8rem; line-height: 1.4; }
+.sheet-big { display: flex; align-items: center; gap: 0.8rem; }
+.sheet-big > span:last-child { display: grid; gap: 0.15rem; }
+.sheet-big strong { font-weight: 500; font-size: 0.95rem; line-height: 1.3; }
+.sheet-big small, .sheet-risks small { font-size: 0.74rem; line-height: 1.4; color: var(--muted); }
+.sheet-num { font-family: var(--font-display); font-size: 3.4rem; font-weight: 700; line-height: 1; color: #c96a35; }
+.sheet-bar { display: flex; gap: 2px; font-size: 0.74rem; }
+.sheet-bar span { display: grid; gap: 0.25rem; min-width: 0; white-space: nowrap; }
+.sheet-bar i { display: block; height: 0.7rem; }
+.sheet-schools { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.sheet-school { display: grid; gap: 0.15rem; align-content: start; padding-top: 0.4rem; border-top: 5px solid var(--school); }
+.sheet-school h4 { margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--school); }
+.sheet-school p { margin: 0; }
+.sheet-kind { font-size: 0.82rem; font-weight: 500; }
+.sheet-address { font-size: 0.8rem; color: var(--muted); }
+.sheet-median { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.25; color: var(--school); }
+.sheet-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.sheet-photos figure { margin: 0; display: grid; gap: 0.3rem; }
+.sheet-photos img { display: block; width: 100%; height: auto; }
+.sheet-photos figcaption { font-size: 0.74rem; line-height: 1.35; }
+.sheet-photos b { font-weight: 700; color: #c96a35; }
+.sheet-risks { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.55rem; }
+.sheet-risks li { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.5rem; align-items: start; }
+.sheet-risk-sign { width: 1.5rem; height: 1.3rem; margin-top: 0.1rem; }
+.sheet-risk-sign text { fill: #fff; font-size: 13px; font-weight: 700; font-family: var(--font-map); }
+.sheet-risks span { display: grid; gap: 0.1rem; }
+.sheet-risks strong { font-weight: 500; font-size: 0.88rem; }
+.sheet-counts { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem 0.6rem; }
+.sheet-counts div { display: flex; flex-direction: column-reverse; gap: 0.1rem; }
+.sheet-counts dd { margin: 0; font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; line-height: 1; color: #c96a35; }
+.sheet-counts dt { font-size: 0.76rem; line-height: 1.3; }
+.sheet-footnote { font-size: 0.7rem; line-height: 1.45; color: var(--muted); margin: 0.4rem 0 0; }
+
+@media (max-width: 900px) {
+  .sheet-cols { grid-template-columns: minmax(0, 1fr); }
+  .sheet-map-col { order: -1; position: static; }
+  .map-svg.sheet-svg { height: auto; min-height: 0; aspect-ratio: 4 / 3; }
+  .sheet-legends { grid-template-columns: minmax(0, 1fr); }
+  .sheet-cut.is-legend { min-width: 0; }
+}

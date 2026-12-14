@@ -12,6 +12,7 @@ import type { ReactElement } from 'react'
 // foot point on the street, so nothing cuts through a block.
 // A click opens, in place, what the project holds about that part; hovering only lights the drawing. Nothing leaves the page.
 // Every link comes from src/web/links.ts and the data.
+import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as RMouseEvent } from 'react'
 import { cells, data, type SquareCell } from '../data'
 import { layerColours } from '../theme'
@@ -21,24 +22,72 @@ import { routeMap } from '../maps/mapData'
 import { LayerGlyph } from './glyphs'
 import { DIMS, WHERE, fitAt } from './fit'
 import { itemLayers, itemName, itemImg, BOARD_ITEMS, NEED, treesNear, reasonOf, offersOf, coverage, type Need } from './places'
-import { TREES, CANOPIES, SHADE, GARDENS, PLAYGROUNDS, KINDERGARTENS, SUN_SHADE, SIDEWALK_LINE, SHADE_INDEX, WALK_TIMES } from './assets'
+import { TREES, CANOPIES, SHADE, GARDENS, PLAYGROUNDS, KINDERGARTENS, SUN_SHADE, SIDEWALK_LINE, SHADE_INDEX, WALK_TIMES, setAssets, type Assets } from './assets'
 import { EXISTING, ASSET_INFO, type AssetId } from './existing'
 import { UNITS_PER_METRE_WALK, WALK_WIDTH, CROSSING_WIDTH, CROSSING_ENDS, WALK_EDGES, PLATES, PLATES_LENGTH, GATE_LINE, FAR_SIDE, EXTENSION } from './streets'
-import { PLACES, placeOf, placesOfItem, placeLayers, itemLayerMap, STATION_AT, UNPLACED, type Place } from './places'
+import { PLACES, placeOf, placesOfItem, placeLayers, itemLayerMap, STATION_AT, UNPLACED, setPlaces, makePlace, type Place } from './places'
 
 const INK = '#5B5752'
 const RED = '#c4473a' // the map's own red (mapData mapInk.red)
 /** the strip under the map, as on the city map page */
 const STRIP = 8
 const PAPER = '#fdfaeb'
-const W = 1440
-const H = 900
-const MAP_W = 4768
-const MAP_H = 2960
+// the drawing's own size. On a wide screen it is one plate of 1440 × 900: the map on the left, the text panel on the right.
+// On a phone the plate is the map alone, as wide as the screen and one unit to a pixel (so every button keeps its finger size),
+// and the text panel is an ordinary block under it (see layout()).
+let W = 1440
+let H = 900
+let PHONE = false
+let MAP_W = 4768
+let MAP_H = 2960
+/** the height of map that fills the drawing when flat: ארנון's whole map; every other school is drawn at the same scale */
+const VIEW_H = 2960
 // station points in the route map's frame units (the map's own markings)
 // station points in the route map's frame units, measured from the map's own marks (see places.ts STATION_AT)
-const PT: Record<string, [number, number]> = STATION_AT
-const ORDER = ['door', 'tama', 'stone-fence', 'crossing', 'gate'] as const
+let PT: Record<string, [number, number]> = STATION_AT
+const ARNON_ORDER: readonly string[] = ['door', 'tama', 'stone-fence', 'crossing', 'gate']
+let ORDER: readonly string[] = ARNON_ORDER
+
+/** Another school's neighbourhood, for the same map: everything the drawing reads that is ארנון's own.
+ *  Built from Aya's map of that school (src/sheets/worlds.ts). What a school has no material for (board squares,
+ *  street drawings, the sun-and-shade survey) is simply absent there; nothing is made up for it. */
+export type World = {
+  slug: string
+  title: string
+  lead: string
+  size: [number, number]
+  /** the map's drawing: its ground and its buildings, in the frame's units */
+  base: { href: string; x: number; y: number; w: number; h: number }[]
+  stations: { id: string; name: string; at: [number, number] }[]
+  /** the walk to the gate, on the route Aya drew, and where each station stands on it */
+  walk: [number, number][]
+  stopAt: Record<string, number>
+  streets: { name: string; at: [number, number]; w: number; rot: number }[]
+  /** Aya's own layers of the map (shade, noise, accidents…), each a drawing that can be switched on over the city */
+  /** what of her drawing never leaves the map: the gate and its label */
+  fixed: string[]
+  /** everything else that lies over the plain map, each with its own switch: the walk, her lines (routes, rings, plot boundary),
+   *  her marks kind by kind (key 'k:<kind>': the map draws those itself, as places), her layers. `files` are drawn while it is on. */
+  switches: { key: string; group: 'lines' | 'marks' | 'layers'; label: string; sign?: string; files: { href: string; under?: boolean }[] }[]
+  /** her own figures of gardens and kindergartens near the gate, and the words she heads them with */
+  figures: { head: string; list: { label: string; value: string }[] }
+  places: Omit<Place, 'maybe'>[]
+  assets: Assets
+}
+let SCHOOL: World | null = null
+/** the address every view of the map starts with: #web for ארנון, #web/<school> for another school */
+let LINK = '#web'
+/** the city under everything: ארנון's route map, or the school's ground and buildings */
+function Base({ x, y, k = 1, opacity, style }: { x?: number; y?: number; k?: number; opacity?: number; style?: React.CSSProperties }) {
+  if (!SCHOOL) return <image href="maps/route.svg" x={x} y={y} width={k === 1 && x === undefined ? MAP_W : MAP_W * k} height={k === 1 && x === undefined ? MAP_H : MAP_H * k} opacity={opacity} style={style} />
+  return (
+    <>
+      {SCHOOL.base.map((b) => (
+        <image key={b.href} href={b.href} x={(x ?? 0) + b.x * k} y={(y ?? 0) + b.y * k} width={b.w * k} height={b.h * k} opacity={opacity} style={style} />
+      ))}
+    </>
+  )
+}
 
 type Mode = 'flat' | 'lifted' | 'spread'
 type Sel =
@@ -53,14 +102,29 @@ type Sel =
   | { kind: 'gardens' }
   | { kind: 'chance'; asset: AssetId; i: number }
 
-const squares = cells.flatMap((c, i) => (c.kind === 'square' ? [{ c: c as SquareCell, i }] : []))
+const ARNON_SQUARES = cells.flatMap((c, i) => (c.kind === 'square' ? [{ c: c as SquareCell, i }] : []))
+let squares = ARNON_SQUARES
 /** on the map, short names: 'מקומות של הסבר' is too long for the legend (Dania, 9.12.2026); the board keeps Aya's full name */
 const SHORT_NAME: Record<string, string> = { explanation: 'הסבר' }
 const LAYERS = data.layers.map((l) => (SHORT_NAME[l.id] ? { ...l, name: SHORT_NAME[l.id] } : l))
-const stationName = (id: string) => data.stations.find((s) => s.id === id)?.name ?? id
-const itemsOf = (st: string) => STATION_LINKS.find((s) => s.stationId === st)?.bySquare.flatMap((b) => b.items) ?? []
-const count = (st: string, layer: string) => squares.filter(({ c }) => c.stationId === st && c.layerIds.includes(layer)).length
+/** the stations of the neighbourhood shown, in their order */
+const stationsNow = (): { id: string; name: string; today?: string; childExperience?: string }[] => (SCHOOL ? SCHOOL.stations : data.stations)
+const stationName = (id: string) => stationsNow().find((s) => s.id === id)?.name ?? id
+/** a school's station as a place: Aya's mark it stands on (the nearest of its kind), or the gate */
+const stationPlace = (id: string): Place => {
+  const kind = id.replace(/-\d+$/, '')
+  const at = PT[id]
+  const near = PLACES.filter((q) => q.kind === kind && Math.hypot(q.at[0] - at[0], q.at[1] - at[1]) < 120).sort((a, b) => Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) - Math.hypot(b.at[0] - at[0], b.at[1] - at[1]))[0]
+  return near ?? makePlace({ id, kind: 'callout', title: stationName(id), at, items: [], kinds: [] })
+}
+/** the catalog items made for the kind of place a school's station is (not the ones that fit any sidewalk) */
+const ownItems = (pl: Place) => [...pl.items, ...pl.maybe.filter((n) => !NEED[n]?.every((x) => x === 'front' || x === 'sidewalk'))]
+// ארנון: the items the board's squares put at the station. Another school has no board: the items that fit its station's kind of place.
+const itemsOf = (st: string) => (SCHOOL ? ownItems(stationPlace(st)) : STATION_LINKS.find((s) => s.stationId === st)?.bySquare.flatMap((b) => b.items) ?? [])
+// ארנון: the board's squares of that layer at the station. Another school: whether an item that fits the station gives that layer (a proposal, by the same rule as any place).
+const count = (st: string, layer: string) => (SCHOOL ? (ringTypes(stationPlace(st)).includes(layer) ? 1 : 0) : squares.filter(({ c }) => c.stationId === st && c.layerIds.includes(layer)).length)
 const vignetteOf = (st: string) => {
+  if (SCHOOL) return null
   for (const c of cells) if (c.kind === 'station' && c.stationId === st && c.vignette) return c.vignette
   return null
 }
@@ -84,11 +148,64 @@ const typeRing = (x: number, y: number, r: number, ids: string[]) =>
     const d = ids.length === 1 ? `M${x - r},${y} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0` : `M${x + r * Math.cos(a0)},${y + r * Math.sin(a0)} A${r},${r} 0 ${big},1 ${x + r * Math.cos(a1)},${y + r * Math.sin(a1)}`
     return <path key={id} d={d} fill="none" stroke={layerColours[id]} strokeWidth={4} strokeLinecap="butt" />
   })
+/** the signs of the switches of another school's map: her lines and her marks as her legend draws them */
+function SwitchSign({ k, sign }: { k: string; sign?: string }) {
+  if (sign) return <img src={sign} alt="" width={20} height={16} style={{ objectFit: 'contain' }} />
+  const inner =
+    k === 'walk' ? <><line x1="1" y1="8" x2="21" y2="8" stroke="#C96A35" strokeWidth="3" /><circle cx="11" cy="8" r="4.2" fill={INK} stroke="#fff" /></>
+    : k === 'routes' ? <><line x1="1" y1="5" x2="21" y2="5" stroke="#C96A35" strokeWidth="3.4" /><line x1="1" y1="12" x2="21" y2="12" stroke="#C96A35" strokeWidth="1" /></>
+    : k === 'rings' ? <><circle cx="11" cy="14" r="11" fill="none" stroke="#6F7F98" strokeWidth="1.2" /><circle cx="11" cy="14" r="6" fill="none" stroke="#6F7F98" strokeWidth="1.2" /></>
+    : k === 'boundary' ? <rect x="3" y="3" width="16" height="10" fill="rgba(47,58,74,0.05)" stroke="#2F3A4A" strokeWidth="1.6" strokeDasharray="4 2" />
+    : k === 'canopies' ? <path d="M2,10 C4,3 12,1 18,5 C22,9 16,15 9,14 C4,14 1,13 2,10 Z" fill="#DCE7DA" stroke="#B9C8BE" />
+    : k === 'k:risk' ? <circle cx="11" cy="8" r="6" fill="#C96A35" stroke="#fff" strokeWidth="1.5" />
+    : k === 'k:crossing' ? <>{[5, 8.5, 12, 15.5].map((x) => <rect key={x} x={x} y="3" width="2" height="10" fill="#2F2C2A" />)}</>
+    : k === 'k:light' ? <circle cx="11" cy="8" r="3.4" fill="#2F2C2A" />
+    : k === 'k:bus' ? <rect x="6" y="4" width="10" height="8" rx="1.5" fill="#fff" stroke="#6F675E" strokeWidth="1.4" />
+    : k === 'k:playground' ? <circle cx="11" cy="8" r="6" fill="#E6EDE8" stroke="#7F9F78" strokeWidth="1.6" />
+    : k === 'k:kinder' ? <circle cx="11" cy="8" r="5" fill="#fff" stroke="#56657D" strokeWidth="1.6" />
+    : k === 'k:danger' ? <path d="M11,2 L17,12.5 L5,12.5 Z" fill="#fff" stroke="#2F2C2A" strokeWidth="1.3" strokeLinejoin="round" />
+    : k === 'k:measure' ? <circle cx="11" cy="8" r="6" fill="#fff" stroke="#8492A6" strokeWidth="1.6" />
+    : k === 'k:site' ? <rect x="5" y="3" width="12" height="10" fill="#f7d9d2" stroke={RED} strokeWidth="1.1" strokeDasharray="3 2" />
+    : null
+  return <svg width="22" height="16" aria-hidden="true">{inner}</svg>
+}
+/** another school's map opens as the plain map with the walk. Everything else that lies on it is one switch here, by name:
+ *  her lines, her marks kind by kind, her layers. One press shows, one press hides; "הכול" and "ניקוי" do all at once. */
+function Switches({ on, toggle, set }: { on: Set<string>; toggle: (key: string) => void; set: (s: Set<string>) => void }) {
+  if (!SCHOOL) return null
+  const all = SCHOOL.switches
+  return (
+    <div className="km-switches">
+      <div className="km-switchall">
+        <button type="button" onClick={() => set(new Set(all.map((w) => w.key)))} disabled={all.every((w) => on.has(w.key))}>הכול</button>
+        <button type="button" onClick={() => set(new Set())} disabled={on.size === 0}>ניקוי</button>
+      </div>
+      {(['lines', 'marks', 'layers'] as const).map((group) => (
+        <ul key={group} className="km-legendlist">
+          {all.filter((w) => w.group === group).map((w) => (
+            <li key={w.key}>
+              <button type="button" className="km-filt" aria-pressed={on.has(w.key)} title={w.label} onClick={() => toggle(w.key)}>
+                <SwitchSign k={w.key} sign={w.sign} />
+                <span>{w.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+  )
+}
+/** opens what the map holds about an item: a catalog item has its own panel; an answer of the board opens the station of ארנון's
+ *  board it belongs to, and so opens nothing on another school's map */
+const openItem = (n: number, onSel: (s: Sel) => void) => {
+  if (!BOARD_ITEMS[n]) onSel({ kind: 'item', n })
+  else if (!SCHOOL) onSel({ kind: 'station', id: BOARD_ITEMS[n].station })
+}
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 
 // ---------- geometry ----------
-const PANEL_X = 1010
+let PANEL_X = 1010
 function useFrames() {
   return useMemo(() => {
     const rad = Math.PI / 180
@@ -107,16 +224,21 @@ function useFrames() {
     const xs = corners.map((c) => c[0])
     const ys = corners.map((c) => c[1])
     // lifted: the route area fills the drawing, with room for eight planes and the lenses
-    const STEP = 31
-    const avail = H - STRIP - 20 - 150 - 8 * STEP
-    const k1 = Math.min(avail / (Math.max(...ys) - Math.min(...ys)), (W - 420) / (Math.max(...xs) - Math.min(...xs)))
-    const ox1 = (W - (Math.max(...xs) - Math.min(...xs)) * k1) / 2 - Math.min(...xs) * k1 - 190
+    const STEP = PHONE ? 17 : 31
+    const avail = H - STRIP - 20 - (PHONE ? 200 : 150) - 8 * STEP
+    const k1 = Math.min(avail / (Math.max(...ys) - Math.min(...ys)), (PHONE ? W - 70 : W - 420) / (Math.max(...xs) - Math.min(...xs)))
+    const ox1 = (W - (Math.max(...xs) - Math.min(...xs)) * k1) / 2 - Math.min(...xs) * k1 - (PHONE ? -20 : 190)
     const oy1 = H - STRIP - 20 - (Math.max(...ys) - Math.min(...ys)) * k1 - Math.min(...ys) * k1
     // flat: the map at full height, centred on the stations; its far sides run under the edges
-    const k0 = (H - STRIP - 20) / MAP_H
-    const cx = (Math.min(...ORDER.map((s) => PT[s][0])) + Math.max(...ORDER.map((s) => PT[s][0]))) / 2
-    const ox0 = (PANEL_X - 24) / 2 - cx * k0
-    const oy0 = 10
+    const k0 = (H - STRIP - 20) / VIEW_H
+    // another school is centred on its whole walk, so the walk is all on the plate when the map opens
+    const seen: P2[] = SCHOOL ? SCHOOL.walk : ORDER.map((s) => PT[s])
+    const cx = (Math.min(...seen.map((q) => q[0])) + Math.max(...seen.map((q) => q[0]))) / 2
+    const fit = (o: number, size: number, room: number) => Math.max(room - size * k0, Math.min(0, o))
+    const ox0 = SCHOOL ? fit((PANEL_X - 24) / 2 - cx * k0, MAP_W, PANEL_X - 30) : (PANEL_X - 24) / 2 - cx * k0
+    // ארנון's map fills the height; a wider neighbourhood is centred on its stations
+    const cy = (Math.min(...seen.map((q) => q[1])) + Math.max(...seen.map((q) => q[1]))) / 2
+    const oy0 = SCHOOL ? fit((H - STRIP - 20) / 2 - cy * k0, MAP_H, H - STRIP - 12) : 10
     return { corners, STEP, k0, ox0, oy0, k1, ox1, oy1 }
   }, [])
 }
@@ -125,7 +247,7 @@ type Frames = ReturnType<typeof useFrames>
 /** the camera on the flat map: screen = base × z + (x, y) */
 type Cam = { z: number; x: number; y: number }
 const CAM0: Cam = { z: 1, x: 0, y: 0 }
-const MAP_RIGHT = PANEL_X - 24
+let MAP_RIGHT = PANEL_X - 24
 function frameAt(F: Frames, t: number, cam: Cam = CAM0) {
   const e = ease(t)
   const k = lerp(F.k0 * cam.z, F.k1, e)
@@ -148,7 +270,7 @@ function capsFor(F: Frames) {
   const caps: Record<string, [number, number, number]> = {}
   for (const s of ORDER) {
     // one size for every lens: the door's four drawings no longer make it the biggest thing over the walk (Dania, 9.12.2026)
-    const r = 52
+    const r = PHONE ? 34 : 52
     caps[s] = [f.pts[s][0], f.pts[s][1] - 8 * F.STEP - r - 34, r]
   }
   for (let it = 0; it < 200; it++)
@@ -184,10 +306,6 @@ const foot = (p: P2, a: P2, b: P2): P2 => {
   const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)
   return [a[0] + dx * t, a[1] + dy * t]
 }
-const F_DOOR = foot(PT.door, CORNER, JUNCTION)
-const F_TAMA = foot(PT.tama, CORNER, JUNCTION)
-const F_CROSS = foot(PT.crossing, CORNER, JUNCTION)
-const F_STONE = PT['stone-fence']
 /** where each station meets the street, in the walk's order */
 /** the hour the map shows sun and shade for (early August, the Israeli shade index's reference day); the walk home by default */
 let HOUR = WALK_TIMES.from
@@ -207,7 +325,8 @@ const useHour = () => {
 const SHADED = 0.5
 const nearestStep = (pt: P2) => SHADE.reduce((bi, q, i) => (Math.hypot(q.at[0] - pt[0], q.at[1] - pt[1]) < Math.hypot(SHADE[bi].at[0] - pt[0], SHADE[bi].at[1] - pt[1]) ? i : bi), 0)
 /** share of the child's sidewalk in shade at a point of the walk, at an hour */
-const shadeAt = (pt: P2, hour = HOUR) => SUN_SHADE[hour].a[nearestStep(pt)]
+// (the sun-and-shade survey is of ארנון's walk; in another school a point counts as shaded when one of Aya's big tree canopies is within 30 m of it)
+const shadeAt = (pt: P2, hour = HOUR): number => (SHADE.length ? SUN_SHADE[hour].a[nearestStep(pt)] : nearestTree(pt) ? 1 : 0)
 const sunGap = (hour: string) => {
   const v = SUN_SHADE[hour].a
   let best = { from: 0, to: -1 }
@@ -226,27 +345,70 @@ const nearestTree = (pt: P2) => TREES.reduce<{ at: P2; d: number } | null>((a, t
 }, null)
 /** gardens and playgrounds: the nearest one to a point, in metres */
 const NEAR_M = 60
-const GREENS: { name: string; at: P2 }[] = [
-  ...PLAYGROUNDS.map((p) => ({ name: `גן המשחקים ${p.name}`, at: p.at as P2 })),
-  ...GARDENS.filter((p) => !PLAYGROUNDS.some((q) => Math.hypot(q.at[0] - p.at[0], q.at[1] - p.at[1]) < 160)).map((p) => ({ name: `גינת ${p.name}`, at: p.at as P2 })),
-].filter((p, i, all) => all.findIndex((q) => q.name === p.name) === i)
+let GREENS: { name: string; at: P2 }[] = []
 const nearestGreen = (pt: P2) => {
   const b = GREENS.reduce((a, q) => (Math.hypot(q.at[0] - pt[0], q.at[1] - pt[1]) < Math.hypot(a.at[0] - pt[0], a.at[1] - pt[1]) ? q : a))
   return { ...b, m: Math.round(Math.hypot(b.at[0] - pt[0], b.at[1] - pt[1]) / UNITS_PER_METRE_WALK / 5) * 5 }
 }
-const FEET: Record<string, P2> = { door: F_DOOR, tama: F_TAMA, 'stone-fence': F_STONE, crossing: F_CROSS, gate: PT.gate }
+let FEET: Record<string, P2> = {}
 /** the stretch of the flow she walks */
-const ROUTE: P2[] = [F_DOOR, JUNCTION]
+let ROUTE: P2[] = []
 /** short steps from the street to each station point */
-const SPURS: [P2, P2][] = [[PT.door, F_DOOR], [PT.tama, F_TAMA], [PT.crossing, F_CROSS]]
+let SPURS: [P2, P2][] = []
 /** door first, as on the board */
-const WALK: P2[] = [PT.door, F_DOOR, F_TAMA, F_STONE, F_CROSS, PT.gate]
-const STOP_AT: Record<string, number> = { door: 0, tama: 2, 'stone-fence': 3, crossing: 4, gate: 5 }
-const CUM = WALK.reduce<number[]>((acc, p, i) => [...acc, i === 0 ? 0 : acc[i - 1] + Math.hypot(p[0] - WALK[i - 1][0], p[1] - WALK[i - 1][1])], [])
-const WALK_LEN = CUM[CUM.length - 1]
-const DIST = Object.fromEntries(ORDER.map((s) => [s, CUM[STOP_AT[s]]])) as Record<string, number>
+let WALK: P2[] = []
+let STOP_AT: Record<string, number> = {}
+let CUM: number[] = []
+let WALK_LEN = 0
+let DIST: Record<string, number> = {}
 /** the stations in the order the walk meets them */
-const WALK_ORDER = [...ORDER].sort((a, b) => DIST[a] - DIST[b])
+let WALK_ORDER: string[] = []
+/** everything above, worked out again for the neighbourhood now shown */
+function derive() {
+  PT = STATION_AT
+  squares = SCHOOL ? [] : ARNON_SQUARES
+  MAP_W = SCHOOL ? SCHOOL.size[0] : 4768
+  MAP_H = SCHOOL ? SCHOOL.size[1] : 2960
+  LINK = SCHOOL ? `#web/${SCHOOL.slug}` : '#web'
+  if (SCHOOL) {
+    ORDER = SCHOOL.stations.map((x) => x.id)
+    WALK = SCHOOL.walk
+    STOP_AT = SCHOOL.stopAt
+    FEET = Object.fromEntries(ORDER.map((id) => [id, WALK[STOP_AT[id]]]))
+    ROUTE = WALK
+    SPURS = []
+  } else {
+    ORDER = ARNON_ORDER
+    const F_DOOR = foot(PT.door, CORNER, JUNCTION)
+    const F_TAMA = foot(PT.tama, CORNER, JUNCTION)
+    const F_CROSS = foot(PT.crossing, CORNER, JUNCTION)
+    const F_STONE = PT['stone-fence']
+    FEET = { door: F_DOOR, tama: F_TAMA, 'stone-fence': F_STONE, crossing: F_CROSS, gate: PT.gate }
+    ROUTE = [F_DOOR, JUNCTION]
+    SPURS = [[PT.door, F_DOOR], [PT.tama, F_TAMA], [PT.crossing, F_CROSS]]
+    WALK = [PT.door, F_DOOR, F_TAMA, F_STONE, F_CROSS, PT.gate]
+    STOP_AT = { door: 0, tama: 2, 'stone-fence': 3, crossing: 4, gate: 5 }
+  }
+  CUM = WALK.reduce<number[]>((acc, p, i) => [...acc, i === 0 ? 0 : acc[i - 1] + Math.hypot(p[0] - WALK[i - 1][0], p[1] - WALK[i - 1][1])], [])
+  WALK_LEN = CUM[CUM.length - 1]
+  DIST = Object.fromEntries(ORDER.map((id) => [id, CUM[STOP_AT[id]]]))
+  WALK_ORDER = [...ORDER].sort((a, b) => DIST[a] - DIST[b])
+  GREENS = [
+    ...PLAYGROUNDS.map((q) => ({ name: `גן המשחקים ${q.name}`, at: q.at as P2 })),
+    ...GARDENS.filter((g) => !PLAYGROUNDS.some((q) => Math.hypot(q.at[0] - g.at[0], q.at[1] - g.at[1]) < 160)).map((g) => ({ name: `גינת ${g.name}`, at: g.at as P2 })),
+  ].filter((g, i, all) => all.findIndex((q) => q.name === g.name) === i)
+  // Aya's maps mark the playgrounds without naming each one: every mark is its own, under her legend's word
+  if (SCHOOL) GREENS = PLAYGROUNDS.map((q) => ({ name: 'גינת משחקים', at: q.at as P2 }))
+}
+derive()
+/** shows another school's neighbourhood (or ארנון's, with null). Called before the map is drawn; the map is remounted for each. */
+export function setWorld(w: World | null) {
+  if (w === SCHOOL) return
+  SCHOOL = w
+  setAssets(w?.assets)
+  setPlaces(w ? { stations: Object.fromEntries(w.stations.map((x) => [x.id, x.at])), places: w.places } : undefined)
+  derive()
+}
 function walkPoint(d: number): P2 {
   for (let i = 1; i < WALK.length; i++) {
     if (d <= CUM[i]) {
@@ -269,11 +431,23 @@ const stretch = (stations: readonly string[]) => (stations.length > 1 ? walkSlic
 const R = 11
 
 /** the map's edge, drawn as a pen would: four uneven corners (as .hand in styles.css), inset a little so the colour plate shows */
-const HAND_PLATE = (() => {
+let HAND_PLATE = ''
+const handPlate = () => {
   const x0 = 6, y0 = 8, x1 = PANEL_X - 30, y1 = H - STRIP - 12
   const [a, b, c, d] = [34, 12, 28, 16]
   return `M${x0 + a},${y0} C${(x0 + x1) / 2},${y0 - 3} ${x1 - b - 20},${y0 + 2} ${x1 - b},${y0} Q${x1},${y0} ${x1},${y0 + b} C${x1 + 2},${(y0 + y1) / 2} ${x1 - 2},${y1 - c - 30} ${x1},${y1 - c} Q${x1},${y1} ${x1 - c},${y1} C${(x0 + x1) / 2},${y1 + 3} ${x0 + d + 30},${y1 - 2} ${x0 + d},${y1} Q${x0},${y1} ${x0},${y1 - d} C${x0 - 2},${(y0 + y1) / 2} ${x0 + 2},${y0 + a + 20} ${x0},${y0 + a} Q${x0},${y0} ${x0 + a},${y0} Z`
-})()
+}
+/** sets the plate for the screen: called before every drawing of the map, and again when the screen changes */
+function layout() {
+  PHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches
+  W = PHONE ? Math.max(320, Math.min(760, innerWidth)) : 1440
+  H = PHONE ? Math.max(430, Math.min(620, Math.round(innerHeight * 0.62))) : 900
+  PANEL_X = PHONE ? W + 24 : 1010
+  MAP_RIGHT = PANEL_X - 24
+  HAND_PLATE = handPlate()
+  return `${W}x${H}`
+}
+layout()
 
 /** every view of the map has its own address, to send a specific thing:
     #web · #web/station/door · #web/station/door/play · #web/layer/play · #web/pair/play/sound · #web/item/7
@@ -284,7 +458,7 @@ const isStation = (id?: string) => !!id && (ORDER as readonly string[]).includes
 export function readLink(hash: string): { mode: Mode; sel: Sel } {
   const seg = hash.replace(/^#/, '').split('/').map((x) => decodeURIComponent(x))
   if (seg[0] !== 'web') return { mode: 'flat', sel: { kind: 'intro' } }
-  let i = 1
+  let i = seg[1]?.startsWith('school-') ? 2 : 1
   const mode: Mode = MODES.includes(seg[i] as Mode) ? (seg[i++] as Mode) : 'flat'
   const [k, a, b] = seg.slice(i)
   const n = Number(a)
@@ -311,10 +485,34 @@ export function linkOf(mode: Mode, s: Sel) {
     : s.kind === 'chance' ? `${s.asset}/${s.i}`
     : s.kind === 'trees' || s.kind === 'gardens' ? s.kind
     : ''
-  return ['#web', mode === 'flat' ? '' : mode, tail].filter(Boolean).join('/')
+  return [LINK, mode === 'flat' ? '' : mode, tail].filter(Boolean).join('/')
 }
 
-export function KnowledgeMap() {
+/** the knowledge map of ארנון, or of another school's neighbourhood (world): the same map, fed that school's measurements */
+/** what a school adds beside the map: its own layers to switch on, and its own figures */
+/** what another school adds to the opening panel; it is handed the map's own "try" tiles, to place among its own */
+type Extra = (api: { tiles: ReactElement; switches: ReactElement }) => ReactElement
+export function KnowledgeMap({ schools, world, extra }: { schools?: ReactElement; world?: World | null; extra?: Extra } = {}) {
+  // the plate follows the screen: a phone turned on its side, or a window made narrow, draws the map again in its new plate
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1)
+    addEventListener('resize', on)
+    return () => removeEventListener('resize', on)
+  }, [])
+  const plate = layout()
+  setWorld(world ?? null)
+  return <TheMap key={`${world?.slug ?? 'arnon'} ${PHONE ? plate : ''}`} schools={schools} extra={extra} />
+}
+function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
+  // Aya's layers of this school that are switched on (none on load)
+  const [over, setOver] = useState<Set<string>>(() => new Set(SCHOOL ? ['walk', 'k:crossing', 'k:risk', 'k:site'] : []))
+  const toggleOver = (group: string) =>
+    setOver((old) => {
+      const next = new Set(old)
+      if (!next.delete(group)) next.add(group)
+      return next
+    })
   const F = useFrames()
   const caps = useMemo(() => capsFor(F), [F])
   const [mode, setMode] = useState<Mode>(() => readLink(location.hash).mode)
@@ -328,6 +526,9 @@ export function KnowledgeMap() {
   useEffect(() => {
     const on = () => {
       if (!location.hash.startsWith('#web')) return
+      // an address of another school's map is not this map's to follow: the page swaps the map
+      const other = location.hash.split('/')[1]
+      if ((other?.startsWith('school-') ? other : null) !== (SCHOOL?.slug ?? null)) return
       const l = readLink(location.hash)
       setMode(l.mode)
       setSel(l.sel)
@@ -337,6 +538,12 @@ export function KnowledgeMap() {
   }, [])
   const [hover, setHover] = useState<Sel | null>(null)
   const [walkD, setWalkD] = useState<number | null>(null)
+  /** another school's map: the walk and its stations show while their switch is on, and whenever something needs them:
+   *  the girl walking, the lifted layers and the spread (both stand on the stations) */
+  const walkOn = !SCHOOL || over.has('walk') || mode !== 'flat' || walkD !== null
+  // the switches are of the flat map: pressed from another view, they bring the flat map back, so the press always shows
+  const flipOver = (key: string) => (mode !== 'flat' && setMode('flat'), toggleOver(key))
+  const setAllOver = (all: Set<string>) => (mode !== 'flat' && setMode('flat'), setOver(all))
   const [walking, setWalking] = useState(false)
   const [hist, setHist] = useState<Sel[]>([])
   const [, setFirst] = useState(true)
@@ -386,6 +593,7 @@ export function KnowledgeMap() {
   camNow.current = cam
   const camRaf = useRef(0)
   const svgRef = useRef<SVGSVGElement>(null)
+  const [under, setUnder] = useState<HTMLDivElement | null>(null)
   const dragged = useRef(false)
   // keep the map covering its area: no paper showing at the edges
   const clampCam = (c: Cam): Cam => {
@@ -647,8 +855,8 @@ export function KnowledgeMap() {
   const pairHit = pairOn ? meetAt(pairOn.a, pairOn.b) : []
 
   return (
-    <div className="km">
-      <svg ref={svgRef} onPointerDown={onPointerDown} className={`km-svg${canPan ? ' is-pannable' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="מפת הידע של הפרויקט">
+    <div className={`km${PHONE ? ' is-phone' : ''}`}>
+      <svg ref={svgRef} style={PHONE ? { height: `${(100 * H) / W}vw` } : undefined} onPointerDown={onPointerDown} className={`km-svg${canPan ? ' is-pannable' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="מפת הידע של הפרויקט">
         <defs>
           <clipPath id="km-base">
             <polygon points={g.poly(0)} />
@@ -665,14 +873,24 @@ export function KnowledgeMap() {
         {/* the city: the whole map; when the layers lift, the part under them stays strong */}
         <g pointerEvents="none">
           <g clipPath="url(#km-left)">
-            <image href="maps/route.svg" x={g.ox} y={g.oy} width={MAP_W * g.k} height={MAP_H * g.k} opacity={lerp(1, 0.28, g.e)} style={{ mixBlendMode: 'multiply' }} />
+            <Base x={g.ox} y={g.oy} k={g.k} opacity={lerp(1, 0.28, g.e)} style={{ mixBlendMode: 'multiply' }} />
+            {/* over the plain map of another school: her gate, and whatever is switched on (her layers that colour the ground first) */}
+            {SCHOOL &&
+              [
+                ...SCHOOL.switches.filter((w) => over.has(w.key)).flatMap((w) => w.files).sort((a, b) => Number(!!b.under) - Number(!!a.under)),
+                ...SCHOOL.fixed.map((href) => ({ href, under: false })),
+              ].map((f) => {
+                const b = SCHOOL!.base[0]
+                return <image key={f.href} href={f.href} x={g.ox + b.x * g.k} y={g.oy + b.y * g.k} width={b.w * g.k} height={b.h * g.k} opacity={flat} style={f.under ? { mixBlendMode: 'multiply' } : undefined} />
+              })}
           </g>
           <g clipPath="url(#km-base)" opacity={g.e}>
-            <image href="maps/route.svg" x={g.ox} y={g.oy} width={MAP_W * g.k} height={MAP_H * g.k} />
+            <Base x={g.ox} y={g.oy} k={g.k} />
           </g>
           <polygon points={g.poly(0)} fill="none" stroke={INK} strokeWidth={1.2} opacity={g.e} />
           <g opacity={flat} clipPath="url(#km-left)">
-            <polyline points={path(ROUTE)} fill="none" stroke="#C96A35" strokeOpacity={0.35} strokeWidth={9} strokeLinejoin="round" strokeLinecap="round" />
+            {/* ארנון's walk is drawn in its map and only tinted here; another school's walk is this line alone */}
+            {walkOn && <polyline points={path(ROUTE)} fill="none" stroke="#C96A35" strokeOpacity={SCHOOL ? 0.9 : 0.35} strokeWidth={SCHOOL ? 5 : 9} strokeLinejoin="round" strokeLinecap="round" />}
             {SPURS.map(([a, b], i) => (
               <polyline key={i} points={path([a, b])} fill="none" stroke="#C96A35" strokeWidth={2} strokeDasharray="1 4" strokeLinecap="round" />
             ))}
@@ -689,7 +907,7 @@ export function KnowledgeMap() {
           )}
           {/* the street names, as on the city map */}
           <g className="km-streets" pointerEvents="none">
-            {routeMap.streets.map((st) => {
+            {(SCHOOL ? SCHOOL.streets : routeMap.streets).map((st) => {
               const [x, y] = g.S([st.at[0] + (st.w / 2) * Math.cos((st.rot * Math.PI) / 180), st.at[1] - (st.w / 2) * Math.sin((st.rot * Math.PI) / 180)])
               return (
                 <text key={st.name} transform={`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${-st.rot})`} y={4} textAnchor="middle" className="km-street km-halo">
@@ -750,13 +968,15 @@ export function KnowledgeMap() {
             </g>
           )}
           <g clipPath="url(#km-left)">
-          {PLACES.filter((pl) => !['kinder', 'playground', 'garden'].includes(pl.kind)).map((pl) => {
+          {PLACES.filter((pl) => SCHOOL || !['kinder', 'playground', 'garden'].includes(pl.kind)).map((pl) => {
             const [x, y] = g.S(pl.at)
             const lit = placeLit(pl)
             const chosen = sel.kind === 'place' && sel.id === pl.id
             const itemOn = on.kind === 'item' ? (pl.items.includes(on.n) ? 'stated' : pl.maybe.includes(on.n) && reasonOf(on.n, pl) ? 'maybe' : null) : null
+            // another school: a kind of mark shows while its switch is on, in its own sign; a mark also shows while it is what is open
+            if (SCHOOL && !over.has(`k:${pl.kind}`) && !chosen && !itemOn && !(layerOnMap && lit)) return null
             // calm option (?v=e): a place is one small ink dot until something asks for it (chosen, an item, a layer)
-            if (CALM && !chosen && !itemOn && !layerOnMap)
+            if (CALM && !SCHOOL && !chosen && !itemOn && !layerOnMap)
               return (
                 <g key={pl.id} className="km-place" opacity={assetOn || !passes(pl) ? 0.15 : 1} {...press({ kind: 'place', id: pl.id }, pl.title)}>
                   <title>{pl.title}</title>
@@ -765,7 +985,7 @@ export function KnowledgeMap() {
                 </g>
               )
             return (
-              <g key={pl.id} className={`km-place km-place-${pl.kind}${lit ? '' : ' is-faint'}`} opacity={assetOn || !passes(pl) || (on.kind === 'item' && !itemOn) ? 0.1 : placesOn || (V === 'd' && nearChosen(pl.at)) ? undefined : V === 'd' ? 0 : 0.22} {...press({ kind: 'place', id: pl.id }, pl.title)}>
+              <g key={pl.id} className={`km-place km-place-${pl.kind}${lit ? '' : ' is-faint'}`} opacity={assetOn || !passes(pl) || (on.kind === 'item' && !itemOn) ? 0.1 : SCHOOL || placesOn || (V === 'd' && nearChosen(pl.at)) ? undefined : V === 'd' ? 0 : 0.22} {...press({ kind: 'place', id: pl.id }, pl.title)}>
                 <title>{pl.title}</title>
                 <circle cx={x} cy={y} r={11} fill="transparent" />
                 {layerOnMap && lit && (
@@ -788,8 +1008,17 @@ export function KnowledgeMap() {
                 )}
                 {pl.kind === 'crossing' && (() => {
                   const k = pl.title.replace(/\D/g, '')
-                  const E = CROSSING_ENDS[k]
-                  const w = CROSSING_WIDTH[k]
+                  const E = SCHOOL ? undefined : CROSSING_ENDS[k]
+                  const w = SCHOOL ? undefined : CROSSING_WIDTH[k]
+                  if (SCHOOL)
+                    return (
+                      <>
+                        {/* the ring of colours: the layers the catalog could give at this crossing (a proposal, as on ארנון's map) */}
+                        {typeRing(x, y, 11.5, ringTypes(pl))}
+                        <circle cx={x} cy={y} r={8.6} fill="#fff" />
+                        {[-4.5, -1.5, 1.5, 4.5].map((d) => <rect key={d} x={x + d - 1} y={y - 5} width={2} height={10} fill="#2F2C2A" />)}
+                      </>
+                    )
                   if (!E || !w?.metres) {
                     return (
                       <>
@@ -834,7 +1063,7 @@ export function KnowledgeMap() {
                 {pl.kind === 'turn' && <path d={`M${x - 5},${y + 3} L${x},${y - 4} L${x + 5},${y + 3}`} fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
                 {(pl.items.length > 0 || pl.maybe.length > 0) && pl.kind !== 'crossing' && typeRing(x, y, pl.kind === 'callout' || pl.kind === 'tag' ? 15 : 10.5, ringTypes(pl))}
                 {pl.kind === 'tree' && <circle cx={x} cy={y} r={7} fill="#9cc49a" stroke="#4f7a4c" strokeWidth={1.2} />}
-                {(pl.kind === 'garden' || pl.kind === 'playground') && (
+                {(pl.kind === 'garden' || (pl.kind === 'playground' && !SCHOOL)) && (
                   <g>
                     <circle cx={x} cy={y} r={12} fill="#cfe5c8" stroke="#4f7a4c" strokeWidth={1.4} />
                     {pl.kind === 'playground' ? (
@@ -847,14 +1076,30 @@ export function KnowledgeMap() {
                     )}
                   </g>
                 )}
-                {pl.kind === 'risk' && <path d={`M${x},${y - 6} L${x + 5.5},${y + 4} L${x - 5.5},${y + 4} Z`} fill="#c4473a" stroke={PAPER} strokeWidth={0.8} />}
+                {pl.kind === 'risk' && !SCHOOL && <path d={`M${x},${y - 6} L${x + 5.5},${y + 4} L${x - 5.5},${y + 4} Z`} fill="#c4473a" stroke={PAPER} strokeWidth={0.8} />}
+                {/* another school's risk point is Aya's own sign: her orange dot, with the number she gave it in her analysis of the neighbourhood */}
+                {pl.kind === 'risk' && SCHOOL && (
+                  <>
+                    <circle cx={x} cy={y} r={9} fill="#C96A35" stroke="#fff" strokeWidth={2} />
+                    <text x={x} y={y + 4} textAnchor="middle" className="km-calloutnum">
+                      {pl.title.replace(/\D/g, '')}
+                    </text>
+                  </>
+                )}
+                {/* the signs of Aya's school maps, as her legend draws them */}
+                {pl.kind === 'playground' && SCHOOL && <circle cx={x} cy={y} r={6} fill="#E6EDE8" stroke="#7F9F78" strokeWidth={1.6} />}
+                {pl.kind === 'kinder' && <circle cx={x} cy={y} r={5} fill="#fff" stroke="#56657D" strokeWidth={1.6} />}
+                {pl.kind === 'light' && <circle cx={x} cy={y} r={3.4} fill="#2F2C2A" />}
+                {pl.kind === 'bus' && <rect x={x - 5} y={y - 4} width={10} height={8} rx={1.5} fill="#fff" stroke="#6F675E" strokeWidth={1.4} />}
+                {pl.kind === 'danger' && <path d={`M${x},${y - 6} L${x + 6},${y + 4.5} L${x - 6},${y + 4.5} Z`} fill="#fff" stroke="#2F2C2A" strokeWidth={1.3} strokeLinejoin="round" />}
+                {pl.kind === 'measure' && <circle cx={x} cy={y} r={6} fill="#fff" stroke="#8492A6" strokeWidth={1.6} />}
               </g>
             )
           })}
           </g>
           {/* the walk street's two lot lines, measured: the real width of דוד ילין */}
           <g pointerEvents="none">
-            {[WALK_EDGES.a, WALK_EDGES.b].map((E, i) => (
+            {(SCHOOL ? [] : [WALK_EDGES.a, WALK_EDGES.b]).map((E, i) => (
               <polyline key={i} points={path(E as P2[])} fill="none" stroke={INK} strokeWidth={1} strokeDasharray="4 3" opacity={0.7} />
             ))}
           </g>
@@ -931,7 +1176,7 @@ export function KnowledgeMap() {
             })()}
           </g>
           {/* a catalog item at its real size and place, when it is chosen */}
-          {on.kind === 'item' && (
+          {on.kind === 'item' && !SCHOOL && (
             <g pointerEvents="none">
               {on.n === 2 &&
                 PLATES.map((p, i) => {
@@ -950,13 +1195,23 @@ export function KnowledgeMap() {
           )}
           {/* stations: a pin standing on the map, with the station's picture from the board and its number */}
           {ORDER.map((s) => {
+            if (!walkOn && !(sel.kind === 'station' && sel.id === s)) return null
             const [x, y] = g.pts[s]
             const chosen = sel.kind === 'station' && sel.id === s
             const v = vignetteOf(s)
-            const num = data.stations.findIndex((d) => d.id === s) + 1
+            const num = stationsNow().findIndex((d) => d.id === s) + 1
             const top = y - 112
+            // the station's number stands over its point. At another school a station stands at one of Aya's marks (a risk point,
+            // a measuring point): there the number steps to the far side of the point, so her mark is never under it
+            let [nx, ny] = [x, y - 17]
+            if (SCHOOL && stationPlace(s).kind !== 'callout') {
+              const [qx, qy] = g.S(stationPlace(s).at)
+              const d = Math.hypot(x - qx, y - qy)
+              const [ux, uy] = d < 3 ? [0.7, 0.7] : [(x - qx) / d, (y - qy) / d]
+              ;[nx, ny] = [x + ux * 21, y + uy * 21]
+            }
             // pins lean apart where stations stand close together
-            const px = x + ({ door: -10, tama: 10, 'stone-fence': -6, crossing: -44, gate: 44 } as Record<string, number>)[s]
+            const px = x + (({ door: -10, tama: 10, 'stone-fence': -6, crossing: -44, gate: 44 } as Record<string, number | undefined>)[s] ?? 0)
             return (
               <g key={s} className={`km-pin${litStation(s) ? '' : ' is-dim'}${chosen ? ' is-chosen' : ''}`} {...press({ kind: 'station', id: s }, `תחנה ${num}: ${stationName(s)}`)}>
                 <title>{`תחנה ${num}: ${stationName(s)}`}</title>
@@ -970,10 +1225,13 @@ export function KnowledgeMap() {
                 {s !== 'stone-fence' && <circle cx={x} cy={y} r={5} fill={PAPER} stroke={INK} strokeWidth={chosen ? 2.2 : 1.4} />}
                 {/* small by default, so the stations' drawings do not cover the map: the number and the name at the station's point;
                     the drawing stands up only for the chosen (or pointed at) station (Dania, 9.12.2026) */}
-                {!(chosen || (hover?.kind === 'station' && hover.id === s)) ? (
+                {/* a school without a board has no station drawings: its number stays, lit when chosen */}
+                {/* on a phone there is no hover: a finger's first touch must open the station, not swap the pin under it */}
+                {SCHOOL || !(chosen || (!PHONE && hover?.kind === 'station' && hover.id === s)) ? (
                   <g>
-                    <circle cx={x} cy={y - 17} r={9.5} fill={UNPLACED.includes(s) ? '#fff' : INK} stroke={UNPLACED.includes(s) ? INK : '#fff'} strokeWidth={UNPLACED.includes(s) ? 1.4 : 2} strokeDasharray={UNPLACED.includes(s) ? '3 2' : undefined} />
-                    <text x={x} y={y - 13} textAnchor="middle" className="km-pinnum" style={UNPLACED.includes(s) ? { fill: INK } : undefined}>
+                    {SCHOOL && chosen && <circle cx={nx} cy={ny} r={15} fill="#ffe84f" opacity={0.95} />}
+                    <circle cx={nx} cy={ny} r={9.5} fill={UNPLACED.includes(s) ? '#fff' : INK} stroke={UNPLACED.includes(s) ? INK : '#fff'} strokeWidth={UNPLACED.includes(s) ? 1.4 : 2} strokeDasharray={UNPLACED.includes(s) ? '3 2' : undefined} />
+                    <text x={nx} y={ny + 4} textAnchor="middle" className="km-pinnum" style={UNPLACED.includes(s) ? { fill: INK } : undefined}>
                       {num}
                     </text>
                   </g>
@@ -1031,6 +1289,7 @@ export function KnowledgeMap() {
             )
           })}
           {ORDER.map((s) => {
+            if (!walkOn && !(sel.kind === 'station' && sel.id === s)) return null
             const [x, y] = g.pts[s]
             return (
               <g key={s} className={`km-core${litStation(s) ? '' : ' is-dim'}`}>
@@ -1074,12 +1333,15 @@ export function KnowledgeMap() {
               )
             })}
           {ORDER.map((s) => {
+            if (!walkOn && !(sel.kind === 'station' && sel.id === s)) return null
             const [x, y] = g.pts[s]
-            const [dx, dy, r] = caps[s]
-            const cx = x + dx
-            const cy = y + dy
             const its = itemsOf(s)
             const n = its.length
+            // another school's station that holds no catalog item gets no empty lens: only its number, as on its pin, and its name
+            const bare = !!SCHOOL && n === 0
+            const [dx, dy, r] = bare ? [caps[s][0], caps[s][1] + caps[s][2] - 15, 15] : caps[s]
+            const cx = x + dx
+            const cy = y + dy
             const grid = n === 1 ? [[0, 0]] : n === 2 ? [[-0.5, 0], [0.5, 0]] : [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]
             const cw = r * (n === 1 ? 1.5 : n === 2 ? 0.95 : 0.92)
             return (
@@ -1088,7 +1350,12 @@ export function KnowledgeMap() {
                 <clipPath id={`km-c-${s}`}>
                   <circle cx={cx} cy={cy} r={r} />
                 </clipPath>
-                <circle cx={cx} cy={cy} r={r} fill="#fff" stroke={INK} strokeWidth={1.2} />
+                <circle cx={cx} cy={cy} r={r} fill={bare ? INK : '#fff'} stroke={bare ? '#fff' : INK} strokeWidth={bare ? 2 : 1.2} {...(!bare ? {} : press({ kind: 'station', id: s }, `תחנה: ${stationName(s)}`))} />
+                {bare && (
+                  <text x={cx} y={cy + 5} textAnchor="middle" className="km-pinnum" pointerEvents="none">
+                    {stationsNow().findIndex((d) => d.id === s) + 1}
+                  </text>
+                )}
                 {its.map((num, j) => {
                   const [gx, gy] = grid[j]
                   const chosen = on.kind === 'item' && on.n === num
@@ -1130,7 +1397,7 @@ export function KnowledgeMap() {
           </g>
         )}
         {/* both sidewalks of the walk at their real width: green where more than half is in shade at the hour, yellow in the sun */}
-        {mode === 'flat' && treesOn && (
+        {mode === 'flat' && treesOn && SHADE.length > 0 && (
           <g pointerEvents="none" opacity={0.9}>
               {                (['a', 'b'] as const).map((side) =>
                   SIDEWALK_LINE[side].map((pt, i, all) => {
@@ -1153,6 +1420,8 @@ export function KnowledgeMap() {
               const sh = shadeAt(foot)
               const [x, y] = g.S(foot)
               const tr = sh > SHADED ? nearestTree(foot) : null
+              // another school has no sun survey: only a big tree near a station is marked, never "in the sun"
+              if (SCHOOL && !tr) return null
               const go = () => choose({ kind: 'station', id })
               return (
                 <g key={id} pointerEvents="auto" role="button" tabIndex={0} aria-label={`${stationName(id)}: ${sh > SHADED ? 'בצל' : 'בשמש'}`} onClick={(e) => (e.stopPropagation(), go())} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go())} style={{ cursor: 'pointer' }}>
@@ -1180,6 +1449,7 @@ export function KnowledgeMap() {
           </g>
         )}
         {mode === 'flat' && (() => {
+          if (!SHADE.length) return null
           const SHADE_GAP = sunGap(hour)
           if (SHADE_GAP.metres < 6) return null
           const [x, y] = g.S(SHADE_GAP.mid)
@@ -1198,7 +1468,7 @@ export function KnowledgeMap() {
         })()}
         {/* the map's own controls, as on the city map page: round buttons in the corner */}
         {mode === 'flat' && (
-          <g className="km-zoom" transform="translate(24,22)">
+          <g className="km-zoom" transform={PHONE ? 'translate(12,62)' : 'translate(24,22)'}>
             {(
               [
                 ['+', 'להגדיל', () => zoomAt(1.6, undefined, undefined, true)],
@@ -1264,7 +1534,7 @@ export function KnowledgeMap() {
                 </text>
               </g>
             ))}
-            {treesOn && (
+            {treesOn && SHADE.length > 0 && (
               <foreignObject x={0} y={V === 'a' ? 138 : 50} width={250} height={64}>
                 <div className="km-clock">
                   <button type="button" aria-pressed={hour === WALK_TIMES.to} onClick={() => setHour(WALK_TIMES.to)}>
@@ -1282,7 +1552,7 @@ export function KnowledgeMap() {
         )}
         {/* where am I: the whole map in a round lens, the part on screen outlined; a click goes there */}
         {mode === 'flat' && cam.z > 1.05 && (
-          <g className="km-overview" transform={`translate(${MAP_RIGHT - 84},${H - STRIP - 92})`}>
+          <g className="km-overview" style={PHONE ? { display: 'none' } : undefined} transform={`translate(${MAP_RIGHT - 84},${H - STRIP - 92})`}>
             <clipPath id="km-ov">
               <circle cx={0} cy={0} r={62} />
             </clipPath>
@@ -1307,7 +1577,7 @@ export function KnowledgeMap() {
                       flyTo([lx, ly], camNow.current.z)
                     }}
                   >
-                    <image href="maps/route.svg" x={ox} y={oy} width={MAP_W * ok} height={MAP_H * ok} />
+                    <Base x={ox} y={oy} k={ok} />
                     <polyline points={ROUTE.map((p) => `${ox + p[0] * ok},${oy + p[1] * ok}`).join(' ')} fill="none" stroke="#C96A35" strokeWidth={2.5} strokeLinejoin="round" />
                     <rect x={ox + vx0 * ok} y={oy + vy0 * ok} width={vw * ok} height={vh * ok} fill="#ffe84f" fillOpacity={0.35} stroke={INK} strokeWidth={1.4} />
                   </g>
@@ -1318,7 +1588,7 @@ export function KnowledgeMap() {
           </g>
         )}
         {/* the view and the walk, in the map's other top corner */}
-        <foreignObject x={MAP_RIGHT - 520} y={14} width={500} height={46}>
+        <foreignObject x={PHONE ? 8 : MAP_RIGHT - 520} y={14} width={PHONE ? W - 16 : 500} height={46}>
           <div className="km-bar">
             <button type="button" className="km-walkbtn" aria-pressed={walking} onClick={() => (setFirst(false), walk())}>
               <img src="illustrations/child-catalog.svg" alt="" />
@@ -1381,7 +1651,7 @@ export function KnowledgeMap() {
         {/* the eight layers: always at hand on the map's edge, as their signs only (the name shows beside a sign under the pointer).
             Pressing one filters the map to it and opens it (Dania, 9.12.2026: "accessible all the time, but not heavy") */}
         {mode === 'flat' && (
-          <foreignObject x={MAP_RIGHT - 52} y={336} width={46} height={10 * 42 + 24}>
+          <foreignObject x={MAP_RIGHT - 52} y={PHONE ? 112 : 336} width={46} height={PHONE ? H - 124 : 10 * 42 + 24}>
             <ul className={`km-layerrail${CALM ? " is-calm" : ""}`} aria-label="שכבות">
               {LAYERS.map((l) => {
                 const pressed = filt.includes(`L:${l.id}`)
@@ -1419,7 +1689,7 @@ export function KnowledgeMap() {
           </foreignObject>
         )}
         {/* the legend: a box on the map, as on the city map page; it holds every sign the map is showing now */}
-        <foreignObject x={10} y={150} width={258} height={H - 158} pointerEvents="none">
+        <foreignObject x={10} y={PHONE ? 106 : 150} width={258} height={PHONE ? H - 114 : H - 158} pointerEvents="none">
           <div className="km-maplegend">
             <div className={`km-legendbox${legendOpen ? '' : ' is-closed'}`} style={{ pointerEvents: 'auto' }}>
               <button type="button" className="km-legendhead" aria-expanded={legendOpen} aria-label="מקרא" title="מקרא" onClick={() => setLegendOpen(true)}>
@@ -1448,10 +1718,10 @@ export function KnowledgeMap() {
                   {treesOn && (
                     <ul className="km-legendlist km-legendlens">
                       <li><svg width="22" height="16" aria-hidden="true"><path d="M2,10 C4,3 12,1 18,5 C22,9 16,15 9,14 C4,14 1,13 2,10 Z" fill="#dbe8d2" stroke="#7f9f78" /></svg>צמרת עץ</li>
-                      <li><svg width="22" height="12" aria-hidden="true"><rect x="0" y="2" width="22" height="8" fill="#3f7a3b" fillOpacity="0.8" /></svg>מדרכה בצל, בשעה שנבחרה</li>
-                      <li><svg width="22" height="12" aria-hidden="true"><rect x="0" y="2" width="22" height="8" fill="#F5C542" fillOpacity="0.85" /></svg>מדרכה בשמש</li>
-                      <li><TreeMark size={18} />תחנה בצל</li>
-                      <li><SunMark />תחנה בשמש</li>
+                      {!SCHOOL && <li><svg width="22" height="12" aria-hidden="true"><rect x="0" y="2" width="22" height="8" fill="#3f7a3b" fillOpacity="0.8" /></svg>מדרכה בצל, בשעה שנבחרה</li>}
+                      {!SCHOOL && <li><svg width="22" height="12" aria-hidden="true"><rect x="0" y="2" width="22" height="8" fill="#F5C542" fillOpacity="0.85" /></svg>מדרכה בשמש</li>}
+                      <li><TreeMark size={18} />{SCHOOL ? 'עץ גדול ליד תחנה' : 'תחנה בצל'}</li>
+                      {!SCHOOL && <li><SunMark />תחנה בשמש</li>}
                     </ul>
                   )}
                   {assets && (
@@ -1461,6 +1731,8 @@ export function KnowledgeMap() {
                       <li><svg width="30" height="14" aria-hidden="true"><line x1="1" y1="7" x2="29" y2="7" stroke="#4f7a4c" strokeWidth="1.6" strokeDasharray="3 3" /></svg>מרחק מתחנה</li>
                     </ul>
                   )}
+                  {SCHOOL && <Switches on={over} toggle={flipOver} set={setAllOver} />}
+                  {!SCHOOL && (
                   <ul className="km-legendlist">
               <li>
                 <svg width="30" height="12" aria-hidden="true"><line x1="2" y1="6" x2="28" y2="6" stroke="#C96A35" strokeWidth="3" /></svg>
@@ -1527,12 +1799,13 @@ export function KnowledgeMap() {
                 קטע בשמש
               </li>
                   </ul>
+                  )}
                 </>
               )}
             </div>
           </div>
         </foreignObject>
-        <foreignObject x={PANEL_X} y={14} width={W - PANEL_X - 30} height={H - 28}>
+        <PanelHost under={under}>
           <div className="km-side">
             <div className="km-nav">
               <button type="button" onClick={back} disabled={hist.length === 0} aria-label="חזרה צעד אחד">
@@ -1544,25 +1817,36 @@ export function KnowledgeMap() {
                 להתחלה
               </button>
             </div>
+            {/* the schools of the section: this map is ארנון's, the others open beside it */}
+            {sel.kind === 'intro' && schools}
             <Explain
+              extra={extra}
+              switches={<Switches on={over} toggle={flipOver} set={setAllOver} />}
               sel={sel}
               mode={mode}
               onSel={choose}
               tryIt={{
-                station: () => (setMode('flat'), choose({ kind: 'station', id: 'tama' })),
+                station: () => (setMode('flat'), choose({ kind: 'station', id: SCHOOL ? ORDER[ORDER.length - 1] : 'tama' })),
                 layer: () => (setMode('flat'), choose({ kind: 'layer', id: 'safety' })),
                 place: () => (setMode('flat'), choose({ kind: 'place', id: PLACES[0].id })),
                 walk: () => (setFirst(false), walk()),
-                zoom: () => (setMode('flat'), setFirst(false), flyTo(PT.crossing, 3.2)),
+                zoom: () => (setMode('flat'), setFirst(false), flyTo(SCHOOL ? PT[ORDER[ORDER.length - 1]] : PT.crossing, 3.2)),
                 spread: () => (stopWalk(), setFirst(false), setMode('spread')),
                 trees: () => (setMode('flat'), choose({ kind: 'trees' })),
               }}
             />
           </div>
-        </foreignObject>
+        </PanelHost>
       </svg>
+      {/* on a phone the text panel is an ordinary block under the map */}
+      {PHONE && <div ref={setUnder} className="km-under" />}
     </div>
   )
+}
+/** the text panel's place: beside the map on the plate, or (on a phone) in the block under it */
+function PanelHost({ under, children }: { under: HTMLDivElement | null; children: ReactElement }) {
+  if (!PHONE) return <foreignObject x={PANEL_X} y={14} width={W - PANEL_X - 30} height={H - 28}>{children}</foreignObject>
+  return under ? createPortal(children, under) : null
 }
 
 // a round lens of the city map, magnified around a frame point
@@ -1574,7 +1858,7 @@ function MapLens({ at, size = 150, zoom = 900, label }: { at: [number, number]; 
         <circle cx={at[0]} cy={at[1]} r={zoom / 2 - 4} />
       </clipPath>
       <g clipPath={`url(#${id})`}>
-        <image href="maps/route.svg" width={MAP_W} height={MAP_H} />
+        <Base />
       </g>
       <circle cx={at[0]} cy={at[1]} r={zoom / 2 - 4} fill="none" stroke={INK} strokeWidth={zoom / 120} />
       <circle cx={at[0]} cy={at[1]} r={zoom / 40} fill="#ffe84f" stroke={INK} strokeWidth={zoom / 200} />
@@ -1682,12 +1966,12 @@ function Plate({ x, y, w, title, sub, onClick, children }: { x: number; y: numbe
       <text x={x + w} y={y + 14} textAnchor="start" direction="rtl" className="km-platetitle">
         {title}
       </text>
-      <text x={x} y={y + 14} textAnchor="end" direction="rtl" className="km-platesub">
+      <text x={x} y={y + 14} textAnchor="end" direction="rtl" className="km-platesub" style={PHONE ? { display: 'none' } : undefined}>
         {sub}
       </text>
       <svg x={x} y={y + 22} width={w} height={h} viewBox={`${VB.x} ${VB.y} ${VB.w} ${VB.h}`}>
         <rect x={VB.x} y={VB.y} width={VB.w} height={VB.h} fill="#fff" />
-        <image href="maps/route.svg" width={MAP_W} height={MAP_H} opacity={0.3} />
+        <Base opacity={0.3} />
         <polyline points={ROUTE.map((p) => p.join(',')).join(' ')} fill="none" stroke="#C96A35" strokeOpacity={0.3} strokeWidth={22} strokeLinejoin="round" />
         {children}
         <rect x={VB.x} y={VB.y} width={VB.w} height={VB.h} fill="none" stroke={INK} strokeWidth={6} />
@@ -1697,8 +1981,8 @@ function Plate({ x, y, w, title, sub, onClick, children }: { x: number; y: numbe
 }
 function Spread({ onLayer }: { onLayer: (id: string) => void }) {
   const cols = 3
-  const gap = 16
-  const w = (PANEL_X - 120 - gap * (cols - 1)) / cols
+  const gap = PHONE ? 10 : 16
+  const w = ((PHONE ? W - 40 : PANEL_X - 120) - gap * (cols - 1)) / cols
   const h = (w * VB.h) / VB.w + 30
   const at = (i: number) => [20 + (cols - 1 - (i % cols)) * (w + gap), 60 + Math.floor(i / cols) * (h + 6)]
   const sq = 64
@@ -1862,7 +2146,7 @@ function Tiles({ tryIt }: { tryIt: TryIt }) {
   )
 }
 
-function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s: Sel) => void; tryIt: TryIt }) {
+function Explain({ sel, mode, onSel, tryIt, extra, switches }: { sel: Sel; mode: Mode; onSel: (s: Sel) => void; tryIt: TryIt; extra?: Extra; switches?: ReactElement }) {
   if (sel.kind === 'intro' && mode === 'spread')
     return (
       <div className="km-text">
@@ -1878,42 +2162,69 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
   if (sel.kind === 'intro')
     return (
       <div className="km-text">
-        <h2>מפת הידע</h2>
-        <p className="km-lead">הדרך, התחנות, השכבות והקטלוג, על מפה אחת.</p>
-        <h3>נסו</h3>
-        <Tiles tryIt={tryIt} />
-        <Matrix sel={sel} onSel={onSel} />
-        <p className="km-gap">גדר האבן לא מופיעה: אין לה נקודה במפה ואין לה פריט בקטלוג.</p>
+        <h2>מפת הידע{SCHOOL ? ` · ${SCHOOL.title}` : ''}</h2>
+        {/* another school opens quiet: its name, and doors to the rest (the tiles to try are behind one of them) */}
+        {SCHOOL && extra?.({ tiles: <Tiles tryIt={tryIt} />, switches: switches! })}
+        {!SCHOOL && <p className="km-lead">הדרך, התחנות, השכבות והקטלוג, על מפה אחת.</p>}
+        {!SCHOOL && <h3>נסו</h3>}
+        {!SCHOOL && <Tiles tryIt={tryIt} />}
+        {/* the board's squares are ארנון's: no layer meets another at a station of a school that has no board yet */}
+        {!SCHOOL && <Matrix sel={sel} onSel={onSel} />}
+        {!SCHOOL && <p className="km-gap">גדר האבן לא מופיעה: אין לה נקודה במפה ואין לה פריט בקטלוג.</p>}
       </div>
     )
   if (sel.kind === 'pair') {
     const a = LAYERS.find((x) => x.id === sel.a)!
     const b = LAYERS.find((x) => x.id === sel.b)!
-    const at = meetAt(a.id, b.id)
     const same = sameSquare(a.id, b.id)
+    const both = [...catalogItems.map((c) => c.n), ...Object.keys(BOARD_ITEMS).map(Number)].filter((n) => itemLayers(n).includes(a.id) && itemLayers(n).includes(b.id))
+    const W = 300
+    const x = (i: number) => W - 20 - i * ((W - 40) / (ORDER.length - 1))
     return (
       <div className="km-text">
         <span className="km-kind">שתי שכבות</span>
         <h2>
-          <i style={{ background: layerColours[a.id] }} />
-          {a.name} <span className="km-and">+</span> <i style={{ background: layerColours[b.id] }} />
-          {b.name}
+          <LayerGlyph id={a.id} size={28} /> {a.name} <span className="km-and">+</span> <LayerGlyph id={b.id} size={28} /> {b.name}
         </h2>
-        <p className="km-small">
-          {at.length === 1 ? 'נפגשות בתחנה אחת:' : `נפגשות ב־${at.length} תחנות:`}{' '}
-          {at.map((s, j) => (
-            <span key={s}>
-              {j > 0 && ', '}
-              <button type="button" className="km-inline" onClick={() => onSel({ kind: 'station', id: s })}>
-                {stationName(s)}
-              </button>
-            </span>
-          ))}
-        </p>
+        {/* on the walk: each station shows which of the two it has; where both are, the circle is split in their two colours */}
+        <span className="km-label">בדרך, מהדלת לשער</span>
+        <svg className="km-walkline" width={W} height={64} viewBox={`0 0 ${W} 64`} role="img" aria-label="איפה בדרך">
+          <line x1={x(0)} y1={30} x2={x(ORDER.length - 1)} y2={30} stroke={INK} strokeWidth={1.4} />
+          {ORDER.map((s, i) => {
+            const ha = count(s, a.id) > 0
+            const hb = count(s, b.id) > 0
+            const r = ha && hb ? 14 : ha || hb ? 10 : 6
+            const cx = x(i)
+            return (
+              <g key={s} onClick={() => onSel({ kind: 'station', id: s })} style={{ cursor: 'pointer' }}>
+                <title>{`${stationName(s)}: ${ha && hb ? 'שתיהן' : ha ? a.name : hb ? b.name : 'אף אחת'}`}</title>
+                {ha && hb ? (
+                  <>
+                    <path d={`M${cx},${30 - r} A${r},${r} 0 0,0 ${cx},${30 + r} Z`} fill={layerColours[a.id]} />
+                    <path d={`M${cx},${30 - r} A${r},${r} 0 0,1 ${cx},${30 + r} Z`} fill={layerColours[b.id]} />
+                  </>
+                ) : (
+                  <circle cx={cx} cy={30} r={r} fill={ha ? layerColours[a.id] : hb ? layerColours[b.id] : PAPER} stroke={ha || hb ? 'none' : INK} strokeWidth={1.2} />
+                )}
+                <text x={cx} y={58} textAnchor="middle" fontSize={10} fill={INK}>{i + 1}</text>
+              </g>
+            )
+          })}
+        </svg>
         {same.length > 0 && (
           <>
-            <p className="km-small">באותה משבצת:</p>
+            <span className="km-label">באותה משבצת בלוח</span>
             <Squares list={same} />
+          </>
+        )}
+        {both.length > 0 && (
+          <>
+            <span className="km-label">מהקטלוג, נותנים את שתיהן</span>
+            <div className="km-pcards">
+              {both.map((n) => (
+                <ItemCard key={n} n={n} onSel={onSel} />
+              ))}
+            </div>
           </>
         )}
         <Matrix sel={sel} onSel={onSel} />
@@ -1933,7 +2244,7 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
           <MapLens at={pl.at} size={120} zoom={700} label={`${pl.title} במפה`} />
           {pl.body && <p className="km-small">{pl.body}</p>}
         </div>
-        {pl.kind === 'crossing' && CROSSING_WIDTH[pl.title.replace(/\D/g, '')]?.metres > 0 && (() => {
+        {pl.kind === 'crossing' && !SCHOOL && CROSSING_WIDTH[pl.title.replace(/\D/g, '')]?.metres > 0 && (() => {
           const w = CROSSING_WIDTH[pl.title.replace(/\D/g, '')]
           return (
             <p>
@@ -1949,18 +2260,18 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
   }
   if (sel.kind === 'layer') return <LayerPanel id={sel.id} onSel={onSel} />
   if (sel.kind === 'station') {
-    const st = data.stations.find((x) => x.id === sel.id)!
+    const st = stationsNow().find((x) => x.id === sel.id)!
     const v = vignetteOf(st.id)
     return (
       <div className="km-text">
         <span className="km-kind">תחנה</span>
         <h2>{st.name}</h2>
-        {FEET[st.id] && (() => {
+        {FEET[st.id] && (!SCHOOL || nearestTree(FEET[st.id])) && (() => {
           const sh = shadeAt(FEET[st.id])
           return (
             <button type="button" className="km-shadeline" onClick={() => onSel({ kind: 'trees' })}>
               {sh > SHADED ? <TreeMark size={18} /> : <SunMark />}
-              {sh > SHADED ? `בצל עצים: ${Math.round(sh * 100)}% מרוחב הרחוב` : 'בשמש: אין כאן צל של עץ'}
+              {sh > SHADED ? (SHADE.length ? `בצל עצים: ${Math.round(sh * 100)}% מרוחב הרחוב` : 'עץ גדול ליד') : 'בשמש: אין כאן צל של עץ'}
             </button>
           )
         })()}
@@ -1977,6 +2288,14 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
             </figure>
           )}
         </div>
+        {SCHOOL ? (
+          // another school: the station is one of Aya's marks; what the catalog can put at such a place, by the same rule as any place
+          <>
+            {stationPlace(st.id).body && <p className="km-small">{stationPlace(st.id).body}</p>}
+            <PlaceTypes pl={stationPlace(st.id)} onSel={onSel} />
+          </>
+        ) : (
+          <>
         <p>
           <span className="km-label">היום</span>
           {st.today}
@@ -1988,6 +2307,8 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
         <span className="km-label">השכבות בתחנה</span>
         <LayerNames ids={LAYERS.map((l) => l.id).filter((l) => count(st.id, l) > 0)} onSel={(x) => onSel(x.kind === 'layer' ? { kind: 'band', station: st.id, layer: x.id } : x)} />
         <Squares list={squares.filter(({ c }) => c.stationId === st.id)} />
+          </>
+        )}
         {itemsOf(st.id).length > 0 && (
           <>
             <span className="km-label">מהקטלוג</span>
@@ -2054,7 +2375,7 @@ function Explain({ sel, mode, onSel, tryIt }: { sel: Sel; mode: Mode; onSel: (s:
       <ItemLayers n={it.n} onSel={onSel} />
       <span className="km-label">במפה</span>
       <ItemPlaces stated={where.stated} maybe={where.maybe} why={why} fit={it.n === 1 ? fitTally : { yes: 0, tight: 0, unknown: 0 }} onSel={onSel} />
-      {[1, 2, 12].includes(it.n) && (
+      {[1, 2, 12].includes(it.n) && !SCHOOL && (
         <details className="km-more">
           <summary>במציאות</summary>
           <p className="km-small">
@@ -2115,7 +2436,7 @@ function PlaceTypes({ pl, onSel }: { pl: Place; onSel: (s: Sel) => void }) {
         {cands.map((n) => {
           const need = (NEED[n] ?? []).find((x) => x !== 'front' && x !== 'sidewalk' && offers.includes(x))
           return (
-            <button key={n} type="button" className="km-pcard" onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })}>
+            <button key={n} type="button" className="km-pcard" onClick={() => openItem(n, onSel)}>
               <img src={itemImg(n)} alt="" />
               <span className="km-pcardname">{itemName(n)}</span>
               <span className="km-pcardsub" title={need ? `צריך ${NEED_NAME[need]}, ויש כאן` : 'כתוב כאן בחומר'}>
@@ -2251,6 +2572,20 @@ function ChancePanel({ asset, i, onSel }: { asset: AssetId; i: number; onSel: (s
 
 function TreesPanel({ onSel }: { onSel: (s: Sel) => void }) {
   const [hour, setHour] = useHour()
+  // another school: no sun-and-shade survey of the walk; what there is are Aya's tree canopies
+  if (!SHADE.length)
+    return (
+      <div className="km-text km-trees">
+        <AssetHead asset="trees" onSel={onSel} />
+        <div className="km-bignums">
+          <span><b>{TREES.length}</b>עצים גדולים</span>
+          <span><b>{CANOPIES.length}</b>צמרות עצים</span>
+        </div>
+        <StationRows value={(id) => shadeAt(FEET[id])} verdict={(id) => (shadeAt(FEET[id]) > SHADED ? [<TreeMark key="t" size={18} />, 'עץ גדול ליד'] : [<span key="n" />, ''])} onSel={onSel} />
+        <Chances asset="trees" onSel={onSel} />
+        <p className="km-src">צמרות עצים, GIS עיריית תל אביב־יפו</p>
+      </div>
+    )
   const cells = SHADE.length
   const v = SUN_SHADE[hour].a
   return (
@@ -2308,9 +2643,16 @@ function GardensPanel({ onSel }: { onSel: (s: Sel) => void }) {
     <div className="km-text km-trees">
       <AssetHead asset="gardens" onSel={onSel} />
       <div className="km-bignums">
+        {SCHOOL ? (
+          // another school: Aya's own figures, under her own words
+          SCHOOL.figures.list.map((f) => <span key={f.label}><b>{f.value}</b>{f.label}</span>)
+        ) : (
+          <>
         <span><b>{PLAYGROUNDS.length}</b>גני משחקים</span>
         <span><b>{GARDENS.length}</b>גינות ציבוריות</span>
         <span><b>{KINDERGARTENS.reduce((n, k) => n + k.names.length, 0)}</b>גני ילדים</span>
+          </>
+        )}
         <span><b>{near}</b>מ׳ מהדרך, הכי קרובה</span>
       </div>
       
@@ -2323,7 +2665,7 @@ function GardensPanel({ onSel }: { onSel: (s: Sel) => void }) {
         onSel={onSel}
       />
       <Chances asset="gardens" onSel={onSel} />
-      <p className="km-src">GIS עיריית תל אביב־יפו</p>
+      <p className="km-src">{SCHOOL ? SCHOOL.figures.head : 'GIS עיריית תל אביב־יפו'}</p>
     </div>
   )
 }
@@ -2582,7 +2924,7 @@ function LayerNames({ ids, onSel, pick }: { ids: string[]; onSel: (s: Sel) => vo
 /** a catalog item as the catalog shows it: the drawing, its name, the small signs of its layers */
 function ItemCard({ n, onSel, faint }: { n: number; onSel: (s: Sel) => void; faint?: boolean }) {
   return (
-    <button type="button" className={`km-pcard${faint ? ' is-prop' : ''}`} title={faint ? 'הצעה: הלוח לא קושר אותו לשכבה הזאת' : undefined} onClick={() => onSel(BOARD_ITEMS[n] ? { kind: 'station', id: BOARD_ITEMS[n].station } : { kind: 'item', n })}>
+    <button type="button" className={`km-pcard${faint ? ' is-prop' : ''}`} title={faint ? 'הצעה: הלוח לא קושר אותו לשכבה הזאת' : undefined} onClick={() => openItem(n, onSel)}>
       <img src={itemImg(n)} alt="" />
       <span className="km-pcardname">{itemName(n)}</span>
       <span className="km-pcardsub">

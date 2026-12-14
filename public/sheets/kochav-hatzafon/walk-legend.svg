@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2860 440 760 232" fill="none"><g transform="translate(2860 440)"><rect x="0.5" y="0.5" width="759" height="231" fill="white" />
+<rect x="0.5" y="0.5" width="759" height="231" stroke="#D9DFE7" />
+<rect width="760" height="34" fill="#C96A35" />
+<text fill="white" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="18" font-weight="bold" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="524.643" y="23.25">תחומי הליכה של ילד מהשער</tspan></text>
+<path d="M622 64H678Z" fill="black" />
+<path d="M622 64H678" stroke-width="3.2" stroke-linecap="round" stroke="#C96A35" />
+<path d="M542 64H598Z" fill="black" />
+<path d="M542 64H598" stroke-width="3.2" stroke-linecap="round" stroke="#4E7FA0" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="17" font-weight="bold" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="312.315" y="69.375">10 דק׳ · עד 480 מ׳ ברחובות</tspan></text>
+<path d="M622 98H678Z" fill="black" />
+<path d="M622 98H627.939M678 98H672.061M634.727 98H646.606M653.394 98H665.273" stroke-width="2.6" stroke-linecap="round" stroke="#C96A35" />
+<path d="M542 98H598Z" fill="black" />
+<path d="M542 98H547.939M598 98H592.061M554.727 98H566.606M573.394 98H585.273" stroke-width="2.6" stroke-linecap="round" stroke="#4E7FA0" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="17" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="380.166" y="103.375">20 דק׳ · עד 960 מ׳</tspan></text>
+<path d="M622 132H678Z" fill="black" />
+<path d="M622 132H623.018M678 132H676.982M632.182 132H634.218M643.382 132H645.418M654.582 132H656.618M665.782 132H667.818" stroke-width="2.6" stroke-linecap="round" stroke="#C96A35" />
+<path d="M542 132H598Z" fill="black" />
+<path d="M542 132H543.018M598 132H596.982M552.182 132H554.218M563.382 132H565.418M574.582 132H576.618M585.782 132H587.818" stroke-width="2.6" stroke-linecap="round" stroke="#4E7FA0" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="17" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="365.341" y="137.375">30 דק׳ · עד 1,440 מ׳</tspan></text>
+<text fill="#C96A35" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="14" font-weight="bold" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="607.256" y="168.25">כוכב הצפון</tspan></text>
+<text fill="#4E7FA0" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="14" font-weight="bold" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="517.981" y="168.25">אלומות</tspan></text>
+<text fill="#6B7686" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="13" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="61.2969" y="189.375">מהירות הליכה של ילד: 0.8 מ׳ לשנייה, מהשער ולאורך צירי הרחוב (לפי מדידת מהירות הליכה איטית של ילדים בני 6–8: 0.79 מ׳/שנ׳,</tspan><tspan x="415.496" y="206.375">PMC9036623). זהו תחום משוער: אינו כולל המתנה ברמזורים.</tspan></text>
+</g></svg>

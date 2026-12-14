@@ -3614,3 +3614,13 @@ html, body { overflow-x: hidden; }
 .km-chiprow { display: grid; gap: 2px; }
 .km-placesrow { border: 0 !important; padding: 2px 0 !important; }
 .km-pcard.is-prop img { opacity: 0.55; }
+
+/* the knowledge map on a phone: the map is its own plate, as wide as the screen, and the text panel is a block under it */
+.km.is-phone { height: auto; }
+.km.is-phone .km-svg { height: auto; }
+.km-under { padding: 4px 16px 40px; }
+.km-under .km-side { height: auto; }
+.km.is-phone .km-bar { justify-content: space-between; gap: 6px; }
+.km.is-phone .km-layerrail { max-height: 100%; overflow-y: auto; }
+.km-under .km-switches .km-filt { min-height: 36px; }
+.km-under .km-switchall button { min-height: 36px; padding: 2px 18px; font-size: 14px; }

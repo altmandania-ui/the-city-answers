@@ -12,7 +12,10 @@ import { STATION_LINKS } from './web/links'
 import { LayerChips } from './components/Layers'
 import { History } from './components/History'
 import { MapView } from './maps/MapView'
-import { KnowledgeMap } from './web/KnowledgeMap'
+import { KnowledgeMap, setWorld } from './web/KnowledgeMap'
+import { SheetView } from './sheets/SheetView'
+import { SchoolFacts, SchoolPills, SchoolView, schools } from './sheets/SchoolView'
+import { worldOf } from './sheets/worlds'
 import { IsoCatalog } from './catalog/IsoCatalog'
 import { Catalog, PlaceCard } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
@@ -68,11 +71,15 @@ export default function App() {
   const shownMode: Mode = board === 'today' ? 'weekday' : mode
   const [current, setCurrent] = useState(0)
   const [layer, setLayer] = useState<string | null>(null)
-  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web'>(() => viewOf(location.hash))
+  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools'>(() => viewOf(location.hash))
   // the place whose details are open (a drawing that was clicked)
   // night and Shabbat colour only the board; every other page keeps the day paper
   useEffect(() => applyPalette(view === 'board' && shownMode === 'night' ? night : view === 'board' && shownMode === 'shabbat' ? shabbat : day), [shownMode, view])
   // one note at a time, in one place: the time mode, the direction, the layer, or the child's square
+  // the knowledge map of another school: #web/school-…
+  const [mapSchool, setMapSchool] = useState<string | null>(() => schoolOf(location.hash))
+  // the other pages read the knowledge map's places and trees as ארנון's: outside the map, the world is ארנון's again
+  if (view !== 'web') setWorld(null)
   const [note, setNote] = useState<'mode' | 'dir' | 'layer' | null>(null)
   const [place, setPlace] = useState<string | null>(null)
   // the details catalog: which tab, which item is open, which map code it is filtered by
@@ -86,12 +93,14 @@ export default function App() {
       view === 'catalog' ? `#catalog${isoOpen ? `/${isoOpen}` : catalogTab === 'places' ? '/places' : ''}`
       : view === 'web' ? (h.startsWith('#web') ? h : '#web')
       : view === 'map' ? (h === '#gate' ? h : '#map')
+      : view === 'schools' ? (h.startsWith('#schools') ? h : '#schools')
       : `#${view}`
     if (h !== want) history.replaceState(null, '', want)
   }, [view, isoOpen, catalogTab])
   useEffect(() => {
     const on = () => {
       setView(viewOf(location.hash))
+      setMapSchool(schoolOf(location.hash))
       if (location.hash.startsWith('#catalog') || location.hash === '#details') {
         setIsoOpen(itemOf(location.hash))
         setCatalogTab(location.hash === '#catalog/places' ? 'places' : 'iso')
@@ -281,7 +290,7 @@ export default function App() {
               key={v}
               type="button"
               className="history-link"
-              aria-current={view === v ? 'page' : undefined}
+              aria-current={view === v || (v === 'web' && view === 'schools') ? 'page' : undefined}
               onClick={() => {
                 if (v === 'map') setMapStart(null)
                 setView(v)
@@ -305,8 +314,15 @@ export default function App() {
 
       {view === 'web' ? (
         <main className="stage stage-web is-full">
-          <KnowledgeMap />
+          {/* the knowledge map of each school: ארנון is the first, the others open in the same section */}
+          <KnowledgeMap schools={<SchoolPills current={mapSchool ?? 'web'} />} world={mapSchool ? worldOf(schools.find((x) => x.slug === mapSchool)!) : null}
+            extra={mapSchool ? (api) => <SchoolFacts school={schools.find((x) => x.slug === mapSchool)!} {...api} /> : undefined}
+          />
         </main>
+      ) : view === 'schools' ? (
+        <SchoolView />
+      ) : view === 'hoods' ? (
+        <SheetView />
       ) : view === 'map' ? (
         <MapView
           onOpenCode={openCodeInCatalog}
@@ -447,9 +463,13 @@ function Why({ on, onClick }: { on: boolean; onClick: () => void }) {
 }
 
 /** the page an address opens: #board, #map (#gate), #catalog (#details, #catalog/7), #web (and its own parts), #history */
-function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' {
+function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' {
   const first = hash.replace(/^#/, '').split('/')[0]
-  return first === 'web' ? 'web' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
+  return first === 'web' || first === 'schools' ? 'web' : first === 'hoods' ? 'hoods' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
+}
+function schoolOf(hash: string): string | null {
+  const [first, second] = hash.replace(/^#/, '').split('/')
+  return first === 'web' && schools.some((x) => x.slug === second) ? second : null
 }
 function itemOf(hash: string): number | null {
   if (hash === '#details') return 1

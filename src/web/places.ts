@@ -22,7 +22,7 @@ const calloutDot = (title: string): [number, number] => {
   const c = routeMap.callouts.find((x) => x.title === title)!
   return [c.dot[0], c.dot[1]]
 }
-export const STATION_AT: Record<string, [number, number]> = {
+export let STATION_AT: Record<string, [number, number]> = {
   door: tagGround('א2'),
   tama: calloutDot('אתרי בנייה פעילים'),
   crossing: tagGround('א5'),
@@ -38,7 +38,7 @@ export const STATION_AT: Record<string, [number, number]> = {
   })(),
 }
 /** stations the material does not place on the map */
-export const UNPLACED = ['stone-fence']
+export let UNPLACED = ['stone-fence']
 /** every tag's ground point, by code (the first tag of each code) */
 export const CODE_GROUND = Object.fromEntries(routeMap.tags.map((t) => [t.label, [t.at[0] + 27, t.at[1] + 58]])) as Record<string, [number, number]>
 
@@ -108,6 +108,8 @@ export const ITEM_KIND: Record<number, { kind: Kind; evidence: string }> = {
 export type Place = {
   id: string
   kind: 'callout' | 'crossing' | 'tag' | 'risk' | 'site' | 'gather' | 'turn' | 'tree' | 'playground' | 'garden' | 'kinder'
+    // the signs of Aya's school maps that the route map does not have
+    | 'light' | 'bus' | 'danger' | 'measure'
   title: string
   body?: string
   /** the ground point in the route map's frame units */
@@ -172,7 +174,7 @@ const patchOf = (() => {
 })()
 const calloutKinds = (title: string, ci: number): Kind[] => [...(CALLOUT_KINDS[title] ?? []), ...(patchOf.byCallout.has(ci) ? (['gathering'] as Kind[]) : [])]
 
-export const PLACES: Place[] = [
+export let PLACES: Place[] = [
   ...callouts.map((c, i) => mk({ id: `c${i}`, kind: 'callout', title: c.title, body: c.body, at: [c.dot[0], c.dot[1]], items: STATED[c.title] ?? [], kinds: calloutKinds(c.title, i) })),
   // gathering patches that no note names
   ...GATHERING.filter((_, gi) => !patchOf.used.has(gi)).map((g, i) =>
@@ -260,4 +262,18 @@ export const itemLayers = (n: number) => {
 export const placeLayers = (p: Place) => {
   const stated = [...new Set(p.items.flatMap(itemLayers))]
   return { stated, maybe: [...new Set(p.maybe.flatMap(itemLayers))].filter((l) => !stated.includes(l)) }
+}
+
+// ---------- another school's map ----------
+/** a place of another school's map, with the items that fit it worked out by the same rule (fits) */
+export const makePlace = mk
+const ARNON = { stations: STATION_AT, unplaced: UNPLACED, places: PLACES }
+/** puts another school's stations and places in ארנון's place; called with nothing, gives ארנון's back. Call setAssets first: a place's shade is read from the trees. */
+/** true while the places are ארנון's own (its measured streets apply only then) */
+export let OWN_MAP = true
+export function setPlaces(w?: { stations: Record<string, [number, number]>; places: Omit<Place, 'maybe'>[] }) {
+  OWN_MAP = !w
+  STATION_AT = w?.stations ?? ARNON.stations
+  UNPLACED = w ? [] : ARNON.unplaced
+  PLACES = w ? w.places.map(mk) : ARNON.places
 }
