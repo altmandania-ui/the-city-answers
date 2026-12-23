@@ -1,6 +1,8 @@
 // Written by scripts/sheets/build_ours.py: our own layer for each school map (not Aya's). Counts as the sources give them.
 export const OURS_PULLED = "23.12.2026"
+export const OURS_RULE = {"door": 25, "lamp": 20, "cross": 12, "light": 20, "fast": 50}
 export type Ours = {
+  walk: { metres: number; noDoor: number[][]; noLamp: number[][]; longestNoDoor: number; longestNoLamp: number; doorShare: number; lampShare: number; crossings: { m: number; kmh: number | null; light: boolean }[]; fast: number }
   businesses: { open: number; closed: number; top: [string, number][] }
   night: { atGate: string | null; onMap: string[] }
   police: { station: string; metres: number; onMap: boolean; area: string | null }
@@ -9,6 +11,45 @@ export type Ours = {
 }
 export const OURS: Record<string, Ours> = {
  "school-arnon": {
+  "walk": {
+   "metres": 343,
+   "noDoor": [
+    [
+     0,
+     76
+    ],
+    [
+     115,
+     136
+    ],
+    [
+     170,
+     238
+    ],
+    [
+     280,
+     325
+    ]
+   ],
+   "noLamp": [],
+   "longestNoDoor": 76,
+   "longestNoLamp": 0,
+   "doorShare": 40,
+   "lampShare": 100,
+   "crossings": [
+    {
+     "m": 113,
+     "kmh": 50,
+     "light": true
+    },
+    {
+     "m": 127,
+     "kmh": 50,
+     "light": true
+    }
+   ],
+   "fast": 0
+  },
   "businesses": {
    "open": 369,
    "closed": 20,
@@ -93,6 +134,38 @@ export const OURS: Record<string, Ours> = {
   "crime": null
  },
  "school-kochav-hatzafon": {
+  "walk": {
+   "metres": 326,
+   "noDoor": [
+    [
+     0,
+     326
+    ]
+   ],
+   "noLamp": [],
+   "longestNoDoor": 326,
+   "longestNoLamp": 0,
+   "doorShare": 0,
+   "lampShare": 100,
+   "crossings": [
+    {
+     "m": 164,
+     "kmh": 30,
+     "light": true
+    },
+    {
+     "m": 168,
+     "kmh": 30,
+     "light": true
+    },
+    {
+     "m": 170,
+     "kmh": 30,
+     "light": true
+    }
+   ],
+   "fast": 0
+  },
   "businesses": {
    "open": 58,
    "closed": 0,
@@ -177,6 +250,42 @@ export const OURS: Record<string, Ours> = {
   "crime": null
  },
  "school-shapira": {
+  "walk": {
+   "metres": 338,
+   "noDoor": [
+    [
+     188,
+     214
+    ],
+    [
+     262,
+     338
+    ]
+   ],
+   "noLamp": [],
+   "longestNoDoor": 76,
+   "longestNoLamp": 0,
+   "doorShare": 69,
+   "lampShare": 100,
+   "crossings": [
+    {
+     "m": 100,
+     "kmh": 30,
+     "light": false
+    },
+    {
+     "m": 106,
+     "kmh": 50,
+     "light": false
+    },
+    {
+     "m": 108,
+     "kmh": 50,
+     "light": false
+    }
+   ],
+   "fast": 2
+  },
   "businesses": {
    "open": 333,
    "closed": 5,
@@ -304,6 +413,38 @@ export const OURS: Record<string, Ours> = {
   }
  },
  "school-bialik": {
+  "walk": {
+   "metres": 363,
+   "noDoor": [
+    [
+     192,
+     196
+    ]
+   ],
+   "noLamp": [],
+   "longestNoDoor": 4,
+   "longestNoLamp": 0,
+   "doorShare": 99,
+   "lampShare": 100,
+   "crossings": [
+    {
+     "m": 0,
+     "kmh": 50,
+     "light": true
+    },
+    {
+     "m": 0,
+     "kmh": 50,
+     "light": true
+    },
+    {
+     "m": 2,
+     "kmh": 50,
+     "light": true
+    }
+   ],
+   "fast": 0
+  },
   "businesses": {
    "open": 1489,
    "closed": 54,
@@ -433,6 +574,74 @@ export const OURS: Record<string, Ours> = {
   }
  },
  "school-nofim": {
+  "walk": {
+   "metres": 452,
+   "noDoor": [
+    [
+     0,
+     62
+    ],
+    [
+     81,
+     134
+    ],
+    [
+     172,
+     216
+    ],
+    [
+     300,
+     452
+    ]
+   ],
+   "noLamp": [
+    [
+     178,
+     188
+    ],
+    [
+     194,
+     200
+    ]
+   ],
+   "longestNoDoor": 152,
+   "longestNoLamp": 10,
+   "doorShare": 31,
+   "lampShare": 96,
+   "crossings": [
+    {
+     "m": 0,
+     "kmh": 30,
+     "light": false
+    },
+    {
+     "m": 0,
+     "kmh": 30,
+     "light": false
+    },
+    {
+     "m": 0,
+     "kmh": 30,
+     "light": false
+    },
+    {
+     "m": 60,
+     "kmh": 30,
+     "light": false
+    },
+    {
+     "m": 91,
+     "kmh": 30,
+     "light": false
+    },
+    {
+     "m": 290,
+     "kmh": 30,
+     "light": false
+    }
+   ],
+   "fast": 0
+  },
   "businesses": {
    "open": 73,
    "closed": 0,
@@ -555,6 +764,45 @@ export const OURS: Record<string, Ours> = {
   }
  },
  "school-dizengoff": {
+  "walk": {
+   "metres": 319,
+   "noDoor": [
+    [
+     0,
+     70
+    ],
+    [
+     115,
+     139
+    ],
+    [
+     183,
+     187
+    ],
+    [
+     231,
+     297
+    ]
+   ],
+   "noLamp": [],
+   "longestNoDoor": 70,
+   "longestNoLamp": 0,
+   "doorShare": 49,
+   "lampShare": 100,
+   "crossings": [
+    {
+     "m": 132,
+     "kmh": 30,
+     "light": false
+    },
+    {
+     "m": 134,
+     "kmh": 30,
+     "light": false
+    }
+   ],
+   "fast": 0
+  },
   "businesses": {
    "open": 92,
    "closed": 0,

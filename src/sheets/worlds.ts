@@ -31,6 +31,9 @@ function oursOf(slug: string, file: (name: string) => string): World['switches']
   if (!o) return []
   const one = (key: string, label: string, name: string, under = false) => ({ key, group: 'ours' as const, label, files: [{ href: file(name), under }] })
   return [
+    ...(o.walk.longestNoDoor >= 10 ? [one('o:nodoor', 'קטע של הדרך בלי עסק או מוסד', 'ours-nodoor.svg')] : []),
+    ...(o.walk.longestNoLamp >= 10 ? [one('o:nolamp', 'קטע של הדרך בלי עמוד תאורה', 'ours-nolamp.svg')] : []),
+    ...(o.walk.fast ? [one('o:fastcross', 'מעבר ברחוב מהיר בלי רמזור', 'ours-fastcross.svg')] : []),
     ...(o.businesses.open ? [one('o:business', 'עסקים (לפי שימוש)', 'ours-business.svg')] : []),
     ...(o.businesses.closed ? [one('o:closed', 'חנות או משרד סגורים', 'ours-closed.svg')] : []),
     ...(o.night.onMap.length ? [one('o:night', 'מדיניות לילה · אזורי בילוי', 'ours-night.svg', true)] : []),

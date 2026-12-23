@@ -3,6 +3,7 @@
 // on by the visitor with the frame's own legend signs. The data board and the walking-layers strip are set beside the map
 // in the site's language: a tile for each subject, which opens in place with everything the frame says about it.
 import { OURS, OURS_PULLED } from './oursData'
+import { WalkCompare, WalkKey, WalkRibbon } from './WalkRibbon'
 import '@fontsource/ibm-plex-sans-hebrew/400.css'
 import '@fontsource/ibm-plex-sans-hebrew/700.css'
 import './schools.css'
@@ -806,7 +807,13 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
       <div className="sch-facts sch-ours" dir="rtl">
         {close}
         <h3 className="sch-h3">מי ברחוב</h3>
-        <p className="sch-grey">שכבה שלנו, לא מהניתוח של איה. ספירות כפי שהן במקור, בלי הערכות.</p>
+        <p className="sch-grey">שכבה שלנו, לא מהניתוח של איה. ספירות ומדידות, בלי ציונים.</p>
+        <h4 className="sch-h4">הדרך לשער · {ours.walk.metres} מ׳</h4>
+        <WalkRibbon slug={school.slug} />
+        <WalkKey slug={school.slug} />
+        <h4 className="sch-h4">שש הדרכים, באותו קנה מידה</h4>
+        <p className="sch-note sch-comparehead">הקטע הארוך ביותר בלי עסק או מוסד</p>
+        <WalkCompare current={school.slug} names={schools.map((x) => ({ slug: x.slug, title: x.title }))} />
         <h4 className="sch-h4">עסקים במפה</h4>
         <ul className="sch-stats">
           <li><Num s={String(ours.businesses.open)} size="mid" /><span>עסקים ומוסדות ברשימת העירייה</span></li>
@@ -849,7 +856,7 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
         )}
         <h4 className="sch-h4">רוחב מדרכה</h4>
         <p className="sch-note">לא נמצאה ב־GIS העירוני שכבת מדרכות או רוחב מדרכה. נקודות המדידה של איה מסומנות במפה.</p>
-        <p className="sch-note">מקורות: GIS עיריית תל אביב־יפו (עסקים, מדיניות לילה אזורי בילוי, אזורים סטטיסטיים, תחנות משטרה), נמשך {OURS_PULLED}. משטרת ישראל, נתוני פשיעה, data.gov.il.</p>
+        <p className="sch-note">מקורות: GIS עיריית תל אביב־יפו (עסקים, מדיניות לילה אזורי בילוי, אזורים סטטיסטיים, תחנות משטרה, מהירות מותרת), נמשך {OURS_PULLED}. משטרת ישראל, נתוני פשיעה, data.gov.il. עמודי התאורה, מעברי החצייה והרמזורים: מהמפה של איה.</p>
       </div>
     )
   if (open === 'data')

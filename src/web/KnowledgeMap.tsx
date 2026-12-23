@@ -152,6 +152,9 @@ const typeRing = (x: number, y: number, r: number, ids: string[]) =>
 function SwitchSign({ k, sign }: { k: string; sign?: string }) {
   if (sign) return <img src={sign} alt="" width={20} height={16} style={{ objectFit: 'contain' }} />
   const ours: Record<string, ReactElement> = {
+    'o:nodoor': <line x1="2" y1="8" x2="20" y2="8" stroke="#2F2C2A" strokeWidth="1.6" strokeDasharray="4 2.6" />,
+    'o:nolamp': <line x1="2" y1="8" x2="20" y2="8" stroke="#2F2C2A" strokeWidth="1.6" strokeDasharray="1 2.6" />,
+    'o:fastcross': <circle cx="11" cy="8" r="5.6" fill="none" stroke="#C4473A" strokeWidth="1.8" />,
     'o:business': <circle cx="11" cy="8" r="5" fill="#1F7A7A" stroke="#fff" strokeWidth="1.2" />,
     'o:closed': <circle cx="11" cy="8" r="4.4" fill="#fff" stroke="#1F7A7A" strokeWidth="1.8" />,
     'o:night': <rect x="3" y="2.5" width="16" height="11" fill="#7A4E9A" fillOpacity="0.12" stroke="#7A4E9A" strokeWidth="1.4" strokeDasharray="4 2.5" />,
