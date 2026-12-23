@@ -4,6 +4,7 @@ import type { World } from '../web/KnowledgeMap'
 import type { Place } from '../web/places'
 import type { School } from './schoolTypes'
 import type { WorldData } from './worlds/types'
+import { OURS } from './oursData'
 import { schoolNofimWorld } from './worlds/school-nofim'
 import { schoolArnonWorld } from './worlds/school-arnon'
 import { schoolBialikWorld } from './worlds/school-bialik'
@@ -24,6 +25,18 @@ const LINES: [string, string, string[]][] = [
   ['boundary', 'גבול מגרש בית הספר (קו הגדר המשוער)', ['layer-boundary.svg']],
 ]
 const KINDS = ['risk', 'measure', 'crossing', 'light', 'bus', 'site', 'danger', 'playground', 'kinder']
+/** our own layer (scripts/sheets/build_ours.py), from the city's GIS: the words are the city's layer names, shortened */
+function oursOf(slug: string, file: (name: string) => string): World['switches'] {
+  const o = OURS[slug]
+  if (!o) return []
+  const one = (key: string, label: string, name: string, under = false) => ({ key, group: 'ours' as const, label, files: [{ href: file(name), under }] })
+  return [
+    ...(o.businesses.open ? [one('o:business', 'עסקים (לפי שימוש)', 'ours-business.svg')] : []),
+    ...(o.businesses.closed ? [one('o:closed', 'חנות או משרד סגורים', 'ours-closed.svg')] : []),
+    ...(o.night.onMap.length ? [one('o:night', 'מדיניות לילה · אזורי בילוי', 'ours-night.svg', true)] : []),
+    ...(o.police.onMap ? [one('o:police', 'תחנת משטרה', 'ours-police.svg')] : []),
+  ]
+}
 function switchesOf(school: School, d: WorldData, file: (name: string) => string): World['switches'] {
   const legend = school.strip.cards.find((c) => c.kind === 'legend')?.signs ?? []
   const groups: { group: string; sign: number | null; name: string; files: { href: string; under: boolean }[] }[] = []
@@ -45,6 +58,7 @@ function switchesOf(school: School, d: WorldData, file: (name: string) => string
       files: kind === 'site' ? [{ href: file('layer-sites.svg') }] : [],
     })),
     { key: 'canopies', group: 'marks' as const, label: 'צמרות עצים', files: [{ href: file('layer-canopies.svg'), under: true }] },
+    ...oursOf(d.slug, file),
     ...groups.map((g) => ({ key: g.group, group: 'layers' as const, label: legend.find((x) => x.sign === g.sign)?.label ?? g.name, sign: g.sign ? file(`sign-${g.sign}.svg`) : undefined, files: g.files })),
   ]
 }

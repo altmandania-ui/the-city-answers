@@ -68,7 +68,7 @@ export type World = {
   fixed: string[]
   /** everything else that lies over the plain map, each with its own switch: the walk, her lines (routes, rings, plot boundary),
    *  her marks kind by kind (key 'k:<kind>': the map draws those itself, as places), her layers. `files` are drawn while it is on. */
-  switches: { key: string; group: 'lines' | 'marks' | 'layers'; label: string; sign?: string; files: { href: string; under?: boolean }[] }[]
+  switches: { key: string; group: 'lines' | 'marks' | 'layers' | 'ours'; label: string; sign?: string; files: { href: string; under?: boolean }[] }[]
   /** her own figures of gardens and kindergartens near the gate, and the words she heads them with */
   figures: { head: string; list: { label: string; value: string }[] }
   places: Omit<Place, 'maybe'>[]
@@ -151,6 +151,13 @@ const typeRing = (x: number, y: number, r: number, ids: string[]) =>
 /** the signs of the switches of another school's map: her lines and her marks as her legend draws them */
 function SwitchSign({ k, sign }: { k: string; sign?: string }) {
   if (sign) return <img src={sign} alt="" width={20} height={16} style={{ objectFit: 'contain' }} />
+  const ours: Record<string, ReactElement> = {
+    'o:business': <circle cx="11" cy="8" r="5" fill="#1F7A7A" stroke="#fff" strokeWidth="1.2" />,
+    'o:closed': <circle cx="11" cy="8" r="4.4" fill="#fff" stroke="#1F7A7A" strokeWidth="1.8" />,
+    'o:night': <rect x="3" y="2.5" width="16" height="11" fill="#7A4E9A" fillOpacity="0.12" stroke="#7A4E9A" strokeWidth="1.4" strokeDasharray="4 2.5" />,
+    'o:police': <rect x="6" y="3" width="10" height="10" rx="2" fill="#27407A" stroke="#fff" strokeWidth="1.2" />,
+  }
+  if (ours[k]) return <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true">{ours[k]}</svg>
   const inner =
     k === 'walk' ? <><line x1="1" y1="8" x2="21" y2="8" stroke="#C96A35" strokeWidth="3" /><circle cx="11" cy="8" r="4.2" fill={INK} stroke="#fff" /></>
     : k === 'routes' ? <><line x1="1" y1="5" x2="21" y2="5" stroke="#C96A35" strokeWidth="3.4" /><line x1="1" y1="12" x2="21" y2="12" stroke="#C96A35" strokeWidth="1" /></>
@@ -180,8 +187,10 @@ function Switches({ on, toggle, set }: { on: Set<string>; toggle: (key: string) 
         <button type="button" onClick={() => set(new Set(all.map((w) => w.key)))} disabled={all.every((w) => on.has(w.key))}>הכול</button>
         <button type="button" onClick={() => set(new Set())} disabled={on.size === 0}>ניקוי</button>
       </div>
-      {(['lines', 'marks', 'layers'] as const).map((group) => (
-        <ul key={group} className="km-legendlist">
+      {(['lines', 'marks', 'layers', 'ours'] as const).filter((group) => all.some((w) => w.group === group)).map((group) => (
+        <ul key={group} className={`km-legendlist${group === 'ours' ? ' km-ours' : ''}`}>
+          {/* our own layer, from the city's GIS: named apart, so it is never read as Aya's */}
+          {group === 'ours' && <li className="km-ourshead">שכבה שלנו · מי ברחוב</li>}
           {all.filter((w) => w.group === group).map((w) => (
             <li key={w.key}>
               <button type="button" className="km-filt" aria-pressed={on.has(w.key)} title={w.label} onClick={() => toggle(w.key)}>
