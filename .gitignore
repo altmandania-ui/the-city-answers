@@ -29,3 +29,9 @@ design/
 .playwright-mcp/
 .backup/
 scripts/sheets/sources/
+
+# the Python backend (server/)
+server/.venv/
+server/.cache/
+__pycache__/
+.pytest_cache/

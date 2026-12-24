@@ -17,6 +17,10 @@ import { SheetView } from './sheets/SheetView'
 import { SchoolFacts, SchoolPills, SchoolView, schools } from './sheets/SchoolView'
 import { worldOf } from './sheets/worlds'
 import { IsoCatalog } from './catalog/IsoCatalog'
+import { NewItemView, NewItemsGroup } from './catalog/NewInstallations'
+import { newItems } from './catalog/newItems'
+import { cameFrom, setFrom } from './find/back'
+import { FindSchool } from './find/FindSchool'
 import { Catalog, PlaceCard } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
 import { applyPalette, day, night, shabbat } from './theme'
@@ -71,7 +75,7 @@ export default function App() {
   const shownMode: Mode = board === 'today' ? 'weekday' : mode
   const [current, setCurrent] = useState(0)
   const [layer, setLayer] = useState<string | null>(null)
-  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools'>(() => viewOf(location.hash))
+  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find'>(() => viewOf(location.hash))
   // the place whose details are open (a drawing that was clicked)
   // night and Shabbat colour only the board; every other page keeps the day paper
   useEffect(() => applyPalette(view === 'board' && shownMode === 'night' ? night : view === 'board' && shownMode === 'shabbat' ? shabbat : day), [shownMode, view])
@@ -94,6 +98,7 @@ export default function App() {
       : view === 'web' ? (h.startsWith('#web') ? h : '#web')
       : view === 'map' ? (h === '#gate' ? h : '#map')
       : view === 'schools' ? (h.startsWith('#schools') ? h : '#schools')
+      : view === 'find' ? (h.startsWith('#find') ? h : '#find')
       : `#${view}`
     if (h !== want) history.replaceState(null, '', want)
   }, [view, isoOpen, catalogTab])
@@ -110,6 +115,10 @@ export default function App() {
     return () => removeEventListener('hashchange', on)
   }, [])
   const [isoFilter, setIsoFilter] = useState<string | null>(null)
+  // a sheet opened from a school leads back to it, for as long as the catalog is open
+  useEffect(() => {
+    if (view !== 'catalog') setFrom(null)
+  }, [view])
   // where the map opens when another view sends us there
   const [mapStart, setMapStart] = useState<{ map: 'route' | 'gate'; code: string | null } | null>(null)
   const openCodeInCatalog = (code: string) => {
@@ -283,6 +292,7 @@ export default function App() {
               ['map', 'מפה'],
               ['catalog', 'פרטים'],
               ['web', 'מפת הידע'],
+              ['find', 'חיפוש בית ספר'],
               ['history', 'איך הגענו לכאן'],
             ] as const
           ).map(([v, label]) => (
@@ -293,6 +303,8 @@ export default function App() {
               aria-current={view === v || (v === 'web' && view === 'schools') ? 'page' : undefined}
               onClick={() => {
                 if (v === 'map') setMapStart(null)
+                // the search is its own address, so a school that is open closes too
+                if (v === 'find') return void (location.hash = '#find')
                 setView(v)
               }}
             >
@@ -319,6 +331,8 @@ export default function App() {
             extra={mapSchool ? (api) => <SchoolFacts school={schools.find((x) => x.slug === mapSchool)!} {...api} /> : undefined}
           />
         </main>
+      ) : view === 'find' ? (
+        <FindSchool />
       ) : view === 'schools' ? (
         <SchoolView />
       ) : view === 'hoods' ? (
@@ -347,8 +361,15 @@ export default function App() {
                 המקומות בלוח
               </button>
             </div>
+            {isoOpen && cameFrom() && (
+              <p className="fs-backline">
+                <a href={cameFrom()!.hash}>חזרה ל{cameFrom()!.name}</a>
+              </p>
+            )}
             {catalogTab !== 'places' ? (
-              isoOpen ? (
+              isoOpen && newItems.some((i) => i.n === isoOpen) ? (
+                <NewItemView open={isoOpen} onOpen={setIsoOpen} />
+              ) : isoOpen ? (
                 <ItemView
                   open={isoOpen}
                   onOpen={setIsoOpen}
@@ -362,7 +383,10 @@ export default function App() {
                   }}
                 />
               ) : (
-                <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
+                <>
+                  <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
+                  <NewItemsGroup onOpen={setIsoOpen} />
+                </>
               )
             ) : place ? (
               <PlaceCard
@@ -463,9 +487,9 @@ function Why({ on, onClick }: { on: boolean; onClick: () => void }) {
 }
 
 /** the page an address opens: #board, #map (#gate), #catalog (#details, #catalog/7), #web (and its own parts), #history */
-function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' {
+function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' {
   const first = hash.replace(/^#/, '').split('/')[0]
-  return first === 'web' || first === 'schools' ? 'web' : first === 'hoods' ? 'hoods' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
+  return first === 'find' ? 'find' : first === 'web' || first === 'schools' ? 'web' : first === 'hoods' ? 'hoods' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
 }
 function schoolOf(hash: string): string | null {
   const [first, second] = hash.replace(/^#/, '').split('/')
@@ -474,5 +498,5 @@ function schoolOf(hash: string): string | null {
 function itemOf(hash: string): number | null {
   if (hash === '#details') return 1
   const m = /^#(?:catalog|details)\/(\d+)$/.exec(hash)
-  return m && catalogItems.some((c) => c.n === Number(m[1])) ? Number(m[1]) : null
+  return m && (catalogItems.some((c) => c.n === Number(m[1])) || newItems.some((c) => c.n === Number(m[1]))) ? Number(m[1]) : null
 }

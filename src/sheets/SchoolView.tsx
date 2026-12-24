@@ -855,6 +855,7 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
 export function SchoolPills({ current }: { current: string }) {
   return (
     <nav className="sch-schools" aria-label="בתי הספר" dir="rtl">
+      <button type="button" aria-pressed={current === 'find'} onClick={() => (location.hash = '#find')}>חיפוש בית ספר</button>
       <button type="button" aria-pressed={current === 'web'} onClick={() => (location.hash = '#web')}>ארנון · הדרך</button>
       {schools.map((s) => (
         <button key={s.slug} type="button" aria-pressed={s.slug === current} onClick={() => (location.hash = `#web/${s.slug}`)}>

@@ -1959,6 +1959,11 @@ button {
   gap: 1.3rem;
   order: 3;
 }
+/* six pages on a phone: two lines of whole names */
+@media (max-width: 760px) {
+  .main-nav { flex-wrap: wrap; gap: 0.45rem 1.3rem; }
+  .main-nav .history-link { white-space: nowrap; }
+}
 .history-link[aria-current='page'] {
   border-bottom-style: solid;
   border-bottom-width: 4px;
@@ -2594,6 +2599,10 @@ b, strong, th { font-weight: 500; }
 /* ---------- the item, read like the map ---------- */
 .item-main { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 2.5rem; align-items: start; }
 .item-drawing { min-width: 0; }
+@media (max-width: 760px) {
+  .item-view { grid-template-columns: minmax(0, 1fr); }
+  .item-main { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+}
 .item-drawing .sheet-svg { height: calc(100vh - 250px); }
 .item-drawing .sheet-pop { display: none; }
 .item-img { display: block; width: 100%; max-height: calc(100vh - 230px); object-fit: contain; }
@@ -3046,6 +3055,10 @@ html, body { overflow-x: hidden; }
 /* an item opens with the catalog's own drawing; the close-up and the 1:20 detail wait small in the corner */
 .item-insets { position: absolute; inset-inline-end: 0; bottom: 0; display: flex; gap: 0.4rem; }
 .item-insets .item-inset { position: static; }
+@media (max-width: 760px) {
+  /* under the drawing, not on it */
+  .item-insets { position: static; }
+}
 .item-pair .item-img { max-height: calc(100vh - 260px); }
 
 /* =========================================================================

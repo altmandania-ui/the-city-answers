@@ -1,0 +1,268 @@
+[
+ {
+  "item": 1,
+  "name": "קלאס ומשבצת ההמתנה",
+  "img": "catalog/1.svg",
+  "layers": [
+   "safety",
+   "play"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "crossing"
+  ]
+ },
+ {
+  "item": 2,
+  "name": "הקו המזמר",
+  "img": "catalog/2.svg",
+  "layers": [
+   "orientation",
+   "play"
+  ],
+  "proposedLayers": [
+   {
+    "layer": "sound",
+    "why": "צליל ממגע בלבד: כל צעד מנגן תו"
+   }
+  ],
+  "need": [
+   "sidewalk"
+  ]
+ },
+ {
+  "item": 3,
+  "name": "גדר האתר כספרייה",
+  "img": "catalog/3.svg",
+  "layers": [
+   "explanation"
+  ],
+  "proposedLayers": [
+   {
+    "layer": "time",
+    "why": "אתר בנייה הוא שינוי זמני, והגדר שומרת את השכבות"
+   },
+   {
+    "layer": "community",
+    "why": "ספרייה שהשכנים ממלאים"
+   }
+  ],
+  "need": [
+   "site"
+  ]
+ },
+ {
+  "item": 4,
+  "name": "הדמות בפנייה",
+  "img": "catalog/4.svg",
+  "layers": [
+   "orientation"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "turn"
+  ]
+ },
+ {
+  "item": 5,
+  "name": "חלון הדייר",
+  "img": "catalog/5.svg",
+  "layers": [
+   "orientation"
+  ],
+  "proposedLayers": [
+   {
+    "layer": "community",
+    "why": "דייר שבוחר להיות תחנה מוכרת"
+   }
+  ],
+  "need": [
+   "front",
+   "quiet"
+  ]
+ },
+ {
+  "item": 6,
+  "name": "כיס המתנה בשער",
+  "img": "catalog/6.svg",
+  "layers": [],
+  "proposedLayers": [
+   {
+    "layer": "safety",
+    "why": "מקום לחכות מחוץ לכביש, ליד השער"
+   },
+   {
+    "layer": "time",
+    "why": "חלון הבוקר שבו השער נסגר"
+   }
+  ],
+  "need": [
+   "gate"
+  ]
+ },
+ {
+  "item": 7,
+  "name": "מדף ההצצה בגדר",
+  "img": "catalog/7.svg",
+  "layers": [
+   "explanation"
+  ],
+  "proposedLayers": [
+   {
+    "layer": "time",
+    "why": "אתר בנייה הוא שינוי זמני, והגדר שומרת את השכבות"
+   }
+  ],
+  "need": [
+   "site"
+  ]
+ },
+ {
+  "item": 8,
+  "name": "לוח הסימון בשער",
+  "img": "catalog/8.svg",
+  "layers": [
+   "voice"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "gate"
+  ]
+ },
+ {
+  "item": 9,
+  "name": "נישת הדייר",
+  "img": "catalog/9.svg",
+  "layers": [
+   "orientation"
+  ],
+  "proposedLayers": [
+   {
+    "layer": "community",
+    "why": "דייר שבוחר להיות תחנה מוכרת"
+   }
+  ],
+  "need": [
+   "front",
+   "quiet"
+  ]
+ },
+ {
+  "item": 10,
+  "name": "פינת המתנה למלווים",
+  "img": "catalog/10.svg",
+  "layers": [],
+  "proposedLayers": [
+   {
+    "layer": "community",
+    "why": "מבוגרים שמחכים יחד הם תחנה מוכרת"
+   },
+   {
+    "layer": "safety",
+    "why": "מבוגר נוכח ליד השער"
+   }
+  ],
+  "need": [
+   "dropoff"
+  ]
+ },
+ {
+  "item": 11,
+  "name": "נקודת שהייה",
+  "img": "catalog/11.svg",
+  "layers": [],
+  "proposedLayers": [
+   {
+    "layer": "community",
+    "why": "מקום שבו ילדים מתאספים ומבוגר מכיר אותם"
+   },
+   {
+    "layer": "safety",
+    "why": "נקודה ששומרת על הילדים בדרך"
+   },
+   {
+    "layer": "play",
+    "why": "קוביות עץ בגובה ילד"
+   }
+  ],
+  "need": [
+   "gather",
+   "shade"
+  ]
+ },
+ {
+  "item": 12,
+  "name": "השער המתקפל",
+  "img": "catalog/12.svg",
+  "layers": [
+   "safety",
+   "time"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "gate"
+  ]
+ },
+ {
+  "item": 104,
+  "name": "מעבר מוגן לאורך הגדר",
+  "img": "illustrations/tama-fence.responsive.svg",
+  "layers": [
+   "safety"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "site"
+  ]
+ },
+ {
+  "item": 107,
+  "name": "חנות שהיא תחנה",
+  "img": "illustrations/shop-station.responsive.svg",
+  "layers": [
+   "community"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "shop"
+  ]
+ },
+ {
+  "item": 108,
+  "name": "האבנים המנגנות",
+  "img": "illustrations/stone-fence.responsive.svg",
+  "layers": [
+   "sound",
+   "play"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "garden"
+  ]
+ },
+ {
+  "item": 109,
+  "name": "דואר הגולות",
+  "img": "illustrations/marble-mail.responsive.svg",
+  "layers": [
+   "community",
+   "voice"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "garden"
+  ]
+ },
+ {
+  "item": 111,
+  "name": "שיר השכונה במעבר",
+  "img": "illustrations/hopscotch-crossing.responsive.svg",
+  "layers": [
+   "sound"
+  ],
+  "proposedLayers": [],
+  "need": [
+   "crossing"
+  ]
+ }
+]
