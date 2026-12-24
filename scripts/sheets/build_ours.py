@@ -25,6 +25,10 @@ CRIME_2025 = 'e311b6a1-be5a-4a82-8298-f3afbee07b6b'
 TEAL, PLUM, NAVY = '#1F7A7A', '#7A4E9A', '#27407A'
 # the walk to the gate, crossed with what stands beside it. The distances are our own rule, written beside every result on the site
 DOOR_M, LAMP_M, CROSS_M, LIGHT_M, STEP_M = 25, 20, 12, 20, 2
+SITE_M = 25
+GAP_M = 48  # a minute of a child's walk, at Aya's 0.8 m a second: a stretch with no business that long is a place of its own
+# what the material calls a shop (ארנון's own map names a grocery and am:pm), in the city's words for a business's use
+SHOP = ['חנות מכולת', 'קיוסקים', 'סופר מרקט', 'מסחר בפירות וירקות', 'מסחר במזון']
 FAST = 50  # km/h
 
 
@@ -75,10 +79,10 @@ def walk_of(slug, world, d, back, to, doors):
     pts.append(line[-1])
     cum = [0]
     for a, b in zip(pts, pts[1:]): cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
-    near = lambda p, things, r: any(abs(p[0] - t[0]) <= r and abs(p[1] - t[1]) <= r and math.hypot(p[0] - t[0], p[1] - t[1]) <= r for t in things)
-    lamps = [back(p) for p in aya(slug, 'lights')]
-    door = [near(p, doors, DOOR_M) for p in pts]; lamp = [near(p, lamps, LAMP_M) for p in pts]
     metres = lambda r: [round(cum[r[0]]), round(cum[min(r[1], len(cum) - 1)])]
+    near = lambda p, things, r: any(abs(p[0] - t[0]) <= r and abs(p[1] - t[1]) <= r and math.hypot(p[0] - t[0], p[1] - t[1]) <= r for t in things)
+    door = [near(p, doors, DOOR_M) for p in pts]
+    nearest = lambda g: min(range(len(pts)), key=lambda i: math.hypot(pts[i][0] - g[0], pts[i][1] - g[1]))
     longest = lambda rs: max((b - a for a, b in map(metres, rs)), default=0)
     # her crossings that the walk passes, the speed limit of the street each crosses, and whether her traffic light stands at it
     lights = [back(p['at']) for p in world['places'] if p['kind'] == 'light']
@@ -89,31 +93,62 @@ def walk_of(slug, world, d, back, to, doors):
         g = back(p['at']); i = min(range(len(pts)), key=lambda i: math.hypot(pts[i][0] - g[0], pts[i][1] - g[1]))
         if math.hypot(pts[i][0] - g[0], pts[i][1] - g[1]) > CROSS_M: continue
         best = min(((min(seg_dist(g, a, b) for a, b in zip(path, path[1:])), v) for v, path in speed if len(path) > 1), default=(99, None))
-        crossings.append(dict(m=round(cum[i]), kmh=best[1] if best[0] <= 15 else None, light=near(g, lights, LIGHT_M), at=p['at']))
+        crossings.append(dict(id=p['id'], m=round(cum[i]), kmh=best[1] if best[0] <= 15 else None, light=near(g, lights, LIGHT_M), at=p['at']))
     crossings.sort(key=lambda c: c['m'])
-    gaps = dict(door=[metres(r) for r in runs([not f for f in door])], lamp=[metres(r) for r in runs([not f for f in lamp])])
-    # on the map: the stretches with no door and with no lamp, as bands beside the walk (one to each side of it)
-    def band(rs, side, colour):
-        out = ''
-        for a, b in rs:
-            seg = [to(*pts[i]) for i in range(a, min(b + 1, len(pts)))]
-            if len(seg) < 2: continue
-            off = []
-            for i, q in enumerate(seg):
-                u = seg[min(i + 1, len(seg) - 1)]; v = seg[max(i - 1, 0)]; L = math.hypot(u[0] - v[0], u[1] - v[1]) or 1
-                off.append((q[0] - side * 26 * (u[1] - v[1]) / L, q[1] + side * 26 * (u[0] - v[0]) / L))
-            line = " L".join(f"{x:.1f} {y:.1f}" for x, y in off)
-            # a stretch with nothing: a broken ink line, as the strip in the panel draws it (colour is kept for what is there)
-            out += f'<path d="M{line}" stroke="#fff" stroke-opacity="0.85" stroke-width="13"/><path d="M{line}" stroke="#2F2C2A" stroke-width="5.5" stroke-dasharray="{colour}"/>'
-        return out
-    (ROOT / f'public/sheets/school-{slug}/ours-nodoor.svg').write_text(svg(band(runs([not f for f in door]), 1, '16 11')))
-    (ROOT / f'public/sheets/school-{slug}/ours-nolamp.svg').write_text(svg(band(runs([not f for f in lamp]), -1, '3 9')))
-    fast = [c for c in crossings if (c['kmh'] or 0) >= FAST and not c['light']]
+    for c in crossings: c['fast'] = (c['kmh'] or 0) >= FAST and not c['light']
+    gap_runs = runs([not f for f in door])
+    # beside the walk, a little to its side: where the stretch with no business is drawn, and where its mark stands
+    def beside(i):
+        u = to(*pts[min(i + 1, len(pts) - 1)]); v = to(*pts[max(i - 1, 0)]); q = to(*pts[i]); L = math.hypot(u[0] - v[0], u[1] - v[1]) or 1
+        return (q[0] - 26 * (u[1] - v[1]) / L, q[1] + 26 * (u[0] - v[0]) / L)
+    body = ''
+    for a, b in gap_runs:
+        if b - a < 1: continue
+        line = " L".join(f"{x:.1f} {y:.1f}" for x, y in (beside(i) for i in range(a, min(b + 1, len(pts)))))
+        # a stretch with nothing: a broken ink line (colour is kept for what is there)
+        body += f'<path d="M{line}" stroke="#fff" stroke-opacity="0.85" stroke-width="13"/><path d="M{line}" stroke="#2F2C2A" stroke-width="5.5" stroke-dasharray="16 11"/>'
+    (ROOT / f'public/sheets/school-{slug}/ours-nodoor.svg').write_text(svg(body))
+    (ROOT / f'public/sheets/school-{slug}/ours-nolamp.svg').unlink(missing_ok=True)
+    fast = [c for c in crossings if c['fast']]
     (ROOT / f'public/sheets/school-{slug}/ours-fastcross.svg').write_text(svg(''.join(f'<circle cx="{c["at"][0]}" cy="{c["at"][1]}" r="40" stroke="#C4473A" stroke-width="9"/>' for c in fast)))
+
+    # what the walk asks for: the places on it where a catalog answer has a reason to stand. Crossings and construction sites are
+    # Aya's own places (named here by their id); a shop on the walk and a long stretch with no business are new places.
+    asks = []
+    junction = []
+    for c in crossings:   # crossings of one junction stand a few metres apart: one line a junction, the fast one first
+        if junction and c['m'] - junction[-1]['m'] < 14:
+            if c['fast'] and not junction[-1]['fast']: junction[-1] = c
+        else: junction.append(c)
+    asks += [dict(id=c['id'], kind='crossing', m=c['m'], fast=c['fast']) for c in junction]
+    for p in world['places']:
+        if p['kind'] != 'site': continue
+        g = back(p['at']); i = nearest(g)
+        if math.hypot(pts[i][0] - g[0], pts[i][1] - g[1]) <= SITE_M: asks.append(dict(id=p['id'], kind='site', m=round(cum[i])))
+    shops = {}
+    for f in d['biz']:
+        use = (f['attributes']['shimush'] or '').strip(); g = (f['geometry']['x'], f['geometry']['y'])
+        if use not in SHOP: continue
+        i = nearest(g)
+        if math.hypot(pts[i][0] - g[0], pts[i][1] - g[1]) > DOOR_M: continue
+        e = shops.setdefault((f['attributes']['shem_rechov'], f['attributes']['ms_bayit']), dict(uses=[], g=g, i=i))
+        if use not in e['uses']: e['uses'].append(use)
+    for n, ((street, house), e) in enumerate(sorted(shops.items(), key=lambda kv: cum[kv[1]['i']])):
+        at = to(*e['g'])
+        asks.append(dict(id=f'shop{n + 1}', kind='shop', m=round(cum[e['i']]), at=[round(at[0], 1), round(at[1], 1)], title='חנות', body=f"{' · '.join(e['uses'])}, {street} {house}".strip()))
+    for n, (a, b) in enumerate(r for r in gap_runs if metres(r)[1] - metres(r)[0] >= GAP_M):
+        ma, mb = metres((a, b)); b2 = min(b, len(pts) - 1)
+        # its mark stands in the stretch's middle half, at the sample farthest from her crossings, risk points and the stations,
+        # so it never sits on one of them
+        busy = [back(p['at']) for p in world['places'] if p['kind'] in ('crossing', 'risk')] + [back(st['at']) for st in world['stations']]
+        clear = lambda i: min((math.hypot(pts[i][0] - q[0], pts[i][1] - q[1]) for q in busy), default=99)
+        mid = (a + b2) // 2; half = range(a + (b2 - a) // 4, b2 - (b2 - a) // 4 + 1)
+        i = mid if clear(mid) >= 15 else max(half, key=clear)
+        at = beside(i)
+        asks.append(dict(id=f'gap{n + 1}', kind='gap', m=round(cum[i]), at=[round(at[0], 1), round(at[1], 1)], title=f'{mb - ma} מ׳ בלי עסק', body=f'אין עסק או מוסד עד {DOOR_M} מ׳ מהדרך.', span=[ma, mb]))
+    asks.sort(key=lambda x: x['m'])
     total = round(cum[-1])
-    return dict(metres=total, noDoor=gaps['door'], noLamp=gaps['lamp'], longestNoDoor=longest(runs([not f for f in door])), longestNoLamp=longest(runs([not f for f in lamp])),
-                doorShare=round(100 * sum(door) / len(door)), lampShare=round(100 * sum(lamp) / len(lamp)),
-                crossings=[dict(m=c['m'], kmh=c['kmh'], light=c['light']) for c in crossings], fast=len(fast))
+    return dict(metres=total, noDoor=[metres(r) for r in gap_runs], longestNoDoor=longest(gap_runs), doorShare=round(100 * sum(door) / len(door)), fast=len(fast), asks=asks)
 
 
 def pull(c):
@@ -200,14 +235,15 @@ def main():
             # the police count by the statistics bureau's areas; the city has split some of them further (four-digit codes), and those have no match
             crime=dict(year=2025, total=cr['total'], groups=cr['groups'], name=cr['name']) if cr['total'] else None,
         )
-        w = worlds[f'school-{slug}']['walk']; print(slug, w['metres'], 'm | no door: longest', w['longestNoDoor'], 'share with', w['doorShare'], '| no lamp: longest', w['longestNoLamp'], 'share with', w['lampShare'], '| crossings', [(c['m'], c['kmh'], c['light']) for c in w['crossings']], 'fast', w['fast'])
+        w = worlds[f'school-{slug}']['walk']; print(slug, w['metres'], 'm |', [(x['kind'], x['id'], x['m'], x.get('title', ''), x.get('body', ''), 'FAST' if x.get('fast') else '') for x in w['asks']])
     json.dump(pulled, open(cache, 'w'), ensure_ascii=False)
     day = datetime.date.today().strftime('%-d.%-m.%Y')
     (ROOT / 'src/sheets/oursData.ts').write_text(
         '// Written by scripts/sheets/build_ours.py: our own layer for each school map (not Aya\'s). Counts as the sources give them.\n'
         f'export const OURS_PULLED = {json.dumps(day)}\n'
-        f'export const OURS_RULE = {json.dumps(dict(door=DOOR_M, lamp=LAMP_M, cross=CROSS_M, light=LIGHT_M, fast=FAST))}\n'
-        'export type Ours = {\n  walk: { metres: number; noDoor: number[][]; noLamp: number[][]; longestNoDoor: number; longestNoLamp: number; doorShare: number; lampShare: number; crossings: { m: number; kmh: number | null; light: boolean }[]; fast: number }\n  businesses: { open: number; closed: number; top: [string, number][] }\n  night: { atGate: string | null; onMap: string[] }\n'
+        f'export const OURS_RULE = {json.dumps(dict(door=DOOR_M, cross=CROSS_M, light=LIGHT_M, fast=FAST, site=SITE_M, gap=GAP_M))}\n'
+        "export type Ask = { id: string; kind: 'crossing' | 'site' | 'shop' | 'gap'; m: number; fast?: boolean; at?: number[]; title?: string; body?: string; span?: number[] }\n"
+        'export type Ours = {\n  walk: { metres: number; noDoor: number[][]; longestNoDoor: number; doorShare: number; fast: number; asks: Ask[] }\n  businesses: { open: number; closed: number; top: [string, number][] }\n  night: { atGate: string | null; onMap: string[] }\n'
         '  police: { station: string; metres: number; onMap: boolean; area: string | null }\n  ages: { area: number; year: number; total: number; bands: [string, number][] }\n'
         '  crime: { year: number; total: number; groups: [string, number][]; name: string } | null\n}\n'
         f'export const OURS: Record<string, Ours> = {json.dumps(worlds, ensure_ascii=False, indent=1)}\n')

@@ -3,7 +3,7 @@
 // on by the visitor with the frame's own legend signs. The data board and the walking-layers strip are set beside the map
 // in the site's language: a tile for each subject, which opens in place with everything the frame says about it.
 import { OURS, OURS_PULLED } from './oursData'
-import { WalkCompare, WalkKey, WalkRibbon } from './WalkRibbon'
+import { WalkAsks, WalkCompare, WalkKey, WalkRibbon } from './WalkRibbon'
 import '@fontsource/ibm-plex-sans-hebrew/400.css'
 import '@fontsource/ibm-plex-sans-hebrew/700.css'
 import './schools.css'
@@ -806,57 +806,16 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
     return (
       <div className="sch-facts sch-ours" dir="rtl">
         {close}
-        <h3 className="sch-h3">מי ברחוב</h3>
-        <p className="sch-grey">שכבה שלנו, לא מהניתוח של איה. ספירות ומדידות, בלי ציונים.</p>
+        <h3 className="sch-h3">לאורך הדרך</h3>
         <h4 className="sch-h4">הדרך לשער · {ours.walk.metres} מ׳</h4>
         <WalkRibbon slug={school.slug} />
         <WalkKey slug={school.slug} />
+        <h4 className="sch-h4">מקומות בדרך, ומה הקטלוג שם בהם</h4>
+        <WalkAsks slug={school.slug} />
         <h4 className="sch-h4">שש הדרכים, באותו קנה מידה</h4>
         <p className="sch-note sch-comparehead">הקטע הארוך ביותר בלי עסק או מוסד</p>
         <WalkCompare current={school.slug} names={schools.map((x) => ({ slug: x.slug, title: x.title }))} />
-        <h4 className="sch-h4">עסקים במפה</h4>
-        <ul className="sch-stats">
-          <li><Num s={String(ours.businesses.open)} size="mid" /><span>עסקים ומוסדות ברשימת העירייה</span></li>
-          <li><Num s={String(ours.businesses.closed)} size="mid" /><span>חנות או משרד סגורים</span></li>
-        </ul>
-        <p className="sch-note">{ours.businesses.top.map(([use, n]) => `${use} ${n}`).join(' · ')}</p>
-        <h4 className="sch-h4">שעות</h4>
-        <p className="sch-strong">
-          {ours.night.atGate ? `השער באזור מדיניות לילה: ${ours.night.atGate}` : 'השער מחוץ לאזורי מדיניות הלילה'}
-          {ours.night.onMap.length ? ` · במפה: ${ours.night.onMap.join(', ')}` : ''}
-        </p>
-        <p className="sch-note">אין ב־GIS העירוני שעות פתיחה של עסקים ואין ספירת הולכי רגל.</p>
-        <h4 className="sch-h4">תושבים לפי גיל · אזור סטטיסטי {ours.ages.area}, {ours.ages.year}</h4>
-        <ul className="sch-ages">
-          {ours.ages.bands.map(([label, n]) => (
-            <li key={label}>
-              <span dir="ltr">{label}</span>
-              <i style={{ width: `${(100 * n) / Math.max(...ours.ages.bands.map((b) => b[1]))}%` }} />
-              <b>{n}</b>
-            </li>
-          ))}
-        </ul>
-        <p className="sch-note">סך הכול {ours.ages.total} תושבים</p>
-        <h4 className="sch-h4">משטרה</h4>
-        <p className="sch-strong">
-          תחנת המשטרה הקרובה ({ours.police.station}): {ours.police.metres} מ׳ מהשער בקו אווירי{ours.police.area ? ` · אזור אחריות: ${ours.police.area}` : ''}
-        </p>
-        <h4 className="sch-h4">תיקי משטרה · {ours.crime ? `${ours.crime.name}, ${ours.crime.year}` : 'אזור סטטיסטי'}</h4>
-        {ours.crime ? (
-          <>
-            <ul className="sch-crime">
-              {ours.crime.groups.map(([group, n]) => (
-                <li key={group}><b>{n}</b>{group}</li>
-              ))}
-            </ul>
-            <p className="sch-note">סך הכול {ours.crime.total} תיקים. תיק יכול להופיע ביותר מקבוצה אחת. לפי אזור שלם, לא לפי רחוב.</p>
-          </>
-        ) : (
-          <p className="sch-note">לא נמצאה התאמה בין האזור הסטטיסטי של העירייה כאן לאזורים בנתוני המשטרה.</p>
-        )}
-        <h4 className="sch-h4">רוחב מדרכה</h4>
-        <p className="sch-note">לא נמצאה ב־GIS העירוני שכבת מדרכות או רוחב מדרכה. נקודות המדידה של איה מסומנות במפה.</p>
-        <p className="sch-note">מקורות: GIS עיריית תל אביב־יפו (עסקים, מדיניות לילה אזורי בילוי, אזורים סטטיסטיים, תחנות משטרה, מהירות מותרת), נמשך {OURS_PULLED}. משטרת ישראל, נתוני פשיעה, data.gov.il. עמודי התאורה, מעברי החצייה והרמזורים: מהמפה של איה.</p>
+        <p className="sch-note">עסקים ומהירות מותרת: GIS עיריית תל אביב־יפו, נמשך {OURS_PULLED}.</p>
       </div>
     )
   if (open === 'data')
@@ -880,7 +839,7 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
       <p className="km-lead sch-leadline">{school.board.sections[0]?.notes?.find((n) => !n.b && /·/.test(n.s))?.s}</p>
       {school.tag[0] ? <p className="sch-grey sch-tag">{school.tag[0]}</p> : null}
       <div className="sch-doors">
-        {([['try', 'נסו'], ['data', 'נתונים'], ['legend', 'מקרא'], ['src', 'מקורות'], ...(OURS[school.slug] ? ([['ours', 'מי ברחוב']] as const) : [])] as const).map(([id, name]) => (
+        {([['try', 'נסו'], ['data', 'נתונים'], ['legend', 'מקרא'], ['src', 'מקורות'], ...(OURS[school.slug] ? ([['ours', 'לאורך הדרך']] as const) : [])] as const).map(([id, name]) => (
           <button key={id} type="button" onClick={() => setOpen(id)}>
             {name}
           </button>

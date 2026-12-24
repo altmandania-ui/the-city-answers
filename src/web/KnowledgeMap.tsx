@@ -152,8 +152,8 @@ const typeRing = (x: number, y: number, r: number, ids: string[]) =>
 function SwitchSign({ k, sign }: { k: string; sign?: string }) {
   if (sign) return <img src={sign} alt="" width={20} height={16} style={{ objectFit: 'contain' }} />
   const ours: Record<string, ReactElement> = {
-    'o:nodoor': <line x1="2" y1="8" x2="20" y2="8" stroke="#2F2C2A" strokeWidth="1.6" strokeDasharray="4 2.6" />,
-    'o:nolamp': <line x1="2" y1="8" x2="20" y2="8" stroke="#2F2C2A" strokeWidth="1.6" strokeDasharray="1 2.6" />,
+    'k:gap': <line x1="2" y1="8" x2="20" y2="8" stroke="#2F2C2A" strokeWidth="1.6" strokeDasharray="4 2.6" />,
+    'k:shop': <path d="M5,7 H17 V14 H5 Z M4,7 L6,2 H16 L18,7" fill="#fff" stroke="#2F2C2A" strokeWidth="1.2" strokeLinejoin="round" />,
     'o:fastcross': <circle cx="11" cy="8" r="5.6" fill="none" stroke="#C4473A" strokeWidth="1.8" />,
     'o:business': <circle cx="11" cy="8" r="5" fill="#1F7A7A" stroke="#fff" strokeWidth="1.2" />,
     'o:closed': <circle cx="11" cy="8" r="4.4" fill="#fff" stroke="#1F7A7A" strokeWidth="1.8" />,
@@ -193,7 +193,7 @@ function Switches({ on, toggle, set }: { on: Set<string>; toggle: (key: string) 
       {(['lines', 'marks', 'layers', 'ours'] as const).filter((group) => all.some((w) => w.group === group)).map((group) => (
         <ul key={group} className={`km-legendlist${group === 'ours' ? ' km-ours' : ''}`}>
           {/* our own layer, from the city's GIS: named apart, so it is never read as Aya's */}
-          {group === 'ours' && <li className="km-ourshead">שכבה שלנו · מי ברחוב</li>}
+          {group === 'ours' && <li className="km-ourshead">מי ברחוב</li>}
           {all.filter((w) => w.group === group).map((w) => (
             <li key={w.key}>
               <button type="button" className="km-filt" aria-pressed={on.has(w.key)} title={w.label} onClick={() => toggle(w.key)}>
@@ -518,7 +518,7 @@ export function KnowledgeMap({ schools, world, extra }: { schools?: ReactElement
 }
 function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
   // Aya's layers of this school that are switched on (none on load)
-  const [over, setOver] = useState<Set<string>>(() => new Set(SCHOOL ? ['walk', 'k:crossing', 'k:risk', 'k:site'] : []))
+  const [over, setOver] = useState<Set<string>>(() => new Set(SCHOOL ? ['walk', 'k:crossing', 'k:risk', 'k:site', 'k:gap', 'k:shop', 'o:fastcross'].filter((k) => k === 'walk' || SCHOOL!.switches.some((w) => w.key === k)) : []))
   const toggleOver = (group: string) =>
     setOver((old) => {
       const next = new Set(old)
@@ -1102,6 +1102,8 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
                 {pl.kind === 'playground' && SCHOOL && <circle cx={x} cy={y} r={6} fill="#E6EDE8" stroke="#7F9F78" strokeWidth={1.6} />}
                 {pl.kind === 'kinder' && <circle cx={x} cy={y} r={5} fill="#fff" stroke="#56657D" strokeWidth={1.6} />}
                 {pl.kind === 'light' && <circle cx={x} cy={y} r={3.4} fill="#2F2C2A" />}
+                {pl.kind === 'shop' && <path d={`M${x - 5.5},${y - 1} H${x + 5.5} V${y + 5.5} H${x - 5.5} Z M${x - 6.5},${y - 1} L${x - 4.5},${y - 5.5} H${x + 4.5} L${x + 6.5},${y - 1}`} fill="#fff" stroke={INK} strokeWidth={1.2} strokeLinejoin="round" />}
+                {pl.kind === 'gap' && <><circle cx={x} cy={y} r={7} fill="#fff" stroke={INK} strokeWidth={1.2} /><line x1={x - 4.5} y1={y} x2={x + 4.5} y2={y} stroke={INK} strokeWidth={1.6} strokeDasharray="2.4 1.8" /></>}
                 {pl.kind === 'bus' && <rect x={x - 5} y={y - 4} width={10} height={8} rx={1.5} fill="#fff" stroke="#6F675E" strokeWidth={1.4} />}
                 {pl.kind === 'danger' && <path d={`M${x},${y - 6} L${x + 6},${y + 4.5} L${x - 6},${y + 4.5} Z`} fill="#fff" stroke="#2F2C2A" strokeWidth={1.3} strokeLinejoin="round" />}
                 {pl.kind === 'measure' && <circle cx={x} cy={y} r={6} fill="#fff" stroke="#8492A6" strokeWidth={1.6} />}
@@ -2724,7 +2726,7 @@ function SunMark() {
 
 /** the kind of place an item needs, as a sign; the same sign in the solid ring (where the material puts it) and in the dashed
     rings (proposed) says why: the same kind of place */
-const NEED_NAME: Record<Need, string> = { front: 'חזית', sidewalk: 'מדרכה', crossing: 'מעבר חצייה', site: 'אתר בנייה', turn: 'פנייה', gather: 'מקום שהייה', dropoff: 'הורדה מרכב', gate: 'שער', shop: 'חנות', garden: 'גינה', shade: 'צל עץ' }
+const NEED_NAME: Record<Need, string> = { front: 'חזית', sidewalk: 'מדרכה', crossing: 'מעבר חצייה', site: 'אתר בנייה', turn: 'פנייה', gather: 'מקום שהייה', dropoff: 'הורדה מרכב', gate: 'שער', shop: 'חנות', garden: 'גינה', shade: 'צל עץ', quiet: 'קטע בלי עסק' }
 function NeedSign({ need, x, y }: { need: Need; x: number; y: number }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
@@ -2741,6 +2743,7 @@ function NeedSign({ need, x, y }: { need: Need; x: number; y: number }) {
       {need === 'gate' && <path d="M-4.5,4.5 V-4 H4.5 V4.5 M-1.5,-4 V4.5 M1.5,-4 V4.5" fill="none" stroke={INK} strokeWidth={1.1} />}
       {need === 'dropoff' && <rect x={-5} y={-3} width={10} height={6} rx={2} fill="#d9d6d0" stroke={INK} strokeWidth={1} />}
       {need === 'shop' && <path d="M-4.5,-1 H4.5 V4.5 H-4.5 Z M-5,-1 L-3.5,-4.5 H3.5 L5,-1" fill="#fff" stroke={INK} strokeWidth={1} />}
+      {need === 'quiet' && <line x1={-5.5} y1={0} x2={5.5} y2={0} stroke={INK} strokeWidth={1.6} strokeDasharray="3 2" />}
     </g>
   )
 }

@@ -1,8 +1,9 @@
 // Written by scripts/sheets/build_ours.py: our own layer for each school map (not Aya's). Counts as the sources give them.
 export const OURS_PULLED = "23.12.2026"
-export const OURS_RULE = {"door": 25, "lamp": 20, "cross": 12, "light": 20, "fast": 50}
+export const OURS_RULE = {"door": 25, "cross": 12, "light": 20, "fast": 50, "site": 25, "gap": 48}
+export type Ask = { id: string; kind: 'crossing' | 'site' | 'shop' | 'gap'; m: number; fast?: boolean; at?: number[]; title?: string; body?: string; span?: number[] }
 export type Ours = {
-  walk: { metres: number; noDoor: number[][]; noLamp: number[][]; longestNoDoor: number; longestNoLamp: number; doorShare: number; lampShare: number; crossings: { m: number; kmh: number | null; light: boolean }[]; fast: number }
+  walk: { metres: number; noDoor: number[][]; longestNoDoor: number; doorShare: number; fast: number; asks: Ask[] }
   businesses: { open: number; closed: number; top: [string, number][] }
   night: { atGate: string | null; onMap: string[] }
   police: { station: string; metres: number; onMap: boolean; area: string | null }
@@ -31,24 +32,84 @@ export const OURS: Record<string, Ours> = {
      325
     ]
    ],
-   "noLamp": [],
    "longestNoDoor": 76,
-   "longestNoLamp": 0,
    "doorShare": 40,
-   "lampShare": 100,
-   "crossings": [
+   "fast": 0,
+   "asks": [
     {
-     "m": 113,
-     "kmh": 50,
-     "light": true
+     "id": "site35",
+     "kind": "site",
+     "m": 0
     },
     {
+     "id": "site55",
+     "kind": "site",
+     "m": 6
+    },
+    {
+     "id": "gap1",
+     "kind": "gap",
+     "m": 38,
+     "at": [
+      3333.5,
+      3072.0
+     ],
+     "title": "76 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      0,
+      76
+     ]
+    },
+    {
+     "id": "shop1",
+     "kind": "shop",
+     "m": 101,
+     "at": [
+      3529.6,
+      2754.4
+     ],
+     "title": "חנות",
+     "body": "מסחר בפירות וירקות · קיוסקים, ז'בוטינסקי 108"
+    },
+    {
+     "id": "crossing38",
+     "kind": "crossing",
+     "m": 113,
+     "fast": false
+    },
+    {
+     "id": "crossing35",
+     "kind": "crossing",
      "m": 127,
-     "kmh": 50,
-     "light": true
+     "fast": false
+    },
+    {
+     "id": "gap2",
+     "kind": "gap",
+     "m": 204,
+     "at": [
+      3415.9,
+      2183.6
+     ],
+     "title": "68 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      170,
+      238
+     ]
+    },
+    {
+     "id": "site41",
+     "kind": "site",
+     "m": 266
+    },
+    {
+     "id": "site70",
+     "kind": "site",
+     "m": 335
     }
-   ],
-   "fast": 0
+   ]
   },
   "businesses": {
    "open": 369,
@@ -142,29 +203,32 @@ export const OURS: Record<string, Ours> = {
      326
     ]
    ],
-   "noLamp": [],
    "longestNoDoor": 326,
-   "longestNoLamp": 0,
    "doorShare": 0,
-   "lampShare": 100,
-   "crossings": [
+   "fast": 0,
+   "asks": [
     {
+     "id": "gap1",
+     "kind": "gap",
+     "m": 82,
+     "at": [
+      2255.2,
+      1322.8
+     ],
+     "title": "326 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      0,
+      326
+     ]
+    },
+    {
+     "id": "crossing53",
+     "kind": "crossing",
      "m": 164,
-     "kmh": 30,
-     "light": true
-    },
-    {
-     "m": 168,
-     "kmh": 30,
-     "light": true
-    },
-    {
-     "m": 170,
-     "kmh": 30,
-     "light": true
+     "fast": false
     }
-   ],
-   "fast": 0
+   ]
   },
   "businesses": {
    "open": 58,
@@ -262,29 +326,87 @@ export const OURS: Record<string, Ours> = {
      338
     ]
    ],
-   "noLamp": [],
    "longestNoDoor": 76,
-   "longestNoLamp": 0,
    "doorShare": 69,
-   "lampShare": 100,
-   "crossings": [
+   "fast": 2,
+   "asks": [
     {
-     "m": 100,
-     "kmh": 30,
-     "light": false
+     "id": "shop1",
+     "kind": "shop",
+     "m": 29,
+     "at": [
+      899.8,
+      1054.6
+     ],
+     "title": "חנות",
+     "body": "חנות מכולת, שלמה 145"
     },
     {
+     "id": "shop2",
+     "kind": "shop",
+     "m": 47,
+     "at": [
+      952.9,
+      1250.9
+     ],
+     "title": "חנות",
+     "body": "קיוסקים, מסילת ישרים 94"
+    },
+    {
+     "id": "shop3",
+     "kind": "shop",
+     "m": 47,
+     "at": [
+      1030.1,
+      1078.5
+     ],
+     "title": "חנות",
+     "body": "מסחר בפירות וירקות, שלמה 147"
+    },
+    {
+     "id": "shop4",
+     "kind": "shop",
+     "m": 81,
+     "at": [
+      1263.7,
+      1134.1
+     ],
+     "title": "חנות",
+     "body": "קיוסקים, שלמה 151"
+    },
+    {
+     "id": "shop5",
+     "kind": "shop",
+     "m": 87,
+     "at": [
+      1257.1,
+      1296.4
+     ],
+     "title": "חנות",
+     "body": "מסחר במזון, מקור חיים 57"
+    },
+    {
+     "id": "crossing8",
+     "kind": "crossing",
      "m": 106,
-     "kmh": 50,
-     "light": false
+     "fast": true
     },
     {
-     "m": 108,
-     "kmh": 50,
-     "light": false
+     "id": "gap1",
+     "kind": "gap",
+     "m": 300,
+     "at": [
+      1861.0,
+      2026.4
+     ],
+     "title": "76 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      262,
+      338
+     ]
     }
-   ],
-   "fast": 2
+   ]
   },
   "businesses": {
    "open": 333,
@@ -421,29 +543,83 @@ export const OURS: Record<string, Ours> = {
      196
     ]
    ],
-   "noLamp": [],
    "longestNoDoor": 4,
-   "longestNoLamp": 0,
    "doorShare": 99,
-   "lampShare": 100,
-   "crossings": [
+   "fast": 0,
+   "asks": [
     {
+     "id": "crossing6",
+     "kind": "crossing",
      "m": 0,
-     "kmh": 50,
-     "light": true
+     "fast": false
     },
     {
-     "m": 0,
-     "kmh": 50,
-     "light": true
+     "id": "shop1",
+     "kind": "shop",
+     "m": 26,
+     "at": [
+      3427.5,
+      2597.7
+     ],
+     "title": "חנות",
+     "body": "חנות מכולת, חזנוביץ 24"
     },
     {
-     "m": 2,
-     "kmh": 50,
-     "light": true
+     "id": "shop2",
+     "kind": "shop",
+     "m": 30,
+     "at": [
+      3190.5,
+      2530.9
+     ],
+     "title": "חנות",
+     "body": "סופר מרקט, צ'לנוב 46"
+    },
+    {
+     "id": "shop3",
+     "kind": "shop",
+     "m": 110,
+     "at": [
+      3406.5,
+      2080.2
+     ],
+     "title": "חנות",
+     "body": "מסחר בפירות וירקות, צ'לנוב 36"
+    },
+    {
+     "id": "shop4",
+     "kind": "shop",
+     "m": 172,
+     "at": [
+      2985.6,
+      1954.1
+     ],
+     "title": "חנות",
+     "body": "מסחר במזון, מסילת העולים 5"
+    },
+    {
+     "id": "shop5",
+     "kind": "shop",
+     "m": 245,
+     "at": [
+      2400.4,
+      1873.6
+     ],
+     "title": "חנות",
+     "body": "חנות מכולת, העליה 58"
+    },
+    {
+     "id": "shop6",
+     "kind": "shop",
+     "m": 258,
+     "at": [
+      2379.4,
+      1944.4
+     ],
+     "title": "חנות",
+     "body": "סופר מרקט, העליה 60"
     }
-   ],
-   "fast": 0
+   ]
   },
   "businesses": {
    "open": 1489,
@@ -594,53 +770,91 @@ export const OURS: Record<string, Ours> = {
      452
     ]
    ],
-   "noLamp": [
-    [
-     178,
-     188
-    ],
-    [
-     194,
-     200
-    ]
-   ],
    "longestNoDoor": 152,
-   "longestNoLamp": 10,
    "doorShare": 31,
-   "lampShare": 96,
-   "crossings": [
+   "fast": 0,
+   "asks": [
     {
+     "id": "crossing4",
+     "kind": "crossing",
      "m": 0,
-     "kmh": 30,
-     "light": false
+     "fast": false
     },
     {
-     "m": 0,
-     "kmh": 30,
-     "light": false
+     "id": "gap1",
+     "kind": "gap",
+     "m": 30,
+     "at": [
+      1802.3,
+      3395.1
+     ],
+     "title": "62 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      0,
+      62
+     ]
     },
     {
-     "m": 0,
-     "kmh": 30,
-     "light": false
-    },
-    {
+     "id": "crossing22",
+     "kind": "crossing",
      "m": 60,
-     "kmh": 30,
-     "light": false
+     "fast": false
     },
     {
+     "id": "crossing14",
+     "kind": "crossing",
      "m": 91,
-     "kmh": 30,
-     "light": false
+     "fast": false
     },
     {
+     "id": "gap2",
+     "kind": "gap",
+     "m": 107,
+     "at": [
+      1328.8,
+      3185.4
+     ],
+     "title": "53 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      81,
+      134
+     ]
+    },
+    {
+     "id": "shop1",
+     "kind": "shop",
+     "m": 152,
+     "at": [
+      1181.6,
+      2965.9
+     ],
+     "title": "חנות",
+     "body": "סופר מרקט · קיוסקים, הקשת 6"
+    },
+    {
+     "id": "crossing35",
+     "kind": "crossing",
      "m": 290,
-     "kmh": 30,
-     "light": false
+     "fast": false
+    },
+    {
+     "id": "gap3",
+     "kind": "gap",
+     "m": 377,
+     "at": [
+      1858.4,
+      2274.3
+     ],
+     "title": "152 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      300,
+      452
+     ]
     }
-   ],
-   "fast": 0
+   ]
   },
   "businesses": {
    "open": 73,
@@ -784,24 +998,63 @@ export const OURS: Record<string, Ours> = {
      297
     ]
    ],
-   "noLamp": [],
    "longestNoDoor": 70,
-   "longestNoLamp": 0,
    "doorShare": 49,
-   "lampShare": 100,
-   "crossings": [
+   "fast": 0,
+   "asks": [
     {
-     "m": 132,
-     "kmh": 30,
-     "light": false
+     "id": "gap1",
+     "kind": "gap",
+     "m": 34,
+     "at": [
+      4754.0,
+      2820.3
+     ],
+     "title": "70 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      0,
+      70
+     ]
     },
     {
-     "m": 134,
-     "kmh": 30,
-     "light": false
+     "id": "crossing24",
+     "kind": "crossing",
+     "m": 132,
+     "fast": false
+    },
+    {
+     "id": "shop1",
+     "kind": "shop",
+     "m": 161,
+     "at": [
+      3974.8,
+      2444.5
+     ],
+     "title": "חנות",
+     "body": "מסחר בפירות וירקות, קפלנסקי 13"
+    },
+    {
+     "id": "site16",
+     "kind": "site",
+     "m": 219
+    },
+    {
+     "id": "gap2",
+     "kind": "gap",
+     "m": 263,
+     "at": [
+      3278.7,
+      2199.2
+     ],
+     "title": "66 מ׳ בלי עסק",
+     "body": "אין עסק או מוסד עד 25 מ׳ מהדרך.",
+     "span": [
+      231,
+      297
+     ]
     }
-   ],
-   "fast": 0
+   ]
   },
   "businesses": {
    "open": 92,

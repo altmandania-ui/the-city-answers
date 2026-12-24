@@ -3,6 +3,8 @@
 //   stated: the material puts the item there (the map's own א code tag, or the item is named for the place)
 //   same kind: the map's legend says the place is the same kind of place as where the material puts the item
 //              (a crossing, an active construction site, a turn of the walking flow, a place to stay and gather, a drop-off)
+// One more rule holds on the school maps only, and it is ours, not the material's (setPlaces below): a long stretch of the walk
+// with no business is the kind of place of the resident's window and niche (5, 9).
 // Every kind is measured from the map itself (public/maps/route.svg and src/maps/mapData.ts); the measurements are below.
 import { routeMap } from '../maps/mapData'
 import { TREES, PLAYGROUNDS, GARDENS, KINDERGARTENS } from './assets'
@@ -92,6 +94,8 @@ export const KIND = {
   garden: 'גינה',
   shade: 'עץ גדול',
   kinder: 'גן ילדים',
+  // a stretch of the walk with no business beside it (the school maps; scripts/sheets/build_ours.py)
+  quiet: 'קטע בלי עסק',
 } as const
 export type Kind = keyof typeof KIND
 /** the one kind of place each item belongs to, and the evidence in the material */
@@ -110,6 +114,8 @@ export type Place = {
   kind: 'callout' | 'crossing' | 'tag' | 'risk' | 'site' | 'gather' | 'turn' | 'tree' | 'playground' | 'garden' | 'kinder'
     // the signs of Aya's school maps that the route map does not have
     | 'light' | 'bus' | 'danger' | 'measure'
+    // read from the city's list of businesses along a school's walk: a shop on it, a long stretch with none
+    | 'shop' | 'gap'
   title: string
   body?: string
   /** the ground point in the route map's frame units */
@@ -126,7 +132,7 @@ export type Place = {
 // Every place on the map lies on a street, so it has building fronts and sidewalk; the rest come from the map's legend.
 /** big trees (canopy 200 m² and more) within about 30 m of a point: 220 map units */
 export const treesNear = (at: [number, number]) => TREES.filter((t) => Math.hypot(t.at[0] - at[0], t.at[1] - at[1]) < 220).length
-export type Need = 'front' | 'sidewalk' | 'crossing' | 'site' | 'turn' | 'gather' | 'dropoff' | 'gate' | 'shop' | 'garden' | 'shade'
+export type Need = 'front' | 'sidewalk' | 'crossing' | 'site' | 'turn' | 'gather' | 'dropoff' | 'gate' | 'shop' | 'garden' | 'shade' | 'quiet'
 export const NEED: Record<number, Need[]> = {
   1: ['crossing'], 2: ['sidewalk'], 3: ['site'], 4: ['turn'], 5: ['front'], 6: ['gate'], 7: ['site'], 8: ['gate'], 9: ['front'], 10: ['dropoff'], 11: ['gather', 'shade'], 12: ['gate'],
   // the board's answers that have no catalog item yet (BOARD_ITEMS)
@@ -140,7 +146,7 @@ export const BOARD_ITEMS: Record<number, { name: string; square: string; img: st
   109: { name: 'דואר הגולות', square: 'sq9', img: 'illustrations/marble-mail.responsive.svg', layers: ['community', 'voice'], station: 'stone-fence' },
   111: { name: 'שיר השכונה במעבר', square: 'sq11', img: 'illustrations/hopscotch-crossing.responsive.svg', layers: ['sound'], station: 'crossing' },
 }
-const KIND_NEED: Record<Kind, Need[]> = { crossing: ['crossing'], construction: ['site'], turn: ['turn'], gathering: ['gather'], dropoff: ['dropoff'], shop: ['shop'], garden: ['garden', 'gather'], shade: ['shade'], kinder: ['gather'] }
+const KIND_NEED: Record<Kind, Need[]> = { crossing: ['crossing'], construction: ['site'], turn: ['turn'], gathering: ['gather'], dropoff: ['dropoff'], shop: ['shop'], garden: ['garden', 'gather'], shade: ['shade'], kinder: ['gather'], quiet: ['quiet'] }
 export const offersOf = (p: Omit<Place, 'maybe'>): Need[] =>
   p.kind === 'risk' ? [] : ['front', 'sidewalk', ...p.kinds.flatMap((k) => KIND_NEED[k]), ...(treesNear(p.at) ? (['shade'] as Need[]) : []), ...(p.title === 'שער בית הספר' ? (['gate'] as Need[]) : [])]
 /** items that could stand here: everything whose need the place offers; the ones for this kind of place first */
@@ -273,6 +279,11 @@ const ARNON = { stations: STATION_AT, unplaced: UNPLACED, places: PLACES }
 export let OWN_MAP = true
 export function setPlaces(w?: { stations: Record<string, [number, number]>; places: Omit<Place, 'maybe'>[] }) {
   OWN_MAP = !w
+  // On a school's map the resident's window and niche (5, 9) have a kind of place of their own: a stretch of the walk with no
+  // business, where no shop can be the familiar station and a resident can (their layer by definition: "דייר שבוחר להיות תחנה מוכרת").
+  // ארנון's own map has no such place, so there they stay where the material puts them.
+  NEED[5] = w ? ['front', 'quiet'] : ['front']
+  NEED[9] = w ? ['front', 'quiet'] : ['front']
   STATION_AT = w?.stations ?? ARNON.stations
   UNPLACED = w ? [] : ARNON.unplaced
   PLACES = w ? w.places.map(mk) : ARNON.places

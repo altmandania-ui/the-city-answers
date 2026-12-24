@@ -4,7 +4,7 @@ import type { World } from '../web/KnowledgeMap'
 import type { Place } from '../web/places'
 import type { School } from './schoolTypes'
 import type { WorldData } from './worlds/types'
-import { OURS } from './oursData'
+import { OURS, OURS_RULE } from './oursData'
 import { schoolNofimWorld } from './worlds/school-nofim'
 import { schoolArnonWorld } from './worlds/school-arnon'
 import { schoolBialikWorld } from './worlds/school-bialik'
@@ -15,6 +15,7 @@ import { schoolDizengoffWorld } from './worlds/school-dizengoff'
 const DATA: WorldData[] = [schoolArnonWorld, schoolKochavHatzafonWorld, schoolBialikWorld, schoolShapiraWorld, schoolNofimWorld, schoolDizengoffWorld]
 type P2 = [number, number]
 const built = new Map<string, World>()
+const FAST_NOTE = `רחוב של ${OURS_RULE.fast} קמ״ש ומעלה, בלי רמזור.`
 
 /** the words are Aya's: her map's legend for the lines and the marks (as build_world.py titles them), her strip's legend for the layers.
  *  Only "הדרך" is the route map's own word, for the walk the knowledge map draws. */
@@ -30,9 +31,11 @@ function oursOf(slug: string, file: (name: string) => string): World['switches']
   const o = OURS[slug]
   if (!o) return []
   const one = (key: string, label: string, name: string, under = false) => ({ key, group: 'ours' as const, label, files: [{ href: file(name), under }] })
+  const has = (kind: string) => o.walk.asks.some((a) => a.kind === kind)
   return [
-    ...(o.walk.longestNoDoor >= 10 ? [one('o:nodoor', 'קטע של הדרך בלי עסק או מוסד', 'ours-nodoor.svg')] : []),
-    ...(o.walk.longestNoLamp >= 10 ? [one('o:nolamp', 'קטע של הדרך בלי עמוד תאורה', 'ours-nolamp.svg')] : []),
+    // the places the walk asks an answer for: pressable marks (k:), and the ring around a crossing
+    ...(has('gap') ? [one('k:gap', 'קטע של הדרך בלי עסק', 'ours-nodoor.svg')] : []),
+    ...(has('shop') ? [{ key: 'k:shop', group: 'ours' as const, label: 'חנות בדרך', files: [] }] : []),
     ...(o.walk.fast ? [one('o:fastcross', 'מעבר ברחוב מהיר בלי רמזור', 'ours-fastcross.svg')] : []),
     ...(o.businesses.open ? [one('o:business', 'עסקים (לפי שימוש)', 'ours-business.svg')] : []),
     ...(o.businesses.closed ? [one('o:closed', 'חנות או משרד סגורים', 'ours-closed.svg')] : []),
@@ -77,6 +80,8 @@ export function worldOf(school: School): World | null {
     const inside = <T extends { at: number[] }>(list: T[]) => list.filter((q) => q.at[0] < width)
     // crossings are numbered in the order her map lists them, as the route map numbers its own
     let crossing = 0
+    const asks = OURS[d.slug]?.walk.asks ?? []
+    const fast = new Set(asks.filter((a) => a.fast).map((a) => a.id))
     built.set(d.slug, {
       slug: d.slug,
       title: school.title,
@@ -93,7 +98,11 @@ export function worldOf(school: School): World | null {
         const sec = school.board.sections.find((x) => x.stats?.some((st) => d.figures.some((f) => f.label === st.label)))
         return { head: sec?.head ?? '', list: d.figures }
       })(),
-      places: inside(d.places).map((p) => ({ ...p, title: p.kind === 'crossing' ? `מעבר חצייה ${++crossing}` : p.title, at: p.at as P2 }) as Omit<Place, 'maybe'>),
+      places: [
+        ...inside(d.places).map((p) => ({ ...p, title: p.kind === 'crossing' ? `מעבר חצייה ${++crossing}` : p.title, at: p.at as P2, ...(fast.has(p.id) ? { body: [p.body, FAST_NOTE].filter(Boolean).join(' ') } : {}) }) as Omit<Place, 'maybe'>),
+        // what the walk adds: a shop on it, a long stretch with no business (build_ours.py), as places of their own
+        ...inside(asks.filter((a) => a.at).map((a) => ({ id: a.id, kind: a.kind as 'shop' | 'gap', title: a.title!, body: a.body, at: a.at as P2, items: [], kinds: [a.kind === 'shop' ? 'shop' : 'quiet'] as Place['kinds'] }))),
+      ],
       assets: {
         trees: inside(d.trees).map((t) => ({ ...t, at: t.at as P2 })),
         canopies: (d.canopies as P2[][]).filter((c) => c[0][0] < width),
