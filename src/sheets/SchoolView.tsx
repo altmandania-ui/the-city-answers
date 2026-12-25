@@ -27,7 +27,7 @@ import { schoolShapira } from './schools/school-shapira'
 import { schoolKochavHatzafon } from './schools/school-kochav-hatzafon'
 
 export const schools: School[] = [schoolArnon, schoolKochavHatzafon, schoolBialik, schoolShapira, schoolNofim, schoolDizengoff]
-const OBJECTS: Record<string, { names: Record<string, string>; list: MapObject[] }> = {
+export const OBJECTS: Record<string, { names: Record<string, string>; list: MapObject[] }> = {
   'school-arnon': schoolArnonObjects,
   'school-kochav-hatzafon': schoolKochavHatzafonObjects,
   'school-bialik': schoolBialikObjects,
@@ -45,7 +45,7 @@ const itemsFor = (kind: string) =>
       return needs.length > 0 && needs.every((q) => (OFFERS[kind] ?? []).includes(q))
     })
 const base = import.meta.env.BASE_URL
-const fileOf = (s: School, name: string) => `${base}sheets/${s.slug}/${name}`
+export const fileOf = (s: School, name: string) => `${base}sheets/${s.slug}/${name}`
 
 /** the inside of one of the frame's vector files, read in so its text is real text */
 function useInner(url: string, wanted: boolean) {
@@ -398,7 +398,7 @@ function SchoolMap({ school, groups, on, toggle, only, kind, onKind }: { school:
 }
 
 /** the map's own legend: the frame sets it in three columns, here they stand one under the other so the words can be read */
-function LegendColumns({ url }: { url: string }) {
+export function LegendColumns({ url }: { url: string }) {
   const svg = useInner(url, true)
   if (!svg) return null
   const [x, y, w, h] = svg.viewBox.split(' ').map(Number)
@@ -450,7 +450,7 @@ function Bars({ card }: { card: Card }) {
 }
 
 /** accidents by hour of the day. As in the frame, the hours run from right to left. */
-function Hours({ card }: { card: Card }) {
+export function Hours({ card }: { card: Card }) {
   const hours = card.hours ?? []
   const top = Math.max(1, ...hours.map((x) => x.all))
   const W = 360
@@ -570,7 +570,7 @@ function CardBody({ card, hours, lead }: { card: Card; hours?: Card; lead: strin
 }
 
 /** ארנון's own part of the frame: growth by year, the school in numbers, ארנון against the other schools */
-function PanelBody({ panel }: { panel: Panel }) {
+export function PanelBody({ panel }: { panel: Panel }) {
   const most = Math.max(1, ...(panel.years ?? []).map((y) => y.grades.reduce((a, g) => a + g.n, 0)))
   return (
     <>
@@ -852,7 +852,16 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
 }
 
 /** the schools of the section: ארנון's knowledge map first, then every school, each at its own address */
-export function SchoolPills({ current }: { current: string }) {
+export function SchoolPills({ current, onSchool }: { current: string; /** the search page keeps the reader on it: a school opens there */ onSchool?: (slug: string) => void }) {
+  if (onSchool)
+    return (
+      <nav className="sch-schools" aria-label="בתי הספר" dir="rtl">
+        <button type="button" aria-pressed={current === 'find'} onClick={() => (location.hash = '#find')}>חיפוש בית ספר</button>
+        {[...schools].sort((a, b) => Number(b.slug === 'school-arnon') - Number(a.slug === 'school-arnon')).map((s) => (
+          <button key={s.slug} type="button" aria-pressed={s.slug === current} onClick={() => onSchool(s.slug)}>{s.title}</button>
+        ))}
+      </nav>
+    )
   return (
     <nav className="sch-schools" aria-label="בתי הספר" dir="rtl">
       <button type="button" aria-pressed={current === 'find'} onClick={() => (location.hash = '#find')}>חיפוש בית ספר</button>

@@ -3,7 +3,9 @@ OpenStreetMap) has it, and nothing that was made up. A layer that did not load i
 from __future__ import annotations
 
 import asyncio
+import json
 import math
+from pathlib import Path
 
 from shapely.geometry import LineString, Point
 from shapely.geometry.base import BaseGeometry
@@ -11,7 +13,8 @@ from shapely.geometry.base import BaseGeometry
 from . import gis
 from .geometry import Frame, Near, clipped_lines, lines_of, point_of, polygon_of, polygons_in
 from .hub import Hub
-from .models import Barrier, Bikeway, Crown, Height, Number, Shop, Street, Thing, Tree
+from .lots import ground_of
+from .models import Barrier, Bikeway, Crossing, Crown, Height, Number, Shop, Street, Thing, Tree
 from .osm import Osm, fetch_osm
 from .places import clean
 
@@ -22,7 +25,10 @@ SIMPLE: dict[int, tuple[str, str | None, str | None]] = {
     gis.SCULPTURES: ("sculpture", None, "shem_pesel"), gis.MONUMENTS: ("monument", None, "Name"), gis.MOTOS: ("moto", "ms_mekomot", None), gis.SCOOTERS: ("scooter", None, None),
     gis.FITNESS: ("fitness", None, None), gis.CATS: ("cats", None, None), gis.NESTS: ("nest", None, None), gis.SHELTERS: ("shelter", None, None), gis.PHONES: ("phone", None, None),
 }
-LAYERS = (gis.POLES, *SIMPLE, gis.TREES, gis.BUSINESSES, gis.BUILDINGS, gis.NUMBERS, gis.BIKEWAYS)
+LAYERS = (gis.POLES, *SIMPLE, gis.TREES, gis.BUSINESSES, gis.BUILDINGS, gis.NUMBERS, gis.BIKEWAYS, gis.PLOTS, gis.STREETS)
+PAINTED = [Point(p) for p in json.loads((Path(__file__).resolve().parents[1] / "data/crossings.json").read_text())["crossings"]]  # seen in the city's aerial photo
+ONE_ZEBRA_M = 5.0  # a painted crossing this near a mapped one is that one
+LIT_M = 20.0  # a crossing this near a junction with a light is part of it
 SAME_M = 1.0  # two records of one thing this near each other are one thing
 OWN_CROWN_M = 3.0  # a listed tree this near a crown is that crown's tree
 ONE_TREE_M2 = 90  # a crown shape bigger than this is several trees that touch
@@ -117,7 +123,16 @@ def _trees_in(shape: BaseGeometry) -> list[tuple[Point, float]]:
     return [(p, 3.9) for p in held] or [(shape.representative_point(), 4.0)]
 
 
-def street_of(layers: dict[int, gis.Layer], crowns: gis.Layer, osm: Osm | None, frame: Frame) -> Street:
+def crossings_of(osm: Osm | None, signals: list[Point], frame: Frame) -> list[Crossing]:
+    """every crossing OpenStreetMap has, and the ones it lacks that are seen in the aerial photo. A light is one its mapper wrote down, or that of the city's junction it belongs to"""
+    near = Near(signals)
+    mapped = [(Point(c["at"]), bool(c["signals"])) for c in (osm.crossings if osm else [])]
+    known = Near([p for p, _ in mapped])
+    return [Crossing(at=frame.to_map(p.x, p.y), lit=lit or near.any_within(p, LIT_M))
+            for p, lit in [*mapped, *((p, False) for p in PAINTED if not known.any_within(p, ONE_ZEBRA_M))] if frame.box.contains(p)]
+
+
+def street_of(layers: dict[int, gis.Layer], crowns: gis.Layer, osm: Osm | None, frame: Frame, school: str = "") -> Street:
     """no network here"""
     inside = lambda p: p is not None and frame.box.contains(p)
     trees = [(p, clean(f["a"].get("tree_name"))) for f in layers[gis.TREES].features if inside(p := point_of(f["g"]))]
@@ -141,10 +156,11 @@ def street_of(layers: dict[int, gis.Layer], crowns: gis.Layer, osm: Osm | None, 
     return Street(
         things=things_of(layers, osm, frame), trees=[Tree(at=frame.to_map(p.x, p.y), kind=tree_kind(name), name=name) for p, name in trees],
         crowns=crowns_of(crowns.features, [p for p, _ in trees], frame), shops=shops, numbers=[Number(at=[x, y], n=n) for n, x, y in sorted(numbers)],
-        heights=heights, bikeways=[w for w in ways if len(w.line) > 1], barriers=[b for b in barriers if len(b.line) > 1], missing=missing)
+        heights=heights, bikeways=[w for w in ways if len(w.line) > 1], barriers=[b for b in barriers if len(b.line) > 1],
+        crossings=crossings_of(osm, [p for f in layers[gis.SIGNALS].features if (p := point_of(f["g"]))], frame), ground=ground_of(layers[gis.PLOTS].features, layers[gis.STREETS].features, layers[gis.BUILDINGS].features, frame, school), missing=missing)
 
 
-async def street_for(frame: Frame, hub: Hub) -> Street:
+async def street_for(frame: Frame, hub: Hub, school: str = "") -> Street:
     crowns, osm, *layers = await asyncio.gather(gis.fetch_layer(hub, gis.CANOPIES, frame.envelope, variant="crowns"), fetch_osm(hub, frame.envelope),
                                                 *(gis.fetch_layer(hub, n, frame.envelope) for n in LAYERS))
-    return await asyncio.to_thread(street_of, dict(zip(LAYERS, layers)), crowns, osm, frame)
+    return await asyncio.to_thread(street_of, dict(zip(LAYERS, layers)), crowns, osm, frame, school)

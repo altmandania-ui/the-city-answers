@@ -2,7 +2,7 @@
 // Metres: x to the east, z to the south, the school's gate area at the middle.
 import type { P2, Plan } from '../find/api'
 
-export type Street = { line: P2[]; half: number }
+export type Street = { line: P2[]; half: number; name?: string | null }
 export const metresIn = (f: Plan['frame']) => (p: P2): P2 => [(p[0] - f.width / 2) / f.unitsPerMetre, (p[1] - f.height / 2) / (f.unitsPerMetre * f.squash)]
 
 const sub = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]]
@@ -86,25 +86,7 @@ export class Houses {
   }
 }
 
-/** no layer says how wide a street is, but the cars parked along it stand at its edge */
-export function streetsOf(lines: { line: P2[]; alley: boolean }[], cars: P2[]): Street[] {
-  const streets = lines.filter((l) => l.line.length > 1).map((l) => ({ ...l, off: [] as number[] }))
-  for (const c of cars) {
-    let best: (typeof streets)[number] | null = null
-    let d = 8
-    for (const s of streets) {
-      const o = onLine(c, s.line)
-      if (o.d < d) [best, d] = [s, o.d]
-    }
-    best?.off.push(d)
-  }
-  return streets.map(({ line, alley, off }) => {
-    off.sort((a, b) => a - b)
-    return { line, half: off.length < 4 ? (alley ? 1.9 : 3.6) : Math.min(7.5, Math.max(3, off[Math.floor(off.length * 0.85)] + 1.05)) }
-  })
-}
-
-const smooth = (line: P2[], reach: number): P2[] =>
+export const smooth = (line: P2[], reach: number): P2[] =>
   line.map((_, i) => {
     const r = Math.min(reach, i, line.length - 1 - i)
     let [x, z] = [0, 0]
@@ -131,81 +113,179 @@ export function even(line: P2[], step = 1): P2[] {
   return out
 }
 
-/** the walk drawn on the map often runs along the middle of a street; a child walks on the pavement beside it, and changes
- *  sides as seldom as possible */
-/** `zebras`: it changes sides at one of them when there is one near, and always straight across */
-export function pavement(line: P2[], streets: Street[], houses: P2[][], zebras: P2[] = []): P2[] {
-  const base = smooth(even(line), 2)
-  if (base.length < 3) return base
-  const blocked = (p: P2) => houses.some((h) => inside(p, h))
-  const sides = base.map((p, i) => {
-    const a = base[Math.max(0, i - 2)]
-    const b = base[Math.min(base.length - 1, i + 2)]
-    const n = far(a, b) || 1
-    const dir: P2 = [(b[0] - a[0]) / n, (b[1] - a[1]) / n]
-    const s = nearestStreet(p, streets)
-    if (!s || s.d > s.street.half + 0.6 || Math.abs(s.dir[0] * dir[0] + s.dir[1] * dir[1]) < 0.8) return null
-    return [1, -1].map((k) => {
-      const out = s.street.half + 1.5
-      const at: P2 = [s.at[0] - dir[1] * k * out, s.at[1] + dir[0] * k * out]
-      const onRoad = streets.some((o) => o !== s.street && onLine(at, o.line).d < o.half)
-      return { at, cost: far(at, p) + (blocked(at) ? 30 : 0) + (onRoad ? 14 : 0) }
+
+/** what a point stands on */
+export const [OTHER, PAVED, ROAD, GARDEN, SCHOOL, HOUSE, LANE, ZEBRA] = [0, 1, 2, 3, 4, 5, 6, 7]
+/** The ground as squares of half a metre: what each one is, and how far it is from the edge of the pavement. */
+export class Floor {
+  static readonly CELL = 0.5
+  readonly n: number
+  readonly kind: Uint8Array
+  private half: number
+  constructor(radius: number, shapes: { kind: number; rings: P2[][]; line?: number }[]) {
+    this.half = radius
+    this.n = Math.ceil((radius * 2) / Floor.CELL)
+    this.kind = new Uint8Array(this.n * this.n)
+    const c = document.createElement('canvas')
+    c.width = c.height = this.n
+    const g = c.getContext('2d', { willReadFrequently: true })!
+    const k = 1 / Floor.CELL
+    const draw = (kind: number) => {
+      const d = g.getImageData(0, 0, this.n, this.n).data
+      for (let i = 0; i < this.kind.length; i++) if (d[i * 4 + 3] > 127) this.kind[i] = kind
+    }
+    shapes.forEach((s, i) => {
+      if (!i || shapes[i - 1].kind !== s.kind) g.clearRect(0, 0, this.n, this.n)
+      g.beginPath()
+      for (const r of s.rings) r.forEach((p, j) => (j ? g.lineTo((p[0] + radius) * k, (p[1] + radius) * k) : g.moveTo((p[0] + radius) * k, (p[1] + radius) * k)))
+      if (s.line) (g.lineWidth = s.line * k), g.stroke()
+      else g.fill('evenodd')
+      if (i === shapes.length - 1 || shapes[i + 1].kind !== s.kind) draw(s.kind)
     })
-  })
-  const cost: [number, number][] = []
-  const from: [number, number][] = []
-  sides.forEach((s, i) => {
-    const was = cost[i - 1] ?? [0, 0]
-    const cross = zebras.some((z) => far(z, base[i]) < 5) ? 22 : 60
-    const step = [0, 1].map((k) => {
-      const change = was[1 - k] + cross
-      return change < was[k] ? { c: change, f: 1 - k } : { c: was[k], f: k }
-    })
-    cost.push([step[0].c + (s?.[0].cost ?? 0), step[1].c + (s?.[1].cost ?? 0)])
-    from.push([step[0].f, step[1].f])
-  })
-  let k = cost[cost.length - 1][0] <= cost[cost.length - 1][1] ? 0 : 1
-  const out: P2[] = [...base]
-  for (let i = base.length - 1; i >= 0; i--) {
-    out[i] = sides[i]?.[k].at ?? base[i]
-    k = from[i][k]
   }
-  // along the pavement it is eased; where it changes sides it goes straight over, by the shortest way
-  const parts: P2[][] = [[out[0]]]
-  for (let i = 1; i < out.length; i++) far(out[i], out[i - 1]) > 4.5 ? parts.push([out[i]]) : parts[parts.length - 1].push(out[i])
-  const line2 = parts.flatMap((p) => (p.length > 6 ? smooth(p, 4) : p))
-  const walk = smooth(even(line2), 1)
-  // it begins on the pavement by the house, not in the middle of the road
-  const wet = (p: P2) => streets.some((s) => onLine(p, s.line).d < s.half)
-  const dry = walk.findIndex((p) => !wet(p))
-  return dry > 0 && dry < 14 && walk.length - dry > 30 ? walk.slice(dry) : walk
+  cell = (p: P2) => {
+    const [x, z] = [Math.floor((p[0] + this.half) / Floor.CELL), Math.floor((p[1] + this.half) / Floor.CELL)]
+    return x < 0 || z < 0 || x >= this.n || z >= this.n ? -1 : z * this.n + x
+  }
+  at(p: P2) {
+    const i = this.cell(p)
+    return i < 0 ? OTHER : this.kind[i]
+  }
+  middle = (i: number): P2 => [(i % this.n) * Floor.CELL - this.half + Floor.CELL / 2, Math.floor(i / this.n) * Floor.CELL - this.half + Floor.CELL / 2]
+  /** the nearest square of one of these kinds */
+  nearest(p: P2, kinds: number[], reach: number): P2 | null {
+    for (let r = 0; r <= reach; r += 0.5)
+      for (let a = 0; a < (r ? 24 : 1); a++) {
+        const q: P2 = [p[0] + Math.cos((a / 24) * 6.2832) * r, p[1] + Math.sin((a / 24) * 6.2832) * r]
+        if (kinds.includes(this.at(q))) return q
+      }
+    return null
+  }
 }
 
-/** the walk keeps off the cycle ways that run beside it: it moves to the side further from the road, or to the other one */
-export function offLanes(path: P2[], lanes: { line: P2[]; half: number }[], streets: Street[], houses: Houses): P2[] {
-  const move = path.map((p, i): P2 => {
-    const [a, b] = [path[Math.max(0, i - 2)], path[Math.min(path.length - 1, i + 2)]]
-    const n = far(a, b) || 1
-    const dir: P2 = [(b[0] - a[0]) / n, (b[1] - a[1]) / n]
-    for (const l of lanes) {
-      const o = onLine(p, l.line)
-      const room = l.half + 0.75
-      if (o.d >= room || Math.abs(o.dir[0] * dir[0] + o.dir[1] * dir[1]) < 0.85) continue
-      const open = [1, -1].map((k): P2 => [o.at[0] - o.dir[1] * k * room, o.at[1] + o.dir[0] * k * room])
-        .filter((q) => !houses.busy(q) && !streets.some((s) => onLine(q, s.line).d < s.half + 0.5))
-        .sort((q, r) => (nearestStreet(r, streets)?.d ?? 0) - (nearestStreet(q, streets)?.d ?? 0))[0]
-      if (open) return [open[0] - p[0], open[1] - p[1]]
+const COST: Record<number, number> = { [OTHER]: 13, [PAVED]: 1, [ROAD]: 24, [GARDEN]: 2.4, [SCHOOL]: 40, [HOUSE]: Infinity, [LANE]: 2.6, [ZEBRA]: 1.1 }
+/** The way a child is taught to walk: on the pavement, over the road at a crossing even when it is some way off, straight across only
+ *  where there is none within reach, and never through a house or a garden, unless the map's own path runs there. `trip` is the way on the map. */
+export function wayThrough(floor: Floor, trip: P2[], start: P2, end: P2): P2[] {
+  const [cell, n] = [Floor.CELL, floor.n]
+  const room = 80
+  const xs = [...trip, start, end]
+  const lo = floor.cell([Math.max(-1e9, Math.min(...xs.map((p) => p[0])) - room), 0]) < 0 ? 0 : (floor.cell([Math.min(...xs.map((p) => p[0])) - room, 0]) % n)
+  const hiCell = floor.cell([Math.max(...xs.map((p) => p[0])) + room, 0])
+  const hi = hiCell < 0 ? n - 1 : hiCell % n
+  const topCell = floor.cell([0, Math.min(...xs.map((p) => p[1])) - room])
+  const top = topCell < 0 ? 0 : Math.floor(topCell / n)
+  const lowCell = floor.cell([0, Math.max(...xs.map((p) => p[1])) + room])
+  const low = lowCell < 0 ? n - 1 : Math.floor(lowCell / n)
+  const [w, h] = [hi - lo + 1, low - top + 1]
+  // how far each square is from the end of the pavement, in squares (up to three)
+  const kind = (x: number, z: number) => (x < 0 || z < 0 || x >= w || z >= h ? HOUSE : floor.kind[(z + top) * n + x + lo])
+  const soft = (k: number) => k === PAVED || k === LANE || k === ZEBRA || k === GARDEN
+  const price = new Float32Array(w * h)
+  const line = even(trip, 2)
+  const near = new Float32Array(w * h).fill(99)
+  for (const p of line) {
+    const c = floor.cell(p)
+    if (c < 0) continue
+    const [cx, cz] = [(c % n) - lo, Math.floor(c / n) - top]
+    for (let z = Math.max(0, cz - 60); z <= Math.min(h - 1, cz + 60); z++) for (let x = Math.max(0, cx - 60); x <= Math.min(w - 1, cx + 60); x++) {
+      const d = Math.hypot(x - cx, z - cz) * cell
+      if (d < near[z * w + x]) near[z * w + x] = d
     }
-    return [0, 0]
-  })
-  // eased over a few steps, so that the walk drifts aside and does not jump
-  return path.map((p, i) => {
-    let [x, z, w] = [0, 0, 0]
-    for (let j = -4; j <= 4; j++) {
-      const m = move[i + j]
-      if (m) (x += m[0]), (z += m[1]), w++
+  }
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    const [i, k] = [z * w + x, kind(x, z)]
+    let c = COST[k]
+    // a path through a park or between houses, where the map has one
+    if ((k === OTHER || k === GARDEN) && near[i] < 1.6) c = 1.3
+    if (k === PAVED || k === GARDEN) {
+      let tight = 0
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let r = 1; r <= 2; r++) if (!soft(kind(x + dx * r, z + dz * r))) tight += r === 1 ? 0.5 : 0.25
+      c += tight
     }
-    const q: P2 = [p[0] + x / w, p[1] + z / w]
-    return houses.busy(q) ? p : q
-  })
+    price[i] = c * (1 + Math.max(0, near[i] - 14) * 0.02)
+  }
+  const spot = (p: P2) => {
+    const c = floor.cell(p)
+    return Math.min(h - 1, Math.max(0, Math.floor(c / n) - top)) * w + Math.min(w - 1, Math.max(0, (c % n) - lo))
+  }
+  const [from, to] = [spot(start), spot(end)]
+  price[from] = price[to] = 1
+  const cost = new Float32Array(w * h).fill(Infinity)
+  const back = new Int32Array(w * h).fill(-1)
+  const heap: number[] = [from]
+  cost[from] = 0
+  const [tx, tz] = [to % w, Math.floor(to / w)]
+  const hope = new Float32Array(w * h)
+  const guess = (i: number) => hope[i] || (hope[i] = Math.hypot((i % w) - tx, Math.floor(i / w) - tz) + 1e-6)
+  const rank = (i: number) => cost[i] + guess(i)
+  const up = (i: number) => {
+    while (i) {
+      const p = (i - 1) >> 1
+      if (rank(heap[p]) <= rank(heap[i])) break
+      ;[heap[p], heap[i]] = [heap[i], heap[p]]
+      i = p
+    }
+  }
+  const pop = () => {
+    const t = heap[0]
+    const l = heap.pop()!
+    if (heap.length) {
+      heap[0] = l
+      for (let i = 0; ; ) {
+        const [a, b] = [2 * i + 1, 2 * i + 2]
+        let m = i
+        if (a < heap.length && rank(heap[a]) < rank(heap[m])) m = a
+        if (b < heap.length && rank(heap[b]) < rank(heap[m])) m = b
+        if (m === i) break
+        ;[heap[m], heap[i]] = [heap[i], heap[m]]
+        i = m
+      }
+    }
+    return t
+  }
+  const done = new Uint8Array(w * h)
+  while (heap.length) {
+    const i = pop()
+    if (done[i]) continue
+    done[i] = 1
+    if (i === to) break
+    const [x, z] = [i % w, Math.floor(i / w)]
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dz) || x + dx < 0 || x + dx >= w || z + dz < 0 || z + dz >= h) continue
+      const j = i + dz * w + dx
+      if (done[j] || price[j] === Infinity) continue
+      const c = cost[i] + ((price[i] + price[j]) / 2) * (dx && dz ? 1.4142 : 1)
+      if (c < cost[j]) {
+        cost[j] = c
+        back[j] = i
+        heap.push(j)
+        up(heap.length - 1)
+      }
+    }
+  }
+  if (back[to] < 0 && to !== from) return even(trip)
+  const cells: number[] = []
+  for (let i = to; i >= 0; i = back[i]) cells.push(i)
+  cells.reverse()
+  // the steps of the squares are pulled straight wherever a straight line costs no more
+  const at = (i: number): P2 => floor.middle((Math.floor(i / w) + top) * n + (i % w) + lo)
+  const along = (a: number, b: number) => {
+    const [x0, z0, x1, z1] = [a % w, Math.floor(a / w), b % w, Math.floor(b / w)]
+    const m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) * 2))
+    let sum = 0
+    for (let k = 0; k <= m; k++) sum += price[Math.round(z0 + ((z1 - z0) * k) / m) * w + Math.round(x0 + ((x1 - x0) * k) / m)]
+    return (sum / (m + 1)) * Math.hypot(x1 - x0, z1 - z0)
+  }
+  const out: P2[] = [at(cells[0])]
+  for (let i = 0; i < cells.length - 1; ) {
+    let j = i + 1
+    for (let k = Math.min(cells.length - 1, i + 90); k > i + 1; k -= 3) if (along(cells[i], cells[k]) <= (cost[cells[k]] - cost[cells[i]]) * 1.04 + 0.2) {
+      j = k
+      break
+    }
+    out.push(at(cells[j]))
+    i = j
+  }
+  return smooth(even(out, 1), 2)
 }

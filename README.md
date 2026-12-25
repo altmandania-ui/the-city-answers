@@ -18,3 +18,9 @@
 - Fonts: put files in `public/fonts`, then set `--font-display`, `--font-hand` and `--font-text` at the top of `src/styles.css`.
 - The board's shape: the path `d` in `src/board/layouts.ts` (one for laptop, one for phone). Squares, vignettes and times follow the path.
 - Illustrations: `public/illustrations/<id>.svg`. The child token is a placeholder file there now; the vignettes are grey boxes until step 3.
+
+## The 3D walk
+- `src/walk/`: opened from a school's page in `#find`. Streets, houses, trees, lamps and school grounds come from the city's GIS and OpenStreetMap, through `server/`.
+- `server/data/crossings.json`: painted crossings missing from OpenStreetMap, read by eye from the city's 2026 aerial photo. Crossings are drawn only from these two sources.
+- Not real data: the timing of the traffic lights, moving cars and people, the colours of houses, windows, balconies and gardens. School gates are estimated from the grounds and the streets.
+- The people in `public/people/` are adapted from Microsoft Rocketbox (MIT, see the licence file in that folder).

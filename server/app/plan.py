@@ -12,6 +12,7 @@ from . import gis, places as pl
 from .hub import Hub
 from .geometry import (REACH, RINGS, RADIUS, SQUASH, UNITS_PER_METRE, Frame, Near, clipped_lines, clipped_rings, label_rotation, longest_segment, merged,
                        point_of, polygon_of)
+from .lots import mapped_ground
 from .models import Base, Building, FrameOut, Green, Label, Note, Place, Plan, PlanSchool, SourceOut, StreetOut
 from .osm import Osm, fetch_osm
 from .think import Ground
@@ -24,7 +25,7 @@ PLAN_LAYERS = (gis.BUILDINGS, gis.BLOCKS, gis.STREETS, gis.SITES, gis.BUSINESSES
                gis.CANOPIES)
 QUIET_NEEDS = (gis.STREETS, gis.BUSINESSES, gis.KINDERGARTENS)  # a stretch is "with no business" only if all of these loaded
 LAMPS_NEED = (gis.LAMPS, gis.STREETS)
-SCHOOL_PLOT_M = 40  # a building this near the school point is drawn as the school's own
+SCHOOL_PLOT_M = 40  # where the school's grounds are not mapped, a building this near its point is drawn as its own
 LABEL_MIN_M = 25
 NOTES = {
     "no-route": "אין לבית הספר הזה מסלול הליכה מנותח. ההצעות הן לפי סוג המקום, עד 300 מ׳ מבית הספר.",
@@ -60,12 +61,13 @@ async def pull(hub: Hub, frame: Frame) -> Pulled:
 # ---------- the base map ----------
 def _buildings(features: list[gis.Feature], frame: Frame) -> list[Building]:
     out = []
+    ground = mapped_ground(frame.school)
     for f in features:
         shape = polygon_of(f["g"])
         if shape is None:
             continue
         floors = f["a"].get("ms_komot")
-        own = shape.distance(frame.school) <= SCHOOL_PLOT_M
+        own = ground.contains(shape.centroid) if ground is not None else shape.distance(frame.school) <= SCHOOL_PLOT_M
         out += [Building(ring=ring, floors=int(floors) if floors is not None else None, school=own) for ring in clipped_rings(shape, frame, 0.3)]
     return out
 

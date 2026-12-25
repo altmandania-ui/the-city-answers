@@ -153,6 +153,16 @@ export type Street = {
   heights: { at: P2; metres: number }[]
   bikeways: { line: P2[]; width: number | null; both: boolean; road: boolean }[]
   barriers: { line: P2[]; wall: boolean }[]
+  /** every pedestrian crossing, and whether it has a traffic light */
+  crossings: { at: P2; lit: boolean }[]
+  /** what the feet stand on (server/app/lots.py). A shape is its outline and then its holes. */
+  ground: {
+    road: P2[][][]
+    paved: P2[][][]
+    ways: { name: string | null; line: P2[]; half: number }[]
+    fronts: { line: P2[]; kind: 'home' | 'shop' | 'public' }[]
+    school: { ring: P2[]; gate: P2; sure: boolean } | null
+  }
   missing: string[]
 }
 const streets = new Map<string, Promise<Street | null>>()

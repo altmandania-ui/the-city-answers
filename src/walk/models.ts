@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { C, Kit, bake } from './kit'
+import { roomLight } from './matter'
 
 const [IRON, GREY] = ['#7C7B78', '#B8B9B7']
 const make = (f: (k: Kit) => void) => () => {
@@ -183,8 +184,12 @@ export const MODELS = {
   light: make((k) => {
     k.tube(0.065, 3.3, GREY, 0, 0, 0, { sides: 10 })
     k.box(0.32, 0.92, 0.22, C.dark, 0, 2.45, 0.08)
-    // the one for people walking
-    k.box(0.22, 0.46, 0.2, C.dark, 0.18, 1.85, 0)
+  }),
+  // the one for people walking: it looks over the road, at whoever comes from the other side
+  'walk-light': make((k) => {
+    k.tube(0.05, 2.35, GREY, 0, 0, 0, { sides: 10 })
+    k.box(0.34, 0.72, 0.2, C.dark, 0, 2.2, 0.06)
+    k.box(0.12, 0.2, 0.1, C.yellow, 0, 1.0, 0.07)
   }),
   // ---- shop fronts: on the wall at z = 0, 3.2 m wide
   front: make((k) => {
@@ -274,32 +279,90 @@ export function palmHead(fan: boolean) {
     return frond(fan ? 1.35 : 2.6, fan ? 0.42 : 0.34, fan ? 0.3 + up * 0.6 : 0.25 + up * 0.55).rotateZ(fan ? 0.9 - up * 1.5 : 0.55 - up * 0.75).rotateY(i * 2.399)
   }))
 }
-/** a crown of leaves: a rough ball, never a smooth one */
-export function crown(detail: number) {
-  const g = new THREE.IcosahedronGeometry(1, detail)
-  const v = g.getAttribute('position')
-  const seed = (n: number) => ((Math.sin(n * 127.1) * 43758.5453) % 1 + 1) % 1
-  for (let i = 0; i < v.count; i++) {
-    const k = 0.88 + 0.24 * seed(Math.round(v.getX(i) * 50) * 7 + Math.round(v.getY(i) * 50) * 13 + Math.round(v.getZ(i) * 50) * 29)
-    v.setXYZ(i, v.getX(i) * k, v.getY(i) * k, v.getZ(i) * k)
-  }
-  g.computeVertexNormals()
-  return g
-}
-
 // ---- what moves
-const OUTLINE: [number, number][] = [[-2.1, 0.3], [-2.12, 0.78], [-1.9, 0.92], [-1.45, 1.42], [0.55, 1.45], [1.15, 0.95], [1.95, 0.84], [2.12, 0.62], [2.1, 0.3]]
-export function carParts() {
-  const shape = (p: [number, number][]) => new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)))
-  const body = new THREE.ExtrudeGeometry(shape(OUTLINE), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
-  const glass = new THREE.ExtrudeGeometry(shape([[-1.55, 0.95], [-1.32, 1.34], [0.48, 1.36], [0.95, 0.95]]), { depth: 1.02, bevelEnabled: false }).translate(0, 0, -0.51)
-  const wheels = mergeGeometries([-1.3, 1.3].map((x) => new THREE.CylinderGeometry(0.32, 0.32, 1.03, 18).rotateX(Math.PI / 2).translate(x, 0.32, 0)))
-  const hubs = mergeGeometries([-1.3, 1.3].map((x) => new THREE.CylinderGeometry(0.17, 0.17, 1.045, 14).rotateX(Math.PI / 2).translate(x, 0.32, 0)))
-  const lights = mergeGeometries([-0.34, 0.34].map((z) => new THREE.BoxGeometry(0.04, 0.12, 0.2).translate(2.11, 0.66, z)))
-  const tails = mergeGeometries([-0.36, 0.36].map((z) => new THREE.BoxGeometry(0.04, 0.14, 0.16).translate(-2.11, 0.72, z)))
-  return { body, glass, wheels, hubs, lights, tails, ink: new THREE.EdgesGeometry(body, 25).getAttribute('position') }
+/** a value along the car, from its tail to its nose, rounded between the points it is given at */
+const along = (points: [number, number][]) => {
+  const c = new THREE.SplineCurve(points.map((p) => new THREE.Vector2(...p))).getPoints(points.length * 14)
+  return (x: number) => {
+    let i = 1
+    while (i < c.length - 1 && c[i].x < x) i++
+    const [p, q] = [c[i - 1], c[i]]
+    return p.y + (q.y - p.y) * Math.min(1, Math.max(0, (x - p.x) / (q.x - p.x || 1)))
+  }
 }
-export const COATS = ['#FDFBF6', '#E3E1DB', '#B9C0C8', '#8C99AB', '#F0EDE4', '#6F7F98', '#D8C9B4', '#C98F8C'].map((c) => new THREE.Color(c))
+/**
+ * A small town car, 4.24 m long and one unit wide, driving towards +x. Its skin is drawn over ribs, as a shipbuilder would:
+ * at every rib the sill, the belly, the belt under the windows and the roof. Windows are the cells of that skin that are glass.
+ */
+export function carParts() {
+  const top = along([[-2.12, 0.62], [-2.06, 0.9], [-1.92, 1.06], [-1.62, 1.36], [-1.2, 1.47], [-0.4, 1.51], [0.3, 1.44], [0.85, 1.17], [1.18, 0.99], [1.65, 0.9], [1.98, 0.77], [2.12, 0.55]])
+  const belt = along([[-2.12, 0.6], [-2.06, 0.86], [-1.92, 0.97], [-1, 0.95], [0.4, 0.92], [1.18, 0.9], [1.65, 0.83], [1.98, 0.71], [2.12, 0.53]])
+  const half = along([[-2.12, 0.4], [-2.02, 0.455], [-1.6, 0.49], [0, 0.5], [1.4, 0.49], [1.9, 0.445], [2.12, 0.36]])
+  const low = along([[-2.12, 0.36], [-1.9, 0.24], [0, 0.21], [1.9, 0.22], [2.12, 0.32]])
+  const ribs = [-2.12, -2.08, -2, -1.9, -1.8, -1.68, -1.5, -1.42, -1.1, -0.8, -0.45, -0.37, 0, 0.3, 0.42, 0.62, 0.84, 1.02, 1.18, 1.42, 1.65, 1.84, 1.98, 2.07, 2.12]
+  const rows = 11
+  const rib = (x: number): [number, number][] => {
+    const [t, b, w, l] = [top(x), belt(x), half(x), low(x)]
+    const up = Math.max(0, t - b)
+    const lean = Math.min(1, up / 0.5) * 0.13
+    return [[w * 0.9, l], [w * 0.985, l + 0.1], [w, l + (b - l) * 0.45], [w * 0.99, l + (b - l) * 0.68], [w * 0.955, b - 0.015], [w * 0.925, b + up * 0.06], [w * 0.925 - lean * 0.8, b + up * 0.8], [w * 0.88 - lean * 1.15, b + up * 0.93], [w * 0.7 - lean, t - 0.012], [w * 0.4, t + 0.012], [0, t + 0.018]]
+  }
+  const pos: number[] = []
+  for (const side of [1, -1]) for (const x of ribs) for (const [z, y] of rib(x)) pos.push(x, y, z * side)
+  const [paint, pane]: number[][] = [[], []]
+  const n = ribs.length
+  for (const s of [0, 1]) for (let i = 0; i < n - 1; i++) for (let j = 0; j < rows - 1; j++) {
+    const [p, q] = [s * n * rows + i * rows + j, s * n * rows + (i + 1) * rows + j]
+    const mid = (ribs[i] + ribs[i + 1]) / 2
+    // side windows between their pillars, the windscreen and the rear window
+    const door = j === 5 && mid > -1.42 && mid < 0.84 && !(mid > -0.45 && mid < -0.37)
+    const screen = j >= 7 && ((mid > 0.42 && mid < 1.02) || (mid > -1.9 && mid < -1.5))
+    const quad = [p, q, p + 1, p + 1, q, q + 1]
+    ;(door || screen ? pane : paint).push(...(s ? [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]] : quad))
+  }
+  // both share the corners, so that light runs over the glass and the metal as one
+  const skin = (index: number[]) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setIndex([...paint, ...pane])
+    g.computeVertexNormals()
+    // the two halves meet along the middle
+    const normal = g.getAttribute('normal')
+    for (let i = 0; i < pos.length / 3; i++) if (Math.abs(pos[i * 3 + 2]) < 1e-6) {
+      const l = Math.hypot(normal.getX(i), normal.getY(i)) || 1
+      normal.setXYZ(i, normal.getX(i) / l, normal.getY(i) / l, 0)
+    }
+    g.setIndex(index)
+    return g.toNonIndexed()
+  }
+  const round = (r: number, wide: number, x: number, sides: number) => new THREE.CylinderGeometry(r, r, wide, sides).rotateX(Math.PI / 2).translate(x, 0.31, 0)
+  const bare = (g: THREE.BufferGeometry) => ((g = g.index ? g.toNonIndexed() : g), g.deleteAttribute('uv'), g)
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, turn = 0) => bare(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z))
+  const sides = [-1, 1]
+  const wheels = mergeGeometries([
+    ...[-1.3, 1.28].flatMap((x) => [bare(round(0.375, 0.996, x, 22)), bare(round(0.31, 1.01, x, 22))]),
+    // what is dark: the joints of the doors, the grille, the lower lips
+    ...sides.flatMap((k) => [box(0.012, 0.6, 0.004, -0.41, 0.6, k * 0.5), box(0.012, 0.5, 0.004, 0.78, 0.62, k * 0.498), box(0.012, 0.36, 0.004, -1.08, 0.74, k * 0.494), box(2.05, 0.05, 0.012, 0, 0.26, k * 0.484)]),
+    box(0.03, 0.12, 0.5, 2.09, 0.43, 0), box(0.03, 0.05, 0.36, 2.105, 0.6, 0), box(0.03, 0.12, 0.62, -2.09, 0.42, 0),
+  ])
+  const hubs = mergeGeometries([
+    ...[-1.3, 1.28].flatMap((x) => [bare(round(0.2, 1.018, x, 16)), ...Array.from({ length: 5 }, (_, i) => bare(new THREE.BoxGeometry(0.05, 0.23, 1.02).translate(0, 0.115, 0).rotateZ((i / 5) * Math.PI * 2).translate(x, 0.31, 0)))]),
+    // number plates without a number, and the handles
+    box(0.012, 0.09, 0.27, 2.125, 0.45, 0), box(0.012, 0.09, 0.27, -2.125, 0.66, 0),
+    ...sides.flatMap((k) => [box(0.13, 0.018, 0.012, -0.22, 0.78, k * 0.5), box(0.13, 0.018, 0.012, -0.95, 0.79, k * 0.497)]),
+  ])
+  const lights = mergeGeometries(sides.flatMap((k) => [box(0.17, 0.1, 0.12, 1.99, 0.65, k * 0.345, k * 0.55)]))
+  const tails = mergeGeometries(sides.flatMap((k) => [box(0.1, 0.24, 0.09, -2.03, 0.83, k * 0.385, -k * 0.35)]))
+  const mirrors = sides.map((k) => bare(new THREE.SphereGeometry(0.075, 10, 8).scale(0.8, 0.75, 0.62).translate(0.66, 0.99, k * 0.52)))
+  const body = skin(paint)
+  return { body: mergeGeometries([body, ...mirrors]), glass: skin(pane), wheels, hubs, lights, tails }
+}
+/** what a car is made of: lacquer, glass, rubber, metal. The sky lies on the first two. */
+export const carSkins = (): Record<'body' | 'glass' | 'wheels' | 'hubs' | 'lights' | 'tails', THREE.Material> => {
+  const of = (color: string, roughness: number, metalness: number, envMapIntensity: number) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMap: roomLight(), envMapIntensity })
+  return { body: of('#ffffff', 0.24, 0.1, 0.75), glass: of('#1d242c', 0.05, 0.2, 1.1), wheels: of('#26262a', 0.85, 0, 0.3), hubs: of('#C9CCCB', 0.35, 0.6, 0.8), lights: of('#F4F1E6', 0.1, 0.1, 1), tails: of('#A32A28', 0.18, 0, 0.9) }
+}
+export const COATS = ['#F4F4F2', '#F4F4F2', '#EDEDEA', '#C3C7CA', '#8D9298', '#55595F', '#2F3237', '#3F5674', '#A03A34', '#D9D2C4'].map((c) => new THREE.Color(c))
 /** it drives towards +x */
 export const bus = make((k) => {
   k.box(11.4, 2.55, 2.45, C.white, 0, 0.42, 0, { round: 0.2 })

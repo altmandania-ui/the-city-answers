@@ -252,6 +252,46 @@ class Barrier(BaseModel):
     wall: bool
 
 
+class Crossing(BaseModel):
+    """a pedestrian crossing, each on its own: at a junction there may be four"""
+
+    at: XY
+    lit: bool
+    """it has a traffic light"""
+
+
+class Way(BaseModel):
+    """a street a car can drive in: the middle of its road, and half the road's width in metres"""
+
+    name: str | None
+    line: list[XY]
+    half: float
+
+
+class Front(BaseModel):
+    """where a plot meets the street"""
+
+    line: list[XY]
+    kind: Literal["home", "shop", "public"]
+
+
+class SchoolGround(BaseModel):
+    ring: list[XY]
+    gate: XY
+    sure: bool
+    """true when the gate is the one of a hand-made map or of OpenStreetMap; false when it is only the likeliest side"""
+
+
+class Ground(BaseModel):
+    """What the feet stand on. A shape is a list of rings: its outline, and then its holes."""
+
+    road: list[list[list[XY]]]
+    paved: list[list[list[XY]]]
+    ways: list[Way]
+    fronts: list[Front]
+    school: SchoolGround | None
+
+
 class Street(BaseModel):
     """what really stands around a school, for the walk in three dimensions"""
 
@@ -263,6 +303,8 @@ class Street(BaseModel):
     heights: list[Height]
     bikeways: list[Bikeway]
     barriers: list[Barrier]
+    crossings: list[Crossing]
+    ground: Ground
     missing: list[str]
     """the sources that did not load, as in a plan"""
 

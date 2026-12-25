@@ -155,7 +155,7 @@ export function WalkAsks({ slug }: { slug: string }) {
 }
 
 /** the six walks one under another, at one scale, each ending at its gate: only what the rows are sorted by */
-export function WalkCompare({ current, names }: { current: string; names: { slug: string; title: string }[] }) {
+export function WalkCompare({ current, names, onSchool }: { current: string; names: { slug: string; title: string }[]; /** the search page keeps the reader on it */ onSchool?: (slug: string) => void }) {
   const rows = names.filter((n) => OURS[n.slug]).sort((a, b) => OURS[b.slug].walk.longestNoDoor - OURS[a.slug].walk.longestNoDoor)
   return (
     <ul className="sch-compare">
@@ -164,7 +164,7 @@ export function WalkCompare({ current, names }: { current: string; names: { slug
         const gap = longestOf(w.noDoor)
         return (
           <li key={n.slug} className={n.slug === current ? 'is-here' : undefined}>
-            <button type="button" onClick={() => (location.hash = `#web/${n.slug}`)} aria-current={n.slug === current ? 'page' : undefined}>
+            <button type="button" onClick={() => (onSchool ? onSchool(n.slug) : (location.hash = `#web/${n.slug}`))} aria-current={n.slug === current ? 'page' : undefined}>
               <span>{n.title}</span>
               <svg viewBox="0 0 350 30" aria-hidden="true">
                 {gap && gap[1] - gap[0] >= 20 && <path d={`M${xOf(w, gap[1])} 7 v-4 H${xOf(w, gap[0])} v4`} fill="none" stroke={INK} strokeWidth={1.2} />}

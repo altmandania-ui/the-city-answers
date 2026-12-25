@@ -4,6 +4,7 @@
 .wk h2, .wk p { margin: 0; }
 .wk-world { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 .wk-world:active { cursor: grabbing; }
+.wk-world.is-over { cursor: pointer; }
 .wk-world canvas { display: block; }
 .wk button { font-family: inherit; color: inherit; cursor: pointer; }
 .wk button:focus-visible, .wk-dot:focus-visible .wk-ring { outline: 3px solid #2F2C2A; outline-offset: 2px; }
@@ -19,6 +20,7 @@
 .wk-true h2 { font: 700 19px/1.2 var(--font-display); }
 .wk-true ul { margin: 4px 0 12px; padding: 0; list-style: none; }
 .wk-true b { display: inline-block; min-width: 3.2em; font-variant-numeric: tabular-nums; }
+.wk-credit { margin-top: 10px !important; font-size: 14px; }
 .wk-seg { display: flex; padding: 3px; background: #fff; border: 1.5px solid #2F2C2A; border-radius: 999px; }
 .wk-seg button { min-height: 38px; padding: 0 15px; font-size: 16px; background: none; border: 0; border-radius: 999px; }
 .wk-seg button[aria-pressed='true'] { background: #FBE58B; font-weight: 600; }
@@ -27,7 +29,13 @@
 .wk-title button { pointer-events: auto; min-height: 44px; padding: 0 18px; font-size: 16px; background: #fff; border: 1.5px solid #2F2C2A; border-radius: 999px; }
 .wk-foot { position: absolute; inset-inline: 24px; bottom: max(20px, env(safe-area-inset-bottom)); display: grid; gap: 12px; pointer-events: none; }
 .wk-foot > * > * { pointer-events: auto; }
-.wk-say { justify-self: start; }
+.wk-say { justify-self: start; display: grid; justify-items: start; gap: 10px; }
+.wk-kerb { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 20px 6px 14px; font: 700 21px/1 var(--font-display); background: #fffdf4; border: 1.5px solid #2F2C2A; border-radius: 4px; }
+.wk-kerb.is-red svg { color: #D8483C; }
+.wk-kerb.is-green svg { color: #2F9A57; }
+.wk-touch { font-weight: 600; }
+.wk-quick { flex: none; width: 48px; height: 48px; padding: 0; font-size: 16px; font-weight: 600; background: #fff; border: 1.5px solid #2F2C2A; border-radius: 50%; }
+.wk-quick[aria-pressed='true'] { background: #FBE58B; }
 .wk-card { display: flex; align-items: center; gap: 14px; width: min(430px, calc(100vw - 32px)); padding: 12px 16px; background: #fffdf4; border: 1.5px solid #2F2C2A; border-radius: 4px; }
 .wk-card img, .wk-card .fs-blank { flex: none; width: 118px; height: 96px; object-fit: contain; }
 .wk-card h2 { font: 700 21px/1.15 var(--font-display); }
@@ -43,11 +51,13 @@
 .wk-way { flex: 1; min-width: 0; height: auto; background: #fff; border: 1.5px solid #2F2C2A; border-radius: 999px; padding: 4px 10px; box-sizing: border-box; font-family: var(--font-text); }
 .wk-sound { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; background: #fff; border: 1.5px solid #2F2C2A; border-radius: 50%; }
 .wk-sound[aria-pressed='true'] { background: #FBE58B; }
+.wk-atlas { position: absolute; top: calc(max(18px, env(safe-area-inset-top)) + 60px); left: 24px; width: 188px; height: 188px; background: #fffdf4; border: 1.5px solid #2F2C2A; border-radius: 4px; pointer-events: none; }
 .wk-fail { position: absolute; inset: 45% 24px auto; text-align: center; font-size: 20px; }
 @media (max-width: 760px) {
   .wk-top { inset-inline: 12px; top: max(10px, env(safe-area-inset-top)); gap: 8px; }
   .wk-close { font-size: 15px; padding-inline: 13px; }
   .wk-true { inset-inline-start: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 104px); }
+  .wk-atlas { left: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 104px); width: 104px; height: 104px; }
   .wk-seg button { padding-inline: 11px; font-size: 15px; }
   .wk-foot { inset-inline: 12px; gap: 9px; }
   .wk-card { padding: 9px 12px; gap: 10px; }
@@ -56,7 +66,9 @@
   .wk-card p { font-size: 14.5px; }
   .wk-bar { gap: 8px; }
   .wk-play { width: 54px; height: 54px; }
-  .wk-sound { width: 44px; height: 44px; }
+  .wk-sound, .wk-quick { width: 44px; height: 44px; }
+  .wk-kerb { min-height: 46px; font-size: 18px; }
+  .wk-kerb svg { height: 34px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .wk { animation: wk-in 0.35s both; }

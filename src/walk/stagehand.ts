@@ -1,5 +1,7 @@
 // What the whole street shares: how the model rises from the paper, how one thing is set down many times, how signs are lettered.
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { P2 } from '../find/api'
 import { onLine } from './ground'
 import { C } from './kit'
@@ -31,7 +33,7 @@ export const lines = (points: number[], away: number[] | number, colour: string 
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
   g.setAttribute('away', new THREE.Float32BufferAttribute(typeof away === 'number' ? new Float32Array(points.length / 3).fill(away) : away, 1))
-  const o = new THREE.LineSegments(g, rising(new THREE.LineBasicMaterial({ color: colour })))
+  const o = new THREE.LineSegments(g, rising(new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: 0.3 })))
   o.frustumCulled = false
   return o
 }
@@ -49,7 +51,7 @@ export class Setter {
     this.path = path
   }
   /** one shape, many places */
-  many(g: THREE.BufferGeometry, m: THREE.Material, list: THREE.Matrix4[], { colours, shadow = true, sways = false }: { colours?: THREE.Color[]; shadow?: boolean; sways?: boolean } = {}) {
+  many(g: THREE.BufferGeometry, m: THREE.Material, list: THREE.Matrix4[], { colours, shadow = true, sways = false, depth = this.depth }: { colours?: THREE.Color[]; shadow?: boolean; sways?: boolean; depth?: THREE.Material } = {}) {
     if (!list.length) return
     const own = g.clone()
     const o = new THREE.InstancedMesh(own, rising(m, sways), list.length)
@@ -57,9 +59,19 @@ export class Setter {
     own.setAttribute('away', new THREE.InstancedBufferAttribute(new Float32Array(list.length).fill(0.55), 1))
     o.castShadow = shadow
     o.receiveShadow = true
-    o.customDepthMaterial = this.depth
+    o.customDepthMaterial = depth as THREE.MeshDepthMaterial
     o.frustumCulled = false
     this.group.add(o)
+  }
+  /** leaves on their cards, seen through between them; their shadow has holes too */
+  leaves(g: THREE.BufferGeometry, list: THREE.Matrix4[], colours: THREE.Color[], sways = false) {
+    const map = foliage()
+    const depth = rising(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, map, alphaTest: 0.5 }))
+    this.many(g, new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), list, { colours, sways, depth })
+  }
+  hedge(list: THREE.Matrix4[], colours: THREE.Color[]) {
+    const g = new RoundedBoxGeometry(1, 1, 1, 2, 0.14).translate(0, 0.5, 0)
+    this.many(g, new THREE.MeshLambertMaterial({ map: thicket() }), list, { colours })
   }
   /** a baked model, with its ink where the walk comes near enough to see it */
   model(b: { body: THREE.BufferGeometry; ink: number[] }, list: THREE.Matrix4[], o: { shadow?: boolean; reach?: number } = {}) {
@@ -72,6 +84,79 @@ export class Setter {
     }
     if (out.length) this.group.add(lines(out, 0.55))
   }
+}
+
+const leaf = (g: CanvasRenderingContext2D, x: number, y: number, long: number, turn: number, light: number) => {
+  g.save()
+  g.translate(x, y)
+  g.rotate(turn)
+  const v = Math.round(255 * light)
+  g.fillStyle = `rgb(${v},${v},${Math.round(v * 0.94)})`
+  g.beginPath()
+  g.moveTo(-long / 2, 0)
+  g.quadraticCurveTo(0, -long * 0.34, long / 2, 0)
+  g.quadraticCurveTo(0, long * 0.34, -long / 2, 0)
+  g.fill()
+  g.strokeStyle = `rgba(255,255,240,0.35)`
+  g.lineWidth = 1
+  g.beginPath()
+  g.moveTo(-long / 2, 0)
+  g.lineTo(long / 2, 0)
+  g.stroke()
+  g.restore()
+}
+/** a handful of leaves on a clear sheet, in light and shade; the colour is the tree's own */
+function foliage() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  for (let i = 0; i < 150; i++) {
+    const [a, r] = [roll(i) * 6.283, Math.sqrt(roll(i + 0.5)) * 106]
+    leaf(g, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 26 + roll(i + 0.2) * 16, roll(i + 0.8) * 6.3, 0.66 + (i / 150) * 0.22 + roll(i + 0.1) * 0.12)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+/** the same leaves with nothing between them, for hedges */
+function thicket() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#9a9a8c'
+  g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 900; i++) leaf(g, roll(i) * 256, roll(i + 0.5) * 256, 13 + roll(i + 0.2) * 9, roll(i + 0.8) * 6.3, 0.66 + (i / 900) * 0.2 + roll(i + 0.1) * 0.14)
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+/** a crown one metre in radius: cards of leaves around a round, lit as one round mass and darker underneath and inside */
+export function crownOf(cards: number, size: number) {
+  const v = new THREE.Vector3()
+  const parts = Array.from({ length: cards }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / cards
+    const a = i * 2.39996
+    const r = 0.5 + roll(i + 0.33) * 0.42
+    const n = new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y))
+    const g = new THREE.PlaneGeometry(size, size)
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.copy(n).add(new THREE.Vector3(roll(i) - 0.5, roll(i + 0.4) - 0.5, roll(i + 0.7) - 0.5).multiplyScalar(1.1)).normalize())).translate(n.x * r, n.y * r, n.z * r)
+    const at = g.getAttribute('position')
+    const normal = g.getAttribute('normal')
+    const colour = new Float32Array(at.count * 3)
+    for (let j = 0; j < at.count; j++) {
+      v.fromBufferAttribute(at, j)
+      const k = Math.min(1, Math.max(0, 0.8 + v.y * 0.2 + (v.length() - 0.7) * 0.25))
+      colour.set([k, k, k], j * 3)
+      v.normalize()
+      normal.setXYZ(j, v.x, v.y + 0.25, v.z)
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colour, 3))
+    return g
+  })
+  return mergeGeometries(parts)
 }
 
 /** many short texts on one sheet, and each one's corner of it */

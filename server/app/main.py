@@ -124,7 +124,7 @@ async def street(request: Request, school_id: str) -> Street:
     record = next((r for r in await _schools(request) if r.school.id == school_id), None)
     if record is None:
         raise HTTPException(404, "אין בית ספר כזה ברשימת העירייה")
-    return await street_for(Frame(record.east, record.north), _hub(request))
+    return await street_for(Frame(record.east, record.north), _hub(request), school_id)
 
 
 GROUNDS = 12  # schools whose network is held in memory, so that the next question is answered at once

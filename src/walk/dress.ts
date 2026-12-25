@@ -2,20 +2,46 @@
 // or in a wall (the points are good to a metre or two) is moved to the nearest pavement; nothing is added.
 import * as THREE from 'three'
 import type { P2, Plan, Street } from '../find/api'
-import { type Land } from './city'
-import { even, far, nearestStreet, onLine, type Wall } from './ground'
+import type { Keep, Land } from './city'
+import { HOUSE, ROAD, ZEBRA, even, far, nearestStreet, onLine, type Wall } from './ground'
 import { C } from './kit'
-import { MODELS, crown, palmHead, type ModelName } from './models'
-import { Setter, lettering, lines, placed, roll, signs } from './stagehand'
+import type { Crossing, Lights } from './traffic'
+import { MODELS, palmHead, type ModelName } from './models'
+import { Setter, crownOf, lettering, lines, placed, roll, signs } from './stagehand'
 
-export type Junction = { at: P2; axis: P2 }
 /** what the moving part of the street needs to know */
-export type Dressed = { stops: P2[]; cats: P2[]; junctions: Junction[]; lenses: { red: THREE.InstancedMesh; green: THREE.InstancedMesh; group: number[] } | null; solid: P2[] }
+export type Dressed = { stops: P2[]; cats: P2[]; lenses: { red: THREE.InstancedMesh; amber: THREE.InstancedMesh; green: THREE.InstancedMesh; of: { j: number; group: number }[] } | null; men: { red: THREE.InstancedMesh; green: THREE.InstancedMesh; of: Crossing[] } | null; solid: P2[] }
 
-export function dress(group: THREE.Group, plan: Plan, real: Street | null, land: Land, path: P2[], sights: P2[][], keep: P2[], small: boolean): Dressed {
+/** the little man of the light, standing or walking, white on nothing: the light gives him his colour */
+function man(walking: boolean) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')!
+  g.strokeStyle = g.fillStyle = '#fff'
+  g.lineCap = g.lineJoin = 'round'
+  g.beginPath()
+  g.arc(64, 22, 12, 0, 7)
+  g.fill()
+  const line = (w: number, ...p: number[]) => {
+    g.lineWidth = w
+    g.beginPath()
+    for (let i = 0; i < p.length; i += 2) i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[i], p[i + 1])
+    g.stroke()
+  }
+  line(22, 64, 48, 64, 74)
+  if (walking) line(12, 62, 76, 46, 98, 32, 114), line(12, 66, 76, 82, 94, 88, 116), line(9, 60, 46, 40, 58, 34, 74), line(9, 68, 46, 86, 60, 98, 56)
+  else line(12, 58, 76, 57, 116), line(12, 71, 76, 72, 116), line(9, 52, 46, 46, 78), line(9, 76, 46, 82, 78)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, path: P2[], sights: P2[][], keep: Keep, small: boolean, law: Lights): Dressed {
   const set = new Setter(group, path)
-  const { to, streets, blocks } = land
-  const out: Dressed = { stops: [], cats: [], junctions: [], lenses: null, solid: [] }
+  const { to, streets, blocks, floor } = land
+  const kept = (p: P2, room: number) => keep.some((k) => far(k.at, p) < k.r + room)
+  const wet = (p: P2) => floor.at(p) === ROAD || floor.at(p) === ZEBRA
+  const out: Dressed = { stops: [], cats: [], lenses: null, men: null, solid: [] }
   const reach = small ? 170 : 420
   const seen = (p: P2) => onLine(p, path).d < reach
 
@@ -27,14 +53,14 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
       const n = st.d > 0.15 ? st.d : 1
       const [x, z] = st.d > 0.15 ? [(p[0] - st.at[0]) / n, (p[1] - st.at[1]) / n] : [-st.dir[1], st.dir[0]]
       at = [st.at[0] + x * (st.street.half + room), st.at[1] + z * (st.street.half + room)]
-      if (streets.some((o) => o !== st.street && onLine(at, o.line).d < o.half + 0.1)) return null
+      if (wet(at)) return null
     }
     const w = onLine(at, path)
     if (w.d < 0.8) {
       const side = Math.sign(-w.dir[1] * (at[0] - w.at[0]) + w.dir[0] * (at[1] - w.at[1])) || 1
       at = [w.at[0] - w.dir[1] * side * 0.85, w.at[1] + w.dir[0] * side * 0.85]
     }
-    if (blocks.busy(at) || keep.some((k) => far(k, at) < 3) || sights.some((l) => onLine(at, l).d < 1)) return null
+    if (blocks.busy(at) || wet(at) || kept(at, 0.6) || sights.some((l) => onLine(at, l).d < 1)) return null
     const near = nearestStreet(at, streets)
     return { at, turn: near && near.d < 30 ? Math.atan2(near.at[0] - at[0], near.at[1] - at[1]) : roll(at[0]) * 6 }
   }
@@ -42,15 +68,15 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
   // ---- trees: the ones of the city's list by their kind, and the crowns seen from the air
   const [trunks, thin, crowns, soft, cones, fans, palms]: THREE.Matrix4[][] = [[], [], [], [], [], [], []]
   const [crownC, softC]: THREE.Color[][] = [[], []]
-  const GREENS: Record<string, string[]> = { round: ['#A9C7A4', '#BAD3B2', '#9DBD9B', '#C6D9B8'], ficus: ['#86AB86', '#93B58F', '#7DA27F'], olive: ['#B7C4AC', '#C2CDB6'], pine: ['#8FAE92', '#9AB79A'], jacaranda: ['#BCAEDA', '#C9BDE2', '#A9C7A4'], flame: ['#E3A07F', '#A9C7A4', '#E8B08D'] }
+  const GREENS: Record<string, string[]> = { round: ['#9DBC66', '#ABC670', '#8FB05E', '#B6CB7C'], ficus: ['#7A9F58', '#86AA62', '#6F9550'], olive: ['#97A385', '#A3AD8F'], pine: ['#7F9F63', '#8BAA6C'], jacaranda: ['#A896DC', '#B9A9E6', '#9DBC66'], flame: ['#9DBC66', '#E08A5C', '#ABC670'] }
   const tint = (kind: string, n: number) => new THREE.Color((GREENS[kind] ?? GREENS.round)[Math.floor(roll(n) * (GREENS[kind] ?? GREENS.round).length)])
   const leafy = (p: P2, r: number, high: number, kind: string, n: number) => {
     const close = onLine(p, path).d < (small ? 28 : 60)
     trunks.push(placed(p[0], 0, p[1], n, 0.7 + r * 0.13, high, 0.7 + r * 0.13))
-    const bits = close ? (r > 3 ? 5 : 4) : r > 3.4 ? 2 : 1
+    const bits = close ? (r > 3 ? 6 : 5) : r > 3 ? 2 : 1
     for (let j = 0; j < bits; j++) {
       const a = roll(n * 3 + j) * 6.3
-      const [d, size] = bits === 1 ? [0, r] : j ? [r * 0.52, r * (0.56 + roll(n + j) * 0.12)] : [0, r * 0.72]
+      const [d, size] = bits === 1 ? [0, r] : j ? [r * 0.55, r * (0.5 + roll(n + j) * 0.14)] : [0, r * 0.7]
       const m = placed(p[0] + Math.cos(a + j * 1.7) * d, high + r * 0.34 + (j ? (roll(n + j * 5) - 0.35) * r * 0.5 : r * 0.25), p[1] + Math.sin(a + j * 1.7) * d, a, size, size * 0.8, size)
       ;(close ? crowns : soft).push(m)
       ;(close ? crownC : softC).push(tint(kind, n + (j % 2) * 0.37))
@@ -63,17 +89,18 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
       const k = o.d > 0.05 ? room / o.d : 0
       at = k ? [o.at[0] + (p[0] - o.at[0]) * k, o.at[1] + (p[1] - o.at[1]) * k] : [p[0] - o.dir[1] * room, p[1] + o.dir[0] * room]
     }
-    const st = nearestStreet(at, streets)
     // a trunk does not stand in the road, though a crown hangs over it
-    if (st && st.d < st.street.half + 0.35) {
+    if (wet(at) || floor.at(at) === HOUSE) {
+      const st = nearestStreet(at, streets)
+      if (!st || !wet(at)) return null
       const n = Math.max(0.2, st.d)
       const e = (st.street.half + 0.8) / n
       at = [st.at[0] + (at[0] - st.at[0]) * e, st.at[1] + (at[1] - st.at[1]) * e]
-      if (streets.some((s) => onLine(at, s.line).d < s.half) || onLine(at, path).d < 0.7) return null
+      if (wet(at) || onLine(at, path).d < 0.7) return null
     }
-    return sights.some((l) => onLine(at, l).d < 1.35) || keep.some((k) => far(k, at) < 1.9) || blocks.busy(at) ? null : at
+    return sights.some((l) => onLine(at, l).d < 1.35) || kept(at, -0.5) || blocks.busy(at) ? null : at
   }
-  const listed = (real?.missing.includes('city:628') ? null : real?.trees) ?? plan.base.trees.map((at) => ({ at, kind: 'round' as const, name: null }))
+  const listed = (real.missing.includes('city:628') ? null : real.trees) ?? plan.base.trees.map((at) => ({ at, kind: 'round' as const, name: null }))
   listed.forEach((t, i) => {
     const p = clear(to(t.at), 1.2)
     if (!p || !seen(p)) return
@@ -85,26 +112,24 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
     } else if (t.kind === 'cypress') cones.push(placed(p[0], 0.4, p[1], i, 1.05 * k, 8.5 * k, 1.05 * k))
     else leafy(p, (t.kind === 'ficus' ? 3.7 : t.kind === 'olive' ? 1.9 : 2.7) * k, (t.kind === 'olive' ? 2.1 : t.kind === 'pine' ? 5 : 3.3) * k, t.kind, i)
   })
-  real?.crowns.forEach((c, i) => {
+  real.crowns.forEach((c, i) => {
     const p = clear(to(c.at), 1.2)
     if (p && seen(p)) leafy(p, Math.max(1.5, c.r * 0.94), 2 + c.r * 0.42, 'round', i + 900)
   })
-  const bark = () => new THREE.MeshLambertMaterial({ color: '#A8998A' })
-  const leaf = () => new THREE.MeshLambertMaterial({ flatShading: true })
+  const bark = () => new THREE.MeshLambertMaterial({ color: '#8B7B68' })
   set.many(new THREE.CylinderGeometry(0.12, 0.19, 1, 8).translate(0, 0.5, 0), bark(), trunks)
-  set.many(new THREE.CylinderGeometry(0.13, 0.2, 1, 9).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#B9A98F' }), thin)
-  set.many(crown(2), leaf(), crowns, { colours: crownC, sways: true })
-  set.many(crown(1), leaf(), soft, { colours: softC })
-  set.many(crown(2).translate(0, 1, 0).scale(1, 0.5, 1), new THREE.MeshLambertMaterial({ color: '#86A98B', flatShading: true }), cones)
-  const palm = () => new THREE.MeshLambertMaterial({ color: '#94B58C', side: THREE.DoubleSide, flatShading: true })
+  set.many(new THREE.CylinderGeometry(0.13, 0.2, 1, 9).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#A3937B' }), thin)
+  set.leaves(crownOf(small ? 46 : 74, 0.86), crowns, crownC, true)
+  set.leaves(crownOf(small ? 14 : 24, 1.25), soft, softC)
+  set.leaves(crownOf(60, 0.7).translate(0, 1, 0).scale(1, 0.5, 1), cones, cones.map(() => new THREE.Color('#4F6B40')))
+  const palm = () => new THREE.MeshLambertMaterial({ color: '#7F9A57', side: THREE.DoubleSide, flatShading: true })
   set.many(palmHead(false), palm(), palms, { sways: true })
   set.many(palmHead(true), palm(), fans, { sways: true })
   out.solid.push(...[...trunks, ...thin].map((m): P2 => [m.elements[12], m.elements[14]]))
-  if (!real) return out
 
   // ---- what stands on the pavement
   const lensAt: THREE.Matrix4[] = []
-  const lensGroup: number[] = []
+  const lensOf: { j: number; group: number }[] = []
   const put = new Map<ModelName, THREE.Matrix4[]>()
   const add = (kind: ModelName, m: THREE.Matrix4) => (put.get(kind) ?? put.set(kind, []).get(kind)!).push(m)
   const poles: { at: P2; turn: number }[] = []
@@ -120,10 +145,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
       add('wall-lamp', placed(o[0], 3.5, o[1], Math.atan2(w.out[0], w.out[1])))
       continue
     }
-    if (t.kind === 'signal') {
-      junction(p)
-      continue
-    }
+    if (t.kind === 'signal') continue
     const s = settle(p, t.kind === 'stop' ? 1.15 : t.kind === 'scooter' || t.kind === 'bikes' || t.kind === 'moto' ? 0.95 : 0.55)
     if (!s) continue
     const [x, z] = s.at
@@ -146,7 +168,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
       const along: P2 = [Math.cos(s.turn), -Math.sin(s.turn)]
       for (let j = 0; j < n; j++) {
         const q: P2 = [x + along[0] * (j - (n - 1) / 2) * 0.95, z + along[1] * (j - (n - 1) / 2) * 0.95]
-        if (roll(i * 9 + j) < 0.8 && onLine(q, path).d > 1.1 && !blocks.busy(q)) add('moto', placed(q[0], 0, q[1], s.turn + (roll(i + j) - 0.5) * 0.25 + (roll(i) > 0.5 ? Math.PI : 0)))
+        if (roll(i * 9 + j) < 0.8 && onLine(q, path).d > 1.1 && !blocks.busy(q) && !wet(q) && !wet([q[0] + along[1], q[1] - along[0]]) && !wet([q[0] - along[1], q[1] + along[0]])) add('moto', placed(q[0], 0, q[1], s.turn + (roll(i + j) - 0.5) * 0.25 + (roll(i) > 0.5 ? Math.PI : 0)))
       }
     } else if (t.kind === 'cats') set1('cats'), out.cats.push(s.at)
     else if (t.kind === 'sculpture' || t.kind === 'monument') {
@@ -177,11 +199,11 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
   if (wires.length) group.add(lines(wires, 0.55, '#857F77'))
 
   // ---- traffic lights: the city has one point a junction; the poles stand at the corners, before the crossing road
-  function junction(p: P2) {
+  law.junctions.forEach(({ at: p }, j) => {
+    if (!seen(p)) return
     const arms = streets.map((s) => ({ s, o: onLine(p, s.line) })).filter((a) => a.o.d < 13).sort((a, b) => a.o.d - b.o.d)
     if (!arms.length) return
     const axis = arms[0].o.dir
-    out.junctions.push({ at: p, axis })
     const other = arms.find((a) => Math.abs(a.o.dir[0] * axis[0] + a.o.dir[1] * axis[1]) < 0.6)
     for (const [me, cross] of [[arms[0], other], [other, arms[0]]] as const) {
       if (!me) continue
@@ -189,11 +211,28 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
         const d: P2 = [me.o.dir[0] * k, me.o.dir[1] * k]
         const back = (cross?.s.half ?? 4) + 1.2
         const at: P2 = [p[0] - d[0] * back - d[1] * (me.s.half + 0.5), p[1] - d[1] * back + d[0] * (me.s.half + 0.5)]
-        if (blocks.busy(at) || onLine(at, path).d < 0.6 || streets.some((s) => onLine(at, s.line).d < s.half) || sights.some((l) => onLine(at, l).d < 0.7) || keep.some((q) => far(q, at) < 1.6)) continue
+        if (blocks.busy(at) || onLine(at, path).d < 0.6 || wet(at) || sights.some((l) => onLine(at, l).d < 0.7) || kept(at, -0.8)) continue
         add('light', placed(at[0], 0, at[1], Math.atan2(-d[0], -d[1])))
         lensAt.push(placed(at[0], 0, at[1], Math.atan2(-d[0], -d[1])))
-        lensGroup.push(me === arms[0] ? 0 : 1)
+        lensOf.push({ j, group: law.group(j, me.o.dir) })
       }
+    }
+  })
+  // and the red and the green man, on both sides of every crossing that has a light
+  const menAt: THREE.Matrix4[] = []
+  const menOf: Crossing[] = []
+  for (const c of land.crossings) {
+    if (!c.lit || !seen(c.at)) continue
+    for (const e of [0, 1]) {
+      const [p, q] = [c.ends[e], c.ends[1 - e]]
+      const n = far(p, q) || 1
+      const out2: P2 = [(p[0] - q[0]) / n, (p[1] - q[1]) / n]
+      const at = [1, -1].map((k): P2 => [p[0] + c.dir[0] * 1.95 * k + out2[0] * 0.15, p[1] + c.dir[1] * 1.95 * k + out2[1] * 0.15]).find((o) => !blocks.busy(o) && !wet(o) && onLine(o, path).d > 0.8)
+      if (!at) continue
+      const m = placed(at[0], 0, at[1], Math.atan2(-out2[0], -out2[1]))
+      add('walk-light', m)
+      menAt.push(m)
+      menOf.push(c)
     }
   }
 
@@ -215,7 +254,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
         const t = along + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * wide
         if (t < wide / 2 - 0.01 || t > w.long - wide / 2 + 0.01 || held.some(([a, b]) => t + wide / 2 > a + 0.05 && t - wide / 2 < b - 0.05)) continue
         const at: P2 = [w.a[0] + ((w.b[0] - w.a[0]) * t) / w.long, w.a[1] + ((w.b[1] - w.a[1]) * t) / w.long]
-        if (keep.some((k) => far(k, at) < 3.6)) continue
+        if (kept(at, 1)) continue
         held.push([t - wide / 2, t + wide / 2])
         fronts.push({ m: placed(at[0], 0, at[1], Math.atan2(w.out[0], w.out[1]), wide / 3.4, 1, 1), says: s.says, group: s.group, n })
         return
@@ -240,7 +279,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
     const on = (test: (f: (typeof fronts)[number]) => boolean, z: number) => fronts.filter(test).map((f) => f.m).filter((m) => {
       const o = new THREE.Vector3(0, 0, z).applyMatrix4(m)
       const c: P2 = [o.x, o.z]
-      return onLine(c, path).d > 1.05 && !keep.some((k) => far(k, c) < 3) && !sights.some((l) => onLine(c, l).d < 1.2) && !streets.some((s) => onLine(c, s.line).d < s.half + 0.6) && !blocks.busy(c)
+      return onLine(c, path).d > 1.05 && !kept(c, 0.4) && !sights.some((l) => onLine(c, l).d < 1.2) && !wet(c) && !blocks.busy(c)
     })
     set.model(MODELS.crates(), on((f) => f.says === 'ירקות ופירות', 0.5), { reach: 30 })
     set.model(MODELS.flowers(), on((f) => f.says === 'פרחים', 0.6), { reach: 0 })
@@ -279,7 +318,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
       if (!i || !seen(p)) return
       const q = line[i - 1]
       const m: P2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-      if (onLine(m, path).d < 1.3 || sights.some((l) => onLine(m, l).d < 1.4) || keep.some((k) => far(k, m) < 3.4) || streets.some((s) => onLine(m, s.line).d < s.half)) return
+      if (onLine(m, path).d < 1.3 || sights.some((l) => onLine(m, l).d < 1.4) || kept(m, 0.8) || wet(m) || (land.school && onLine(m, [...land.school.ring, land.school.ring[0]]).d < 4)) return
       ;(b.wall ? stone : post).push(placed(m[0], 0, m[1], Math.atan2(-(p[1] - q[1]), p[0] - q[0]), far(p, q), 1, 1))
     })
   }
@@ -288,7 +327,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
   const bar = (x: number, w: number, y: number, h: number) => [[x, y], [x + w, y], [x + w, y + h], [x, y], [x + w, y + h], [x, y + h]].flatMap(([a, b]) => [a, b, 0])
   rails.setAttribute('position', new THREE.Float32BufferAttribute([...bar(-0.5, 1, 0.12, 0.05), ...bar(-0.5, 1, 1.35, 0.05), ...Array.from({ length: 13 }, (_, i) => bar(-0.5 + i / 13, 0.012, 0, 1.45)).flat()], 3))
   rails.computeVertexNormals()
-  set.many(rails, new THREE.MeshLambertMaterial({ color: '#8E958F', side: THREE.DoubleSide }), post)
+  set.many(rails, new THREE.MeshLambertMaterial({ color: '#6B7672', side: THREE.DoubleSide }), post)
 
   if (lensAt.length) {
     const ball = new THREE.CircleGeometry(0.1, 18)
@@ -299,7 +338,17 @@ export function dress(group: THREE.Group, plan: Plan, real: Street | null, land:
       group.add(m)
       return m
     }
-    out.lenses = { red: lens(3.18), green: lens(2.62), group: lensGroup }
+    out.lenses = { red: lens(3.2), amber: lens(2.91), green: lens(2.62), of: lensOf }
+  }
+  if (menAt.length) {
+    const lamp = (walking: boolean, y: number) => {
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.29, 0.29).translate(0, y, 0.17), new THREE.MeshBasicMaterial({ map: man(walking), transparent: true }), menAt.length)
+      menAt.forEach((at, i) => (m.setMatrixAt(i, at), m.setColorAt(i, new THREE.Color('#5f5a55'))))
+      m.frustumCulled = false
+      group.add(m)
+      return m
+    }
+    out.men = { red: lamp(false, 2.74), green: lamp(true, 2.4), of: menOf }
   }
   return out
 }

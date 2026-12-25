@@ -232,7 +232,7 @@ export function SignIcon({ kind, fast, unsure }: { kind: SignKind; fast?: boolea
 }
 
 /** a mark on the map. `n` is its number in the open row; `lit` is under the marker; `small` steps back for another kind */
-export type Shown = { place: PlanPlace; sign: SignKind; n?: number; small?: boolean; lit?: boolean; open?: boolean; unsure?: boolean }
+export type Shown = { place: PlanPlace; sign: SignKind; n?: number; small?: boolean; lit?: boolean; open?: boolean; unsure?: boolean; /** another kind is spoken of: this one steps back, and the keyboard passes it by */ faint?: boolean }
 
 type Props = {
   plan: Plan | null
@@ -249,6 +249,14 @@ type Props = {
   onPlace: (id: string) => void
   onHover: (id: string | null) => void
   children?: React.ReactNode
+  /** what an answer lays on the ground, over the buildings and under the names */
+  ground?: React.ReactNode
+  /** what it sets over the map, given the size of a screen pixel, and whether the map stood still under the press */
+  over?: (s: number, still: () => boolean) => React.ReactNode
+  /** a ring that is spoken of, in metres */
+  ring?: number | null
+  /** the school itself is spoken of */
+  schoolLit?: boolean
   /** the walks of the homes around, each as wide as the part of the walks that uses it */
   walks?: { share: number; line: P2[] }[]
   /** parked cars, each by its four corners */
@@ -263,7 +271,7 @@ type Props = {
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children }: Props) {
+export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children, ground, over: above, ring, schoolLit }: Props) {
   const frame: Frame = plan?.frame ?? EMPTY_FRAME
   const centre: P2 = plan?.school.at ?? [frame.width / 2, frame.height / 2]
   const box = useRef<HTMLDivElement>(null)
@@ -474,7 +482,7 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
     <div className={`sch-map fs-map${plan ? '' : ' is-empty'}`} ref={box}>
       <svg
         ref={svg}
-        className={`sch-svg fs-svg${dragging ? ' is-dragging' : ''}${dim ? ' is-picked' : ''}${aim ? ' is-aiming' : ''}`}
+        className={`sch-svg fs-svg${dragging ? ' is-dragging' : ''}${dim ? ' is-picked' : ''}${aim ? ' is-aiming' : ''}${schoolLit ? ' is-school-lit' : ''}`}
         viewBox={`${cam.cx - cam.w / 2} ${cam.cy - h / 2} ${cam.w} ${h}`}
         role="group"
         aria-label={name ? `מפת הסביבה של ${name}` : 'שלושה מעגלים סביב שער'}
@@ -495,6 +503,7 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
           <g className="fs-base" clipPath="url(#fs-reveal)" aria-hidden="true">
             <Ground plan={plan} />
             <Buildings plan={plan} over={over} />
+            {ground}
             {!!walks?.length && <Walks walks={walks} faint={!!trip} k={narrow ? 0.7 : 1} />}
             {!!cars?.length && <Cars cars={cars} />}
             {trip && trip.length > 1 && (
@@ -509,6 +518,7 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
         <g className="fs-rings" aria-hidden="true">
           {frame.rings.map((m, i) => (
             <g key={m}>
+              {ring === m && <ellipse cx={centre[0]} cy={centre[1]} rx={m * u} ry={m * u * frame.squash} fill="none" stroke="#FFE84F" strokeWidth={9} vectorEffect="non-scaling-stroke" />}
               <ellipse className={`fs-ring${i < open ? '' : ' is-empty'}`} cx={centre[0]} cy={centre[1]} rx={m * u} ry={m * u * frame.squash} fill="none" stroke={RING} strokeWidth={1.3} />
               {plan && (
                 <text className="fs-ringlab" x={centre[0]} y={centre[1] - m * u * frame.squash} fontSize={11 * s} dominantBaseline="central" fill="#56657D" stroke={PAPER} strokeWidth={4 * s} paintOrder="stroke" strokeLinejoin="round" direction="rtl" textAnchor="middle">
@@ -535,9 +545,10 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
             <path d="M-20,0 H-7 M7,0 H20 M0,-20 V-7 M0,7 V20" stroke={INK} strokeWidth={1.6} />
           </g>
         )}
+        {plan && open >= 3 && above?.(s, () => !drag.current?.moved)}
         {plan && open > 0 && (
           <g className="fs-marks">
-            {marks.filter((m) => open >= 3 || m.place.metres <= open * 100).map(({ place, sign, n, small, lit, open: isOpen, unsure }) => {
+            {marks.filter((m) => open >= 3 || m.place.metres <= open * 100).map(({ place, sign, n, small, lit, open: isOpen, unsure, faint }) => {
               // a quiet stretch and a building site are drawn as they lie on the ground; the sign joins when they are picked
               const ground = sign === 'quiet' ? !!place.line?.length : sign === 'site' ? clear(place) : false
               const k = (small ? 0.68 : 1) * (narrow ? 0.82 : 1)
@@ -546,9 +557,9 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
                 <g
                   key={place.id}
                   data-mark={place.id}
-                  className={`fs-mark${lit ? ' is-lit' : ''}`}
+                  className={`fs-mark${lit ? ' is-lit' : ''}${faint ? ' is-faint' : ''}`}
                   role="button"
-                  tabIndex={0}
+                  tabIndex={faint ? -1 : 0}
                   aria-label={`${n !== undefined ? `${n}. ` : ''}${place.title}${place.metres ? `, ${place.metres} מ׳ מבית הספר` : ''}`}
                   aria-current={isOpen ? 'true' : undefined}
                   onClick={(e) => pressed(e, place.id)}

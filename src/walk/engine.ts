@@ -1,25 +1,30 @@
 // The walk itself: the camera at a child's height, the installations that open as she comes near, and the way there.
 import * as THREE from 'three'
 import type { Answer, P2, Parking, Plan, Street, Trip } from '../find/api'
-import { city, survey } from './city'
+import { city, survey, type Keep } from './city'
 import { dress } from './dress'
-import { far, inside, nearestStreet, onLine, pavement, even, offLanes } from './ground'
+import { inside, GARDEN, HOUSE, LANE, OTHER, PAVED, ROAD, SCHOOL, ZEBRA, even, far, nearestStreet, onLine, wayThrough } from './ground'
 import { UNDERFOOT, build } from './items'
 import { C, Kit, figure, walks } from './kit'
 import { Life } from './life'
-import { lightRoom } from './matter'
+import { Cast } from './people'
+import { lightRoom, roomLight } from './matter'
+import { gateOf, school, type Gate } from './school'
+import { SKY, SUN, sky } from './sky'
+import { Lights, STRIDE, overs, squared, type Over } from './traffic'
 import { breeze, lettering, placed, rise, signs } from './stagehand'
 
-export type Eyes = 'child' | 'adult' | 'above'
+export type Eyes = 'along' | 'child' | 'adult' | 'above'
 export type Stop = { key: string; s: number; n: number }
-export type Said = { ready: boolean; s: number; playing: boolean; stop: string | null; ended: boolean }
+/** at the kerb: the light is red, or green; she looks both ways; or nobody painted a crossing here */
+export type Kerb = 'red' | 'green' | 'look' | 'bare'
+export type Said = { kerb: Kerb | null; touched: string | null; ready: boolean; s: number; playing: boolean; stop: string | null; ended: boolean }
 const EYE = { child: 1.12, adult: 1.66 }
-const [PACE, SLOW, REST] = [6.2, 1.6, 3.2] // metres a second between stops and near one, seconds at a stop
-const PAPER = new THREE.Color(C.paper)
+const [PACE, SLOW, REST] = [1.9, 1.2, 9] // metres a second between stops and near one, seconds at a stop
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const settle = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 
-type Stand = { key: string; n: number; s: number; at: THREE.Vector3; kit: Kit; open: number }
+type Stand = { key: string; item: number; n: number; s: number; at: THREE.Vector3; kit: Kit; open: number; /** until when it still answers a touch */ warm: number; met: number }
 
 const FOV = 62
 /** whoever comes or goes is there at once, never a tiny person on the way to being one */
@@ -31,20 +36,29 @@ export class Walk {
   private three: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(FOV, 1, 0.08, 2600)
-  private sun = new THREE.DirectionalLight('#FFF1D6', 1.35)
-  private fog = new THREE.Fog(PAPER, 900, 2400)
+  private sun = new THREE.DirectionalLight(SKY.sun, 3.1)
+  private fog = new THREE.Fog(SKY.haze, 900, 2400)
   private path: P2[] = []
   private stands: Stand[] = []
-  private others: { f: ReturnType<typeof figure>; line: P2[]; s: number; pace: number; aside: number }[] = []
+  private others: { over: Over[]; f: ReturnType<typeof figure>; line: P2[]; s: number; pace: number; aside: number }[] = []
   /** an installation that is not on this walk, looked at in its own street */
   private visit: Stand | null = null
   /** from where the ones off the walk are looked at: no car is drawn right in front of the eyes */
   private sights: P2[][] = []
   private perch: THREE.Vector3 | null = null
   private land!: ReturnType<typeof survey>
-  private girl = walks(figure(C.child, 1.22))
+  private gate: Gate | null = null
+  /** how far along the way the gate is: what is left after it is inside the yard */
+  private gateS = 0
+  private sky = sky()
+  private flutter: (t: number) => void = () => {}
+  private heart = new THREE.Vector3()
+  private wide = 40
+  private cast = new Cast()
+  private girl: ReturnType<typeof figure>
   private ribbon!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-  private eyes: Eyes = 'child'
+  private eyes: Eyes = 'along'
+  private facing: number | null = null
   private plan = 1
   private planTo = 1
   private playing = false
@@ -63,10 +77,21 @@ export class Walk {
   private eyeAt = new THREE.Vector3()
   private aimAt = new THREE.Vector3()
   private audio: AudioContext | null = null
-  private notes = -1
   private box: ResizeObserver
   private life: Life
+  private law: Lights
+  /** the roads on her way, and the ones she already went down to */
+  private over: Over[] = []
+  private begun = new Set<Over>()
+  private kerbed = 0
+  private held: Over | null = null
+  /** how many seconds of the street pass in one of the watcher's */
+  private rate = 1
+  private touched: string | null = null
+  private hints: { stand: Stand; m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }[] = []
   private solid: P2[] = []
+  private fence: P2[] = []
+  private small = matchMedia('(max-width: 760px)').matches
   private darken: () => void
   private told = ''
 
@@ -74,11 +99,14 @@ export class Walk {
   private say: (s: Said) => void
   private calm: boolean
 
-  constructor(host: HTMLElement, plan: Plan, answer: Answer, trip: Trip, parking: Parking | null, street: Street | null, say: (s: Said) => void, calm: boolean) {
+  constructor(host: HTMLElement, plan: Plan, answer: Answer, trip: Trip, parking: Parking | null, street: Street, say: (s: Said) => void, calm: boolean) {
     this.host = host
     this.say = say
     this.calm = calm
-    this.three = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    Kit.cast = this.cast
+    Kit.turn = 0
+    this.girl = walks(figure(C.child, 1.22, true, -1))
+    this.three = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })
     this.three.setPixelRatio(Math.min(devicePixelRatio, 2))
     this.three.shadowMap.enabled = true
     this.three.shadowMap.type = THREE.PCFShadowMap
@@ -86,39 +114,43 @@ export class Walk {
     this.three.domElement.setAttribute('aria-hidden', 'true')
     host.append(this.three.domElement)
     this.darken = lightRoom(this.three)
-    this.scene.background = PAPER
+    this.three.toneMapping = THREE.NeutralToneMapping
+    this.three.toneMappingExposure = 1.02
     this.scene.fog = this.fog
-    this.scene.add(new THREE.HemisphereLight('#FFFFFF', '#F4EDDC', 2.25), this.sun, this.sun.target)
+    this.scene.add(this.sky.mesh, new THREE.HemisphereLight('#DCE9F6', '#D8C8A8', 2.05), this.sun, this.sun.target)
 
-    const land = survey(plan, parking?.cars ?? [])
+    this.scene.environment = roomLight()
+    this.scene.environmentIntensity = 0.38
+
+    const land = survey(plan, parking?.cars ?? [], street)
     this.land = land
-    this.path = pavement(trip.line.map(land.to), land.streets, land.houses, land.zebras)
-    const lanes = (street?.bikeways ?? []).map((w) => ({ line: w.line.map(land.to), half: Math.min(3.5, Math.max(1.2, w.width ?? 2)) / 2 }))
-    if (lanes.length) this.path = even(offLanes(this.path, lanes, land.streets, land.blocks), 1)
-    this.length = this.path.length - 1
+    this.law = new Lights(street.things.filter((t) => t.kind === 'signal').map((t) => land.to(t.at)), land.crossings, land.streets)
+    this.route(trip.line.map(land.to))
     this.lay()
     this.furnish(answer, trip, land)
     const small = matchMedia('(max-width: 760px)').matches
-    const town = city(plan, land, street, this.path, this.sights)
-    const dressed = dress(town, plan, street, land, this.path, this.sights, this.stands.map((k): P2 => [k.at.x, k.at.z]), small)
-    this.scene.add(town)
+    const keep: Keep = [{ at: this.gate?.at ?? this.point(this.length), r: 3.2 }, ...this.stands.map((k) => ({ at: [k.at.x, k.at.z] as P2, r: UNDERFOOT.has(k.item) ? 1.6 : 3.3 })),
+      // and nothing between her eyes and an installation she stops at
+      ...this.stands.filter((k) => k.s >= 0 && !UNDERFOOT.has(k.item)).flatMap((k) => [3, 5, 7].map((b) => ({ at: ((q) => [q[0] + (k.at.x - q[0]) * 0.5, q[1] + (k.at.z - q[1]) * 0.5] as P2)(this.point(k.s - b)), r: 1.7 })))]
+    const town = city(plan, land, street, this.path, this.sights, keep)
+    const dressed = dress(town.group, plan, street, land, this.path, this.sights, keep, small, this.law)
+    if (this.gate) this.flutter = school(town.group, plan.school.name, plan.school.id, land, this.gate, this.path, keep, town.heights, this.fence)
+    else town.group.add(this.sign(plan.school.name))
+    this.scene.add(town.group)
     this.solid = dressed.solid
-    this.life = new Life(this.scene, land, plan, street, dressed, this.path, small)
-    this.scene.add(this.girl.group, this.gate(plan.school.name))
+    this.life = new Life(this.scene, land, street, dressed, this.path, small, this.law)
+    this.scene.add(this.girl.group)
     this.crowd(answer, land)
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(62, 48), new THREE.MeshBasicMaterial({ color: '#FBE58B', fog: false }))
-    disc.position.set(-620, 330, 460)
-    disc.lookAt(0, 0, 0)
-    this.scene.add(disc)
+    Kit.cast = null
 
     // the shadows are drawn once: nothing that throws a long one moves
     const reach = plan.frame.radius
-    this.sun.position.set(-reach * 0.75, reach * 1.05, reach * 0.55)
+    this.sun.position.copy(SUN).multiplyScalar(reach * 1.4)
     this.sun.castShadow = true
     const size = Math.min(this.three.capabilities.maxTextureSize, small ? 2048 : 4096)
     this.sun.shadow.mapSize.set(size, size)
     // only the part of the city that the walk sees needs fine shadows
-    const box = new THREE.Box2().setFromPoints([...this.path.map((p) => new THREE.Vector2(...p)), ...this.stands.map((k) => new THREE.Vector2(k.at.x, k.at.z))])
+    const box = new THREE.Box2().setFromPoints([...this.path.map((p) => new THREE.Vector2(...p)), ...this.stands.map((k) => new THREE.Vector2(k.at.x, k.at.z)), ...(land.school?.ring ?? []).map((p) => new THREE.Vector2(...p))])
     const mid = box.getCenter(new THREE.Vector2())
     const half = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) / 2 + 60
     this.sun.target.position.set(mid.x, 0, mid.y)
@@ -144,6 +176,57 @@ export class Walk {
     // a narrow screen sees a little wider, so that an installation fits in it
     this.camera.fov = FOV + Math.max(0, 0.8 - w / h) * 34
     this.camera.updateProjectionMatrix()
+  }
+  /** the nearest spot that is well on the pavement, with no road at its feet */
+  private porch(trip: P2[]): P2 | null {
+    const [p, end] = [trip[0], trip[trip.length - 1]]
+    const { floor, crossings } = this.land
+    const all: { at: P2; r: number }[] = []
+    for (let r = 0; r < 26; r += 0.7) for (let k = 0; k < 24; k++) {
+      const [x, y] = [p[0] + Math.cos((k / 24) * 6.283) * r, p[1] + Math.sin((k / 24) * 6.283) * r]
+      if (floor.at([x, y]) === PAVED && Array.from({ length: 8 }, (_, i) => floor.at([x + Math.cos(i * 0.785) * 1.5, y + Math.sin(i * 0.785) * 1.5])).every((q) => q !== ROAD && q !== ZEBRA && q !== HOUSE) && all.length < 4 && all.every((o) => far(o.at, [x, y]) > 6) && (!all.length || r < all[0].r + 14)) all.push({ at: [x, y], r })
+    }
+    // both sides of the street are as near: the one from which she crosses only where it is allowed
+    const cost = (o: { at: P2; r: number }) => {
+      const way = wayThrough(floor, trip, o.at, end)
+      return overs(way, floor, crossings).filter((x) => !x.on).length * 400 + way.length + o.r * 2
+    }
+    return all.length > 1 ? all.map((o) => ({ o, c: cost(o) })).reduce((b, x) => (x.c < b.c ? x : b)).o.at : (all[0]?.at ?? null)
+  }
+  /** the way on foot: from the pavement nearest to where it starts, by pavements and crossings, to the school's own gate and in */
+  private route(trip: P2[]) {
+    const land = this.land
+    this.gate = gateOf(land)
+    let { gate } = this
+    const walkable = [PAVED, ZEBRA, GARDEN, LANE]
+    // nobody sets out from the middle of a crossing
+    const from = this.porch(trip) ?? land.floor.nearest(trip[0], [PAVED, GARDEN], 30) ?? land.floor.nearest(trip[0], walkable, 30) ?? trip[0]
+    const ring = land.school?.ring
+    if (ring) {
+      const c: P2 = [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length]
+      this.heart.set(c[0], 0, c[1])
+      this.wide = Math.max(28, ...ring.map((p) => far(p, c)))
+    } else this.heart.set(trip[trip.length - 1][0], 0, trip[trip.length - 1][1])
+    if (!gate) {
+      this.path = squared(even(wayThrough(land.floor, trip, from, trip[trip.length - 1]), 1), land.floor, land.crossings)
+      this.over = overs(this.path, land.floor, land.crossings)
+      this.gateS = this.length = this.path.length - 1
+      return
+    }
+    const door = (g: Gate): P2 => [g.at[0] - g.into[0] * 1.4, g.at[1] - g.into[1] * 1.4]
+    let way = wayThrough(land.floor, trip, from, door(gate))
+    // where nobody knows the gate, it is where the way first meets the school
+    const met = land.school && !land.school.sure ? way.findIndex((p, i) => i > 10 && i < way.length - 20 && inside(p, land.school!.ring)) : -1
+    if (met > 0) {
+      land.school!.gate = way[met]
+      gate = this.gate = gateOf(land)!
+      way = wayThrough(land.floor, trip, from, door(gate))
+    }
+    way = squared(way, land.floor, land.crossings)
+    this.path = even([...way, gate.at, [gate.at[0] + gate.into[0] * gate.deep, gate.at[1] + gate.into[1] * gate.deep]], 1)
+    this.length = this.path.length - 1
+    this.over = overs(this.path, land.floor, land.crossings)
+    this.gateS = this.path.reduce((b, p, i) => (far(p, gate.at) < far(this.path[b], gate.at) ? i : b), 0)
   }
   /** the way there, as a ribbon on the pavement: what was walked is solid, what is left runs ahead */
   private lay() {
@@ -177,10 +260,15 @@ export class Walk {
     return [a[0] + (b[0] - a[0]) * (c - i), a[1] + (b[1] - a[1]) * (c - i)]
   }
 
+  /** how wrong it is to stand on a point */
+  private costOf(p: P2) {
+    const k = this.land.floor.at(p)
+    return k === PAVED ? 0 : k === GARDEN || k === SCHOOL ? 0.35 : k === OTHER ? 0.9 : k === LANE ? 3 : k === HOUSE ? 9 : 5
+  }
   /** every chosen installation at its own place, turned to whoever walks by */
   private furnish(answer: Answer, trip: Trip, land: ReturnType<typeof survey>) {
     const met = new Map(trip.stops.filter((s) => s.pick).map((s) => [s.pick!, s]))
-    const taken: { s: number; side: number }[] = []
+    const taken: { s: number }[] = []
     answer.picks.forEach((p, i) => {
       const kit = build(p.item)
       const own = p.place.ring ?? p.place.line
@@ -189,85 +277,58 @@ export class Walk {
       const spot = spots[near]
       let s = this.path.reduce((b, q, j) => (far(q, spot) < far(this.path[b], spot) ? j : b), 0)
       const stop = met.get(p.key)
-      const onWay = !!stop && far(this.path[s], spot) < 60
+      const onWay = p.place.kind === 'gate' || (!!stop && far(this.path[s], spot) < 60)
       let at: P2 = spot
       let turn = 0
       if (onWay) {
-        s = p.place.kind === 'gate' ? this.length : Math.min(this.length - 9, Math.max(9, s))
-        // it stands near its place, but where a child can: not on the road, with room for all of it, in sight of whoever comes,
-        // and not on top of another one
-        const blocked = (o: P2) => land.blocks.busy(o)
-        const wet = (o: P2) => land.streets.some((r) => onLine(o, r.line).d < r.half)
-        const fit = (j: number) => {
-          const [q, a, b] = [this.point(j), this.point(j - 3), this.point(j + 3)]
+        const last = p.place.kind === 'gate'
+        const [low, high] = [Math.min(8, this.gateS / 3), Math.max(1, this.gateS - (last ? 6 : 12))]
+        s = last ? high : Math.min(high, Math.max(low, s))
+        // the one that is made for waiting stands where one waits: just before the road
+        const road = p.item === 1 || p.item === 111 ? this.over.filter((o) => o.a > 4).sort((a, b) => Math.abs(a.a - s) - Math.abs(b.a - s))[0] : undefined
+        if (road && Math.abs(road.a - s) < 60) s = Math.max(2, road.a - 2.6)
+        let least = Infinity
+        let lies: { at: P2; turn: number } = { at, turn: 0 }
+        const home = s
+        // along the pavement around its own place: all of it on ground that is free, out of the walking line, facing it
+        for (let j = Math.max(Math.min(low, home), home - (road ? 5 : last ? 22 : 26)); j <= Math.min(high, home + (road ? 1 : 26)); j += 1) {
+          const [q, a, b] = [this.point(j), this.point(j - 2.5), this.point(j + 2.5)]
           const n = far(a, b) || 1
           const d: P2 = [(b[0] - a[0]) / n, (b[1] - a[1]) / n]
-          const by = (k: number, off: number): P2 => [q[0] + d[0] * k - d[1] * off, q[1] + d[1] * k + d[0] * off]
-          let bad = Math.abs(j - s) * 0.12 + (taken.some((t) => Math.abs(t.s - j) < 11) ? 60 : 0)
-          if (UNDERFOOT.has(p.item)) for (const k of [-5, -3, -1, 1, 3, 5]) bad += (blocked(by(k, 0)) ? 9 : 0) + (wet(by(k, 0)) ? 4 : 0) + (blocked(by(k, 1)) || blocked(by(k, -1)) ? 2 : 0) + onLine(by(k, 0), this.path).d
-          else {
-            const cost = [1, -1].map((side) => {
-              let c = 0
-              for (const k of [-2.3, 0, 2.3]) for (const off of [1, 2.4]) c += (blocked(by(k, side * off)) ? 3 : 0) + (wet(by(k, side * off)) ? 2 : 0)
-              const from = this.point(Math.max(0, j - 5))
-              for (const to of [by(-1.6, side * 2), by(1.6, side * 2.4)]) for (const t of [0.2, 0.4, 0.6, 0.8]) c += blocked([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]) ? 2 : 0
-              return c
-            })
-            bad += Math.min(...cost) + (wet(q) ? 4 : 0)
+          const bend = 1 - n / 5
+          const near = Math.abs(j - home) * 0.35 + bend * 30 + taken.reduce((c, t) => c + Math.max(0, 9.5 - Math.abs(t.s - j)) * 12, 0)
+          if (UNDERFOOT.has(p.item)) {
+            let bad = near
+            for (let k = -4; k <= 4; k++) bad += this.costOf([q[0] + d[0] * k, q[1] + d[1] * k]) * 2 + onLine([q[0] + d[0] * k, q[1] + d[1] * k], this.path).d * 3
+            if (bad < least) (least = bad), (s = j), (lies = { at: q, turn: Math.atan2(-d[1], d[0]) + (this.costOf([q[0] + d[1], q[1] - d[0]]) + this.costOf([q[0] + d[1] * 1.6, q[1] - d[0] * 1.6]) > this.costOf([q[0] - d[1], q[1] + d[0]]) + this.costOf([q[0] - d[1] * 1.6, q[1] + d[0] * 1.6]) ? Math.PI : 0) })
+            continue
           }
-          return bad
-        }
-        if (p.place.kind !== 'gate') {
-          let best = Infinity
-          const from = s
-          const around = Array.from({ length: 49 }, (_, k) => from - 24 + k).filter((j) => j >= 9 && j <= this.length - 9)
-          const cost = around.map(fit)
-          around.forEach((j, k) => cost[k] < best && ((best = cost[k]), (s = j)))
-        }
-        const [q, a, b] = [this.point(s), this.point(s - 3), this.point(s + 3)]
-        const n = far(a, b) || 1
-        const dir: P2 = [(b[0] - a[0]) / n, (b[1] - a[1]) / n]
-        // away from the road, unless the place itself is clearly on the other side
-        const road = nearestStreet(q, land.streets)
-        const left = (o: P2) => Math.sign(-dir[1] * (o[0] - q[0]) + dir[0] * (o[1] - q[1])) || 1
-        let side = road && road.d < road.street.half + 4 ? -left(road.at) : left(spot)
-        const spotAt = (k: number, off: number): P2 => [q[0] - dir[1] * k * off, q[1] + dir[0] * k * off]
-        const busy = (o: P2) => land.houses.some((h) => inside(o, h))
-        const crowded = (k: number) => [-2.3, 0, 2.3].flatMap((l) => [1, 2.4].map((off): P2 => [q[0] + dir[0] * l - dir[1] * k * off, q[1] + dir[1] * l + dir[0] * k * off])).reduce((c, o) => c + (busy(o) ? 3 : 0) + (wet(o) ? 2 : 0), 0)
-        if (crowded(side) > crowded(-side) + 2) side = -side
-        const last = p.place.kind === 'gate'
-        const beside = last && p.item !== 12 // only the gate itself is walked through; a fence stands along the way
-        if (beside) side = [1, -1].map((k) => ({ k, c: [0, 1.5, 3, 4.5].reduce((c, b) => c + [1.4, 2.6].filter((o) => busy([q[0] - dir[0] * b - dir[1] * k * o, q[1] - dir[1] * b + dir[0] * k * o])).length * 3 + (wet([q[0] - dir[0] * b - dir[1] * k * 1.6, q[1] - dir[1] * b + dir[0] * k * 1.6]) ? 2 : 0), 0) })).sort((x, y) => x.c - y.c)[0].k
-        at = beside ? [q[0] - dir[0] * 1.6 - dir[1] * side * 1.7, q[1] - dir[1] * 1.6 + dir[0] * side * 1.7] : last ? [q[0] + dir[0] * 0.6, q[1] + dir[1] * 0.6] : UNDERFOOT.has(p.item) ? q : spotAt(side, [2.4, 2.1, 1.8].find((o) => !busy(spotAt(side, o + 0.6))) ?? 1.7)
-        // its face, +z, looks at whoever comes along the walk
-        const from = this.point(s - (last ? 6 : 2.6))
-        turn = Math.atan2(from[0] - at[0], from[1] - at[1])
-        // where the pavement is narrow it turns its back to the wall, so that no part of it is inside the house
-        if (!last && !UNDERFOOT.has(p.item)) {
-          const flat = Math.atan2(q[0] - at[0], q[1] - at[1])
-          const open = Math.atan2(Math.sin(flat - turn), Math.cos(flat - turn))
-          const inWall = (o: P2, a: number) => [-2.5, -1.2, 0, 1.2, 2.5].filter((w) => blocked([o[0] + Math.cos(a) * w - Math.sin(a) * 1.1, o[1] - Math.sin(a) * w - Math.cos(a) * 1.1])).length
-          let least = Infinity
-          const [start, home] = [turn, at]
-          for (const k of [0, 0.25, 0.5, 0.75, 1]) for (const nearer of [0, 0.4, 0.8, 1.2, 1.6]) {
-            const o: P2 = [home[0] + Math.sin(flat) * nearer, home[1] + Math.cos(flat) * nearer]
-            const c = inWall(o, start + open * k) + k * 0.4 + nearer
-            if (c < least) (least = c), (turn = start + open * k), (at = o)
+          for (const side of [1, -1]) for (const off of [1.7, 2, 2.4, 2.9]) {
+            const o: P2 = [q[0] - d[1] * side * off, q[1] + d[0] * side * off]
+            let bad = near + (off - 1.7) * 1.5 + far(o, spot) * 0.06
+            for (const w of [-2.5, -1.7, -0.85, 0, 0.85, 1.7, 2.5]) for (const back of [-1, 0, 0.8]) bad += this.costOf([o[0] + d[0] * w - d[1] * side * back, o[1] + d[1] * w + d[0] * side * back])
+            if (this.gate && far(o, this.gate.at) < 5) bad += 25
+            if (bad >= least) continue
+            least = bad
+            s = j
+            // its face, +z, looks at the walk, and a little at whoever comes
+            const flat: P2 = [d[1] * side - d[0] * 0.22, -d[0] * side - d[1] * 0.22]
+            lies = { at: o, turn: Math.atan2(flat[0], flat[1]) }
           }
         }
-        if (beside) turn = Math.atan2(dir[1] * side - dir[0] * 0.55, -dir[0] * side - dir[1] * 0.55)
-        if (UNDERFOOT.has(p.item)) turn = Math.atan2(-dir[1], dir[0])
-        taken.push({ s, side })
+        at = lies.at
+        turn = lies.turn
+        taken.push({ s })
         this.sights.push([at, this.point(Math.max(0, s - 6))])
         this.stops.push({ key: p.key, s, n: i + 1 })
       } else {
         // off this walk: it stands at the edge of its own street, with room in front of it to look from
-        const busy = (o: P2) => land.houses.some((h) => inside(o, h))
+        const busy = (o: P2) => land.floor.at(o) === HOUSE
         const road = nearestStreet(at, land.streets)
         const to = road && road.d < 45 ? road.at : onLine(at, this.path).at
         const n = far(at, to) || 1
         const cars = (o: P2) => land.mid.some((c) => far(c, o) < 2.3)
-        const wet = (o: P2) => land.streets.some((r) => onLine(o, r.line).d < r.half)
+        const wet = (o: P2) => land.floor.at(o) === ROAD
         if (busy(at) || p.place.kind === 'site') {
           const k = Math.min(1, (road ? Math.max(0, road.d - road.street.half - 1.6) : 0) / n)
           at = [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k]
@@ -303,14 +364,27 @@ export class Walk {
       kit.group.position.set(at[0], 0.03, at[1])
       kit.group.rotation.y = turn
       this.scene.add(kit.group)
-      this.stands.push({ key: p.key, n: i + 1, s: onWay ? s : -1, at: new THREE.Vector3(at[0], 0, at[1]), kit, open: 0 })
+      kit.sound = (n, kind) => this.pluck(n, 0.07, kind)
+      this.stands.push({ key: p.key, item: p.item, n: i + 1, s: onWay ? s : -1, at: new THREE.Vector3(at[0], 0, at[1]), kit, open: 0, warm: 0, met: -1 })
     })
     this.stops.sort((a, b) => a.s - b.s)
+    for (const k of this.stands) if (k.s >= 0 && UNDERFOOT.has(k.item)) this.long.add(k.s)
+    // where to put a finger
+    const ring = new THREE.RingGeometry(0.1, 0.135, 32)
+    for (const stand of this.stands) for (const at of stand.kit.hot) {
+      const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, depthTest: false }))
+      m.position.set(...at)
+      if (at[1] < 0.2) m.rotation.x = -Math.PI / 2
+      m.renderOrder = 60
+      m.visible = false
+      m.raycast = () => {}
+      stand.kit.group.add(m)
+      this.hints.push({ stand, m })
+    }
   }
 
-  /** the other children: some on this walk, the rest on the walks of the neighbourhood, more of them where more homes lead */
-  /** the end of the way: two posts, and the school's name between them */
-  private gate(name: string) {
+  /** the end of the way where the school's grounds are not known: two posts, and its name between them */
+  private sign(name: string) {
     const k = new Kit()
     const wide = Math.min(4.6, Math.max(2.6, name.length * 0.19))
     for (const x of [-wide / 2, wide / 2]) k.box(0.13, 2.75, 0.13, C.dark, x, 0, 0)
@@ -322,24 +396,48 @@ export class Walk {
     k.group.rotation.y = Math.atan2(a[0] - q[0], a[1] - q[1])
     return k.group
   }
+  /** the other children: some on this walk, the rest on the walks of the neighbourhood, more of them where more homes lead */
   private crowd(answer: Answer, land: ReturnType<typeof survey>) {
     const gate = land.to(answer.gate)
     const lines = answer.walks.map((w) => ({ line: w.line.map(land.to), share: w.share })).filter((w) => w.share > 0.05 && w.line.length > 1)
     lines.sort((a, b) => b.share - a.share)
-    const ways = [this.path, this.path, this.path, this.path, ...lines.slice(0, 22).map(({ line }) => {
+    const ways = [this.path, this.path, this.path, this.path, ...lines.slice(0, 9).map(({ line }) => {
       const on = far(line[0], gate) < far(line[line.length - 1], gate) ? [...line].reverse() : line
-      return pavement(on, land.streets, land.houses, land.zebras)
+      const from = land.floor.nearest(on[0], [PAVED, ZEBRA], 25)
+      if (!from) return []
+      const g = this.gate
+      if (!g) return squared(even(wayThrough(land.floor, on, from, on[on.length - 1]), 1), land.floor, land.crossings)
+      return even([...squared(wayThrough(land.floor, on, from, [g.at[0] - g.into[0] * 1.4, g.at[1] - g.into[1] * 1.4]), land.floor, land.crossings), g.at, [g.at[0] + g.into[0] * g.deep, g.at[1] + g.into[1] * g.deep]], 1)
     })].filter((l) => l.length > 14)
+    ways.push(...this.playground())
     ways.forEach((line, i) => {
       const f = walks(figure(C.child, 1.08 + ((i * 7) % 5) * 0.07, true, i))
       f.group.visible = false
       this.scene.add(f.group)
-      this.others.push({ f, line, s: ((i * 37) % 97) / 97 * (line.length - 3), pace: 1 + ((i * 3) % 5) * 0.12, aside: i < 4 ? (i % 2 ? 0.75 : -0.75) : 0.3 })
+      const over = overs(line, land.floor, land.crossings)
+      let s = ((i * 37) % 97) / 97 * (line.length - 3)
+      if (over.some((o) => s > o.a - 1 && s < o.b)) s = 0
+      this.others.push({ f, line, over, s, pace: 1 + ((i * 3) % 5) * 0.12, aside: i < 4 ? (i % 2 ? 0.75 : -0.75) : 0.3 })
     })
+  }
+  /** the ones already in the yard: each runs its own round, where the yard is free */
+  private playground() {
+    const { school: s, floor } = this.land
+    if (!s || !this.gate) return []
+    const out: P2[][] = []
+    const [g, r] = [this.gate, (n: number) => (Math.abs(Math.sin(n * 91.7 + 3.1)) * 9301) % 1]
+    for (let i = 0; i < 260 && out.length < 11; i++) {
+      const [far1, side, size] = [5 + r(i) * 26, (r(i + 0.3) - 0.5) * 44, 2.2 + r(i + 0.6) * 4]
+      const c: P2 = [g.at[0] + g.into[0] * far1 + g.along[0] * side, g.at[1] + g.into[1] * far1 + g.along[1] * side]
+      const ring = Array.from({ length: 49 }, (_, k): P2 => [c[0] + Math.cos((k / 48) * Math.PI * 6) * size, c[1] + Math.sin((k / 48) * Math.PI * 6) * size * 0.7])
+      if (ring.every((p) => floor.at(p) === SCHOOL) && out.every((o) => far(o[0], ring[0]) > 3)) out.push(even(ring, 1))
+    }
+    return out
   }
   private move(dt: number, here: P2) {
     for (const o of this.others) {
-      if (!this.calm) o.s = (o.s + o.pace * dt) % (o.line.length - 2)
+      const was = o.s
+      if (!this.calm) o.s = this.life.cross(o.line, o.s, o.pace * dt, o.over, this.clock) % (o.line.length - 2)
       const i = Math.floor(o.s)
       const [a, b] = [o.line[i], o.line[i + 1]]
       const n = far(a, b) || 1
@@ -348,13 +446,19 @@ export class Walk {
       const d = Math.hypot(x - here[0], z - here[1])
       const size = grown(Math.min(o.s, o.line.length - 2 - o.s))
       // never in her face
-      o.f.group.visible = this.ready && d < 110 && size > 0.05 && (d > 2.4 || this.eyes === 'above')
+      o.f.group.visible = this.ready && d < 110 && size > 0.05 && (d > (this.eyes === 'above' ? 0 : this.eyes === 'along' ? 0.75 : 3.4)) && (this.eyes !== 'along' || Math.hypot(x - this.camera.position.x, z - this.camera.position.z) > 1.5)
       if (!o.f.group.visible) continue
       o.f.group.position.set(x, 0.03, z)
       o.f.group.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1])
       o.f.group.scale.setScalar((size * 1.2) / 1.11)
-      o.f.stride(o.s * 3.4, 0.6)
+      o.f.stride(o.s * 3.4, o.s === was ? 0 : 0.6)
     }
+  }
+
+  /** the walk from above, for the small map: metres, x to the east and z to the south */
+  get atlas() {
+    const { road, school: s, houses } = this.land
+    return { path: this.path, road, school: s?.ring ?? null, houses: houses.filter((h) => h.some((p) => onLine(p, this.path).d < 60)), ours: houses.filter((_, i) => this.land.ours[i]), stops: this.stops.map((k) => ({ ...k, at: this.point(k.s) })), over: this.over.filter((o) => o.on).map((o) => ({ from: this.point(o.a), to: this.point(o.b), lit: o.on!.lit })) }
   }
 
   // ---- what the page asks for
@@ -384,26 +488,75 @@ export class Walk {
     this.visit = null
     this.playing = false
     this.ended = false
-    this.goal = Math.min(this.length, Math.max(0, (this.goal ?? this.s) + by))
+    let to = Math.min(this.length, Math.max(0, (this.goal ?? this.s) + by))
+    // her own steps, too, stop at the kerb until it is her turn
+    const o = by > 0 ? this.over.find((x) => !this.begun.has(x) && x.a >= this.s - 0.1 && x.a < to) : undefined
+    if (o) this.s > o.a - 0.3 && this.may(o) ? (this.begun.add(o), (to = Math.max(to, o.b))) : (to = o.a)
+    this.goal = to
   }
   turn(dx: number, dy: number) {
     this.look.yaw += dx
     this.look.pitch = Math.min(0.9, Math.max(-0.7, this.look.pitch + dy))
   }
   see(eyes: Eyes) {
+    // she steps back or forward with the eyes, and stays at the installation she stands at
+    const at = this.stops.find((k) => Math.abs(this.s - this.before(k.s)) < 0.6)
     this.eyes = eyes
+    if (at && eyes !== 'above') this.goal = this.before(at.s)
     this.look = { yaw: 0, pitch: 0 }
+  }
+  /** one second a second, or three */
+  fast(on: boolean) {
+    this.rate = on ? 3 : 1
+  }
+  /** the installation under a finger, if there is one near enough to touch */
+  private under(x: number, y: number) {
+    const box = this.three.domElement.getBoundingClientRect()
+    const ray = new THREE.Raycaster(undefined, undefined, 0.1, this.eyes === 'above' || this.ended ? 200 : 16)
+    ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera)
+    if (!this.ready || this.planTo < 1) return null
+    let best: { stand: Stand; at: THREE.Vector3; d: number } | null = null
+    for (const stand of this.stands) {
+      if (!stand.kit.group.visible) continue
+      const meshes: THREE.Object3D[] = []
+      stand.kit.group.traverseVisible((o) => o instanceof THREE.Mesh && meshes.push(o))
+      const hit = ray.intersectObjects(meshes, false)[0]
+      if (hit && (!best || hit.distance < best.d)) best = { stand, at: stand.kit.group.worldToLocal(hit.point.clone()), d: hit.distance }
+    }
+    return best
+  }
+  over3d(x: number, y: number) {
+    return !!this.under(x, y)
+  }
+  /** a finger on the street: the installation it meets answers */
+  tap(x: number, y: number) {
+    const u = this.under(x, y)
+    if (!u) return false
+    if (!this.muted) (this.audio ??= new AudioContext()), void this.audio.resume()
+    u.stand.kit.touch(u.at)
+    u.stand.warm = this.clock + 14
+    this.touched = u.stand.key
+    // whoever plays is not hurried on
+    if (this.rested > 0) this.rested = Math.max(this.rested, 6)
+    return true
   }
   /** the street with the plan, or as it is today */
   today(on: boolean) {
     this.planTo = on ? 0 : 1
   }
+  private muted = false
+  get hushed() {
+    return this.muted
+  }
   sound(on: boolean) {
+    this.muted = !on
+    this.birds = on
     if (on) {
       this.audio ??= new AudioContext()
       void this.audio.resume()
     } else void this.audio?.suspend()
   }
+  private birds = false
   skip() {
     if (!this.ready) this.arrive()
   }
@@ -413,6 +566,7 @@ export class Walk {
     this.goal = null
     this.ended = false
     this.passed.clear()
+    this.begun.clear()
   }
   get ready() {
     return this.intro >= 1
@@ -427,6 +581,7 @@ export class Walk {
       if (o instanceof THREE.InstancedMesh) o.dispose()
       for (const x of m.material ? [m.material].flat() : []) (x as THREE.MeshLambertMaterial).map?.dispose(), x.dispose()
     })
+    this.cast.dispose()
     this.sun.dispose()
     this.darken()
     this.three.dispose()
@@ -434,7 +589,18 @@ export class Walk {
     this.three.domElement.remove()
   }
 
-  private before = (s: number) => (s >= this.length ? this.length - 5.5 : Math.max(0, s - (this.camera.aspect < 0.75 ? 6.4 : 4.6)))
+  /** how far before an installation she stops: seen from behind her, she stands right at it */
+  private get gap() {
+    return this.eyes === 'along' ? 2 : this.camera.aspect < 0.75 ? 6.4 : 4.6
+  }
+  /** the ones that lie along the pavement are played by somebody else first: she waits before them */
+  private long = new Set<number>()
+  private before = (s: number) => {
+    const at = Math.max(0, s - this.gap - (this.eyes === 'along' && this.long.has(s) ? 3.2 : 0))
+    // nobody stops on the road to look at something: she goes on to the pavement, or waits before it
+    const o = this.over.find((x) => at > x.a && at < x.b)
+    return !o ? at : o.b + 0.4 <= s + 0.6 ? o.b + 0.4 : Math.max(0, o.a - 0.5)
+  }
   private arrive() {
     this.intro = 1
     rise.value = 1
@@ -462,20 +628,37 @@ export class Walk {
       o.stop(at + 0.12)
     }
   }
-  private pluck(n: number, loud = 0.05) {
+  private pluck(n: number, loud = 0.05, kind: 'bell' | 'drum' = 'bell') {
     const a = this.audio
     if (!a || a.state !== 'running') return
     const [o, g] = [a.createOscillator(), a.createGain()]
-    o.type = 'triangle'
-    o.frequency.value = 392 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12)
-    g.gain.setValueAtTime(loud, a.currentTime)
-    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.9)
+    const drum = kind === 'drum'
+    const long = drum ? 0.34 : 0.9
+    const high = (drum ? 98 : 392) * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][((n % 8) + 8) % 8] / 12)
+    o.type = drum ? 'sine' : 'triangle'
+    o.frequency.setValueAtTime(drum ? high * 2.2 : high, a.currentTime)
+    if (drum) o.frequency.exponentialRampToValueAtTime(high, a.currentTime + 0.07)
+    g.gain.setValueAtTime(drum ? loud * 4 : loud, a.currentTime)
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + long)
     o.connect(g).connect(a.destination)
     o.start()
     o.stop(a.currentTime + 0.95)
   }
 
+  /** is it her turn to go down to this road */
+  private may(o: Over) {
+    if (o.on?.lit) return this.law.walk(o.on, this.clock).go
+    const mid = this.point((o.a + o.b) / 2)
+    return this.kerbed > 2.2 && this.life.clear(mid, (o.b - o.a) / 2)
+  }
   private advance(dt: number) {
+    // at the kerb, and on the road
+    const o = this.over.find((x) => !this.begun.has(x) && Math.abs(x.a - this.s) < 0.3) ?? null
+    this.kerbed = o && o === this.held ? this.kerbed + dt : 0
+    this.held = o
+    if (o?.on && !o.on.lit) this.life.claim(o.on.id)
+    const on = this.over.find((x) => this.s >= x.a - 0.05 && this.s < x.b && this.begun.has(x))
+    if (on?.on) this.life.claim(on.on.id)
     const next = this.stops.find((k) => !this.passed.has(k.key) && this.before(k.s) >= this.s - 0.2)
     if (this.goal !== null) {
       const d = this.goal - this.s
@@ -483,6 +666,8 @@ export class Walk {
       if (Math.abs(this.goal - this.s) < 0.02) this.goal = null
       // the ones behind stay met, the ones ahead are new again
       for (const k of this.stops) this.before(k.s) <= this.s + 0.3 ? this.passed.add(k.key) : this.passed.delete(k.key)
+      for (const x of this.over) if (x.b < this.s) this.begun.add(x)
+      else if (x.a > this.s + 0.3) this.begun.delete(x)
       return
     }
     if (!this.playing) return void (this.pace = 0)
@@ -497,10 +682,16 @@ export class Walk {
       this.rested = REST
       return
     }
-    const want = Math.min(PACE, room < 9 ? Math.max(SLOW, room * 0.75) : PACE)
+    if (o) {
+      if (!this.may(o)) return void (this.pace = 0)
+      this.begun.add(o)
+    }
+    const road = this.over.find((x) => !this.begun.has(x) && x.a > this.s)
+    const kerb = road ? road.a - this.s : Infinity
+    const want = Math.min(on ? STRIDE : PACE, Math.max(SLOW, room * 0.75), Math.max(0.7, kerb * 0.8))
     this.pace += (want - this.pace) * settle(2.6, dt)
-    this.s = Math.min(this.length - 5.5, this.s + this.pace * dt, next ? this.before(next.s) : Infinity)
-    if (this.s >= this.length - 5.55 && (!next || this.passed.has(next.key))) {
+    this.s = Math.min(this.length, this.s + this.pace * dt, next && room > 0 ? this.before(next.s) : Infinity, road ? road.a : Infinity)
+    if (this.s >= this.length - 0.05 && (!next || this.passed.has(next.key))) {
       this.playing = false
       this.ended = true
     }
@@ -510,19 +701,20 @@ export class Walk {
     this.frame = requestAnimationFrame(this.tick)
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000))
     this.last = now
-    this.clock += dt
+    const sim = dt * (this.ready ? this.rate : 1)
+    this.clock += sim
     const was = this.s
     if (!this.ready) {
-      this.intro = Math.min(1, this.intro + dt / 7.2)
-      rise.value = Math.min(1, Math.max(0, (this.intro - 0.1) / 0.45))
+      this.intro = Math.min(1, this.intro + dt / 9)
+      rise.value = Math.min(1, Math.max(0, (this.intro - 0.02) / 0.3))
       if (this.ready) {
         this.arrive()
         this.playing = true
       }
-    } else this.advance(dt)
+    } else this.advance(sim)
     const moved = Math.abs(this.s - was)
     this.walked += moved
-    this.sun.shadow.intensity += ((rise.value >= 1 ? 0.62 : 0) - this.sun.shadow.intensity) * settle(2.5, dt)
+    this.sun.shadow.intensity += ((rise.value >= 1 ? 0.92 : 0) - this.sun.shadow.intensity) * settle(2.5, dt)
     if (rise.value >= 1 && this.sun.shadow.intensity < 0.02) this.three.shadowMap.needsUpdate = true
 
     // the girl
@@ -531,15 +723,21 @@ export class Walk {
     const ahead = this.point(this.s + 1.2)
     const back = this.point(this.s - 1.2)
     const heading = Math.atan2(ahead[0] - back[0], ahead[1] - back[1])
-    this.girl.group.position.set(here[0], 0.03 + (moved ? Math.abs(Math.sin(this.walked * 2.4)) * 0.04 : 0), here[1])
-    this.girl.group.rotation.y = heading
-    this.girl.stride(this.walked * 2.4, moved || !this.ready ? 0.65 : 0)
-    if (!this.ready) this.girl.stride(this.clock * 6, 0)
+    this.girl.group.position.set(here[0], 0.03, here[1])
+    // standing at an installation, she turns to it
+    const met = !moved && this.ready && !this.held ? this.stands.find((k) => k.s >= 0 && Math.abs(this.before(k.s) - this.s) < 0.7 && !UNDERFOOT.has(k.item)) : undefined
+    const to = met && this.plan > 0.5 ? Math.atan2(met.at.x - here[0], met.at.z - here[1]) : heading
+    this.facing ??= to
+    this.facing += Math.atan2(Math.sin(to - this.facing), Math.cos(to - this.facing)) * settle(6, dt)
+    this.girl.group.rotation.y = this.facing
+    this.girl.stride(this.walked * 2.4, moved ? 0.65 : 0)
+    if (this.playing && this.held && !this.held.on?.lit) this.girl.look(this.looks)
 
     breeze.value = this.calm ? 0 : this.clock
-    this.move(dt, seat)
-    if (this.audio?.state === 'running' && this.clock > this.song) this.chirp()
-    this.life.tick(dt, this.clock, seat, this.camera.position, rise.value >= 1, this.calm)
+    this.flutter(breeze.value)
+    this.move(sim, seat)
+    if (this.birds && this.audio?.state === 'running' && this.clock > this.song) this.chirp()
+    this.life.tick(sim, this.clock, seat, this.camera.position, rise.value >= 1, this.calm)
 
     // the installations open like a page as she comes, and fold when the street is shown as it is today
     this.plan += (this.planTo - this.plan) * settle(5, dt)
@@ -554,40 +752,76 @@ export class Walk {
       const size = Math.max(0.0001, pop * this.plan)
       k.kit.group.visible = size > 0.01
       k.kit.group.scale.set(size > 0.3 ? 1 : size / 0.3, size, size > 0.3 ? 1 : size / 0.3)
-      if (k.kit.group.visible && d < 70 && !this.calm) {
-        const close = Math.max(0, Math.min(1, (16 - d) / 9))
-        for (const f of k.kit.ticks) f(this.clock, close)
-      }
-      if (this.plan > 0.5 && UNDERFOOT.has(this.itemOf(k)) && d < 5 && moved) {
-        const tile = Math.floor(this.walked)
-        if (tile !== this.notes) this.pluck((this.notes = tile), 0.09)
+      if (k.kit.group.visible && d < 70 && (!this.calm || k.warm > this.clock || k.met < 0)) {
+        const by = this.over.find((o) => o.on?.lit && Math.abs(o.a - k.s) < 9)
+        k.kit.light = k.s >= 0 && by ? this.law.walk(by.on!, this.clock) : null
+        k.kit.run(this.clock, this.calm && k.warm < this.clock ? 0 : Math.max(k.warm > this.clock ? 1 : 0, Math.min(1, (16 - d) / 9)))
+        if (this.calm) k.met = 0
+        // what answers whoever walks by, answers her
+        if (d < 9 && moved) {
+          const p = k.kit.group.worldToLocal(new THREE.Vector3(here[0], 0, here[1]))
+          if (Math.abs(p.z) < 3.4) for (const f of k.kit.onPass) f(p.x)
+        }
       }
     }
     if (changed || Math.abs(this.planTo - this.plan) > 0.01) this.three.shadowMap.needsUpdate = true
 
+    for (const { stand, m } of this.hints) {
+      const d = Math.hypot(stand.at.x - seat[0], stand.at.z - seat[1])
+      m.visible = this.ready && stand.key !== this.touched && d < 7.5 && this.planTo === 1 && this.eyes !== 'above' && !this.ended
+      if (!m.visible) continue
+      const p = this.calm ? 0.4 : (this.clock * 0.8 + m.id * 0.37) % 1
+      m.scale.setScalar(0.6 + p * 0.9)
+      m.material.opacity = 1 - p
+    }
     this.shoot(dt, here, heading)
     this.ribbon.material.uniforms.s.value = this.s
     this.ribbon.material.uniforms.t.value = this.calm ? 0 : this.clock
+    this.sky.tick(breeze.value, this.camera.position)
+    this.cast.seen(this.camera.position, this.small)
     this.three.render(this.scene, this.camera)
     this.tell()
   }
-  private kinds = new Map<string, number>()
-  private itemOf(k: Stand) {
-    if (!this.kinds.has(k.key)) this.kinds.set(k.key, Number(k.key.split(':').pop()))
-    return this.kinds.get(k.key)!
+  private asides = new Map<string, number>()
+  /** how far around her the watcher goes at an installation: to where no trunk, pole or house is in between */
+  private aside(k: Stand, here: P2, heading: number, away: number, r: number) {
+    const known = this.asides.get(k.key)
+    if (known !== undefined) return known
+    const side = Math.sign((k.at.x - here[0]) * Math.cos(heading) - (k.at.z - here[1]) * Math.sin(heading)) || 1
+    const [q, turn] = [this.point(this.before(k.s)), away]
+    const bad = (a: number) => {
+      const eye: P2 = [q[0] + Math.sin(turn + a) * r, q[1] + Math.cos(turn + a) * r]
+      const sees = [q, [k.at.x, k.at.z] as P2].flatMap((t) => this.solid.filter((o) => onLine(o, [eye, t]).d < 0.55 && far(o, [k.at.x, k.at.z]) > 0.8))
+      const bars = this.fence.some((o) => onLine(o, [eye, q]).d < 0.55)
+      return sees.length * 2 + (bars ? 7 : 0) + (this.land.blocks.busy(eye) ? 9 : 0) + Math.abs(a - side * 0.42)
+    }
+    const best = [0.42, 0.7, 0.2, 0, -0.25, -0.5, 1].map((a) => a * side).reduce((b, a) => (bad(a) < bad(b) ? a : b))
+    this.asides.set(k.key, best)
+    return best
   }
-
+  /** where there is no light she looks to one side, to the other, and again */
+  private get looks() {
+    return this.playing && !this.calm && this.held && !this.held.on?.lit ? Math.sin(Math.min(1, this.kerbed / 2.2) * Math.PI * 2) * 0.95 : 0
+  }
   private shoot(dt: number, here: P2, heading: number) {
     const dir = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading))
     const eye = new THREE.Vector3(here[0], 0, here[1])
     const aim = new THREE.Vector3()
-    const near = this.stands.filter((k) => k.s >= 0).reduce<Stand | null>((b, k) => (Math.abs(k.s - this.s - 4.6) < Math.abs((b?.s ?? 1e9) - this.s - 4.6) ? k : b), null)
+    const near = this.stands.filter((k) => k.s >= 0).reduce<Stand | null>((b, k) => (Math.abs(k.s - this.s - this.gap) < Math.abs((b?.s ?? 1e9) - this.s - this.gap) ? k : b), null)
     if (this.eyes === 'above' || (this.ended && !this.visit && this.goal === null)) {
       const tall = this.host.clientWidth < this.host.clientHeight ? 1.35 : 1
       const spin = heading + this.look.yaw + (this.ended && !this.calm ? Math.sin(this.clock * 0.16) * 0.5 : 0)
       const out = this.ended ? 20 : 19
       eye.add(new THREE.Vector3(-Math.sin(spin) * out * tall, (this.ended ? 44 : 33) * tall * (1 + this.look.pitch * 0.6), -Math.cos(spin) * out * tall))
       aim.set(here[0], 0, here[1]).addScaledVector(dir, 5)
+      if (this.ended && !this.visit) {
+        // the school itself, from above its street
+        const g = this.gate
+        const a = (g ? Math.atan2(-g.into[0], -g.into[1]) : heading + Math.PI) + 0.45 + this.look.yaw + (this.calm ? 0 : Math.sin(this.clock * 0.13) * 0.35)
+        const r = this.wide * 1.15 * tall
+        eye.set(this.heart.x + Math.sin(a) * r, this.wide * 0.8 * tall * (1 + this.look.pitch * 0.6), this.heart.z + Math.cos(a) * r)
+        aim.copy(this.heart)
+      }
       if (this.visit) {
         const by = this.visit.at.clone().sub(new THREE.Vector3(here[0], 0, here[1]))
         eye.add(by)
@@ -599,6 +833,25 @@ export class Walk {
       const out = Math.max(2.4, 5 - Math.max(0, this.look.pitch) * 2)
       eye.set(v.at.x + Math.sin(a) * out, this.eyes === 'adult' ? EYE.adult : EYE.child, v.at.z + Math.cos(a) * out)
       aim.set(v.at.x, 1.05 + this.look.pitch, v.at.z)
+    } else if (this.eyes === 'along') {
+      // a few steps behind her, on the way she has just walked: nothing can stand there
+      const w = near && this.plan > 0.3 ? ease(Math.max(0, 1 - Math.abs(near.s - this.s - this.gap) / 4.5)) : 0
+      const tall = this.camera.aspect < 0.75 ? 1.25 : 1
+      const far1 = (3.1 + w * 0.9) * tall
+      const b = this.point(Math.max(0, this.s - far1))
+      const f = this.point(this.s + 6)
+      let away = Math.atan2(b[0] - here[0], b[1] - here[1])
+      if (far(b, here) < 1.2) away = heading + Math.PI
+      // at an installation, from the other side of it, so that she and it are both in the picture
+      if (near && w) {
+        away += this.aside(near, here, heading, away, far1) * w
+      }
+      away += this.look.yaw
+      eye.set(here[0] + Math.sin(away) * far1, 1.72 + w * 0.12 + Math.max(-1.2, Math.min(2.5, -this.look.pitch * 2.6)), here[1] + Math.cos(away) * far1)
+      const c: P2 = this.look.yaw ? [here[0] - Math.sin(away) * 6, here[1] - Math.cos(away) * 6] : f
+      aim.set(here[0], 1.0, here[1]).add(new THREE.Vector3(c[0] - here[0], 0.1, c[1] - here[1]).setLength(1.7))
+      if (near && w) aim.lerp(new THREE.Vector3(near.at.x, 0.95, near.at.z).lerp(new THREE.Vector3(here[0], 0.95, here[1]), 0.35), w * (this.look.yaw ? 0.4 : 0.9))
+      if (this.playing && !this.rested) (this.look.yaw *= 1 - settle(1.4, dt)), (this.look.pitch *= 1 - settle(1.4, dt))
     } else {
       const adult = this.eyes === 'adult'
       const step = this.pace > 0.3 && !this.calm ? Math.sin(this.walked * 2.4) * 0.018 : 0
@@ -609,32 +862,32 @@ export class Walk {
       aim.copy(eye).add(flat)
       aim.y = eye.y + 0.18
       if (near && this.plan > 0.3) {
-        const w = Math.max(0, 1 - Math.abs(near.s - this.s - 4.6) / 5)
+        const w = Math.max(0, 1 - Math.abs(near.s - this.s - this.gap) / 5)
         aim.lerp(new THREE.Vector3(near.at.x, 0.95, near.at.z), ease(w) * 0.82)
       }
       const v = aim.clone().sub(eye)
       const r = v.length()
-      const yaw = Math.atan2(v.x, v.z) + this.look.yaw
+      const yaw = Math.atan2(v.x, v.z) + this.look.yaw + this.looks
       const pitch = Math.max(-1.2, Math.min(1.2, Math.asin(v.y / r) + this.look.pitch))
       aim.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * r, eye.y + Math.sin(pitch) * r, eye.z + Math.cos(yaw) * Math.cos(pitch) * r)
       if (this.playing && !this.rested) (this.look.yaw *= 1 - settle(1.4, dt)), (this.look.pitch *= 1 - settle(1.4, dt))
     }
 
     if (!this.ready) {
-      // from the map, as it lies in the page, down to her back, and into her eyes
-      const R = 330
-      const high = (R * 1.25) / Math.tan((this.camera.fov / 2) * (Math.PI / 180)) / Math.min(1, this.camera.aspect)
-      const up = new THREE.Vector3(0, high * 0.8, high * 0.62)
+      // the school first, as its houses rise; then back over the roofs to where the way starts, down behind her, into her eyes
       const behind = (this.perch ??= this.free(here, heading))
-      const a = ease(Math.min(1, Math.max(0, (this.intro - 0.22) / 0.53)))
-      const b = ease(Math.min(1, Math.max(0, (this.intro - 0.8) / 0.2)))
-      // fast while high, gentle near the ground
-      const low = 1 - Math.pow(1 - a, 2.2)
-      this.eyeAt.lerpVectors(up, behind, low)
-      // the last stretch is straight down, between the houses
-      this.eyeAt.y = behind.y + (up.y - behind.y) * Math.pow(1 - a, 1.5)
+      const g = this.gate
+      const t0 = (g ? Math.atan2(-g.into[0], -g.into[1]) : 0) + 0.5
+      const tall = this.camera.aspect < 1 ? 1.5 : 1
+      const round = t0 + Math.min(this.intro, 0.5) * 1.1
+      const r = this.wide * 1.35 * tall
+      const over = new THREE.Vector3(this.heart.x + Math.sin(round) * r, this.wide * 1.05 * tall, this.heart.z + Math.cos(round) * r)
+      const a = ease(Math.min(1, Math.max(0, (this.intro - 0.42) / 0.42)))
+      const b = ease(Math.min(1, Math.max(0, (this.intro - 0.84) / 0.16)))
+      this.eyeAt.lerpVectors(over, behind, a)
+      this.eyeAt.y = over.y * Math.pow(1 - a, 1.4) + behind.y * (1 - Math.pow(1 - a, 1.4)) + Math.sin(Math.PI * a) * 26
       this.eyeAt.lerp(eye, b)
-      this.aimAt.lerpVectors(new THREE.Vector3(0, 0, 0), new THREE.Vector3(here[0], 1.1, here[1]).addScaledVector(dir, 3), ease(a)).lerp(aim, b)
+      this.aimAt.lerpVectors(this.heart.clone().setY(4), new THREE.Vector3(here[0], 1.1, here[1]).addScaledVector(dir, 3), ease(Math.min(1, a * 1.25))).lerp(aim, b)
     } else {
       const jump = this.goal !== null && Math.abs(this.goal - this.s) > 1
       const k = this.calm ? 1 : settle(this.eyes === 'above' || this.ended ? 2.2 : jump ? 12 : 9, dt)
@@ -671,8 +924,17 @@ export class Walk {
 
   private tell() {
     const at = this.stops.find((k) => Math.abs(this.s - this.before(k.s)) < 3.2)
-    if (this.visit) return this.send({ ready: true, s: Math.round(this.s), playing: false, stop: this.visit.key, ended: false })
-    this.send({ ready: this.ready, s: Math.round(this.s), playing: this.playing, stop: this.ready ? (at?.key ?? null) : null, ended: this.ended })
+    if (this.visit) return this.send({ kerb: null, touched: this.touched, ready: true, s: Math.round(this.s), playing: false, stop: this.visit.key, ended: false })
+    this.send({ kerb: this.kerb(), touched: this.touched, ready: this.ready, s: Math.round(this.s), playing: this.playing, stop: this.ready ? (at?.key ?? null) : null, ended: this.ended })
+  }
+  /** what the kerb says to whoever stands at it */
+  private kerb(): Kerb | null {
+    if (!this.ready || this.visit || this.ended) return null
+    const on = this.over.find((o) => o.on?.lit && this.begun.has(o) && this.s >= o.a - 0.05 && this.s < o.b - 1)
+    if (on) return 'green'
+    const o = this.over.find((x) => !this.begun.has(x) && x.a >= this.s - 0.3 && x.a - this.s < 2.5)
+    if (!o) return null
+    return o.on ? (o.on.lit ? (this.law.walk(o.on, this.clock).go ? 'green' : 'red') : 'look') : o.b - o.a > 5 ? 'bare' : null
   }
   private send(said: Said) {
     const key = JSON.stringify(said)

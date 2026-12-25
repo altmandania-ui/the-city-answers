@@ -17,6 +17,7 @@ SCHOOLS, BUILDINGS, BLOCKS, STREETS, SITES, BUSINESSES, TREES, GREEN, PLAYGROUND
 # what stands on the pavements (app/street.py)
 POLES, HYDRANTS, STOPS, BIKES, RECYCLING, BOARDS, SIGNALS, TOILETS, WATER, SCULPTURES, MONUMENTS = 543, 673, 956, 835, 787, 841, 547, 662, 994, 606, 436
 MOTOS, SCOOTERS, FITNESS, CATS, NESTS, SHELTERS, PHONES, NUMBERS, BIKEWAYS = 951, 860, 834, 800, 685, 592, 916, 527, 577
+PLOTS = 837  # every plot of land and what it is for (app/lots.py)
 ASSIGNED, LOADING = 987, 450  # the addresses the city assigns to each elementary school; the marked loading bays
 BIG_CANOPY_M2 = 200  # a big, old tree or a group of them (the site's own rule, src/web/assets.ts)
 
@@ -55,12 +56,13 @@ FIELDS: dict[int, tuple[str, ...]] = {
     PHONES: ("address",),
     NUMBERS: ("ms_bayit",),
     BIKEWAYS: ("width", "direction", "bitzua", "miflas"),
+    PLOTS: ("t_yeud_rashi", "t_yeud_karka"),
     CANOPIES: ("Shape_Area",),  # the layer holds shapes only; the area is asked for so the city can do the filtering
 }
 # Layers that are not asked for whole. The canopies of one frame are about 1,900 shapes and 8 MB; the big ones, with their
 # outlines thinned to 2 m, are about 90 shapes and 50 KB.
 WHERE: dict[int, str] = {CANOPIES: f"Shape_Area>={BIG_CANOPY_M2}"}
-THINNED: dict[int, dict[str, str]] = {CANOPIES: {"maxAllowableOffset": "2", "geometryPrecision": "1"}}
+THINNED: dict[int, dict[str, str]] = {PLOTS: {"maxAllowableOffset": "0.15", "geometryPrecision": "2"}, CANOPIES: {"maxAllowableOffset": "2", "geometryPrecision": "1"}}
 # the same layer asked for another way: the tree crowns that are drawn in the walk are smaller ones too
 VARIANTS: dict[str, tuple[str, dict[str, str]]] = {"crowns": ("Shape_Area>=12", {"maxAllowableOffset": "1.5", "geometryPrecision": "1"})}
 LAYER_NAMES: dict[int, str] = {

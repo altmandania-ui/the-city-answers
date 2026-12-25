@@ -1,6 +1,6 @@
 // What things are made of. The scans of public/materials give the grain only; the colour stays the drawing's own flat colour.
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { skyLight } from './sky'
 
 /** a scan as a light, even grain around white, so that it can lie over any flat colour. White until it loads. */
 export function grain(file: string, much: number, size = 512) {
@@ -46,12 +46,12 @@ const SKIN: Record<Matter, Skin> = {
 let room: THREE.Texture | null = null
 let scans = new Map<string, THREE.Texture>()
 let made = new Map<string, THREE.MeshStandardMaterial>()
+/** the sky as light, for whatever shines */
+export const roomLight = () => room
 /** the light that metal, enamel and glass give back. One walk at a time. */
 export function lightRoom(three: THREE.WebGLRenderer) {
-  const maker = new THREE.PMREMGenerator(three)
-  const target = maker.fromScene(new RoomEnvironment(), 0.05)
+  const target = skyLight(three)
   room = target.texture
-  maker.dispose()
   return () => {
     target.dispose()
     for (const m of [...scans.values(), ...made.values()]) m.dispose()

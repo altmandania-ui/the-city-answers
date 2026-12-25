@@ -44,6 +44,8 @@ ALLOWED = {
     916: {"address"},
     527: {"ms_bayit"},
     577: {"width", "direction", "bitzua", "miflas"},
+    # what each plot of land is for
+    837: {"t_yeud_rashi", "t_yeud_karka"},
 }
 OF_THE_PLAN = {461, 513, 626, 387, 499, 925, 628, 551, 696, 460, 997, 574}
 

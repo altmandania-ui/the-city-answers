@@ -61,3 +61,9 @@ def test_through_the_api(api, sources):
     assert not [v for v in PRIVATE.values() if v in reply.text]
     for layer, params in sources.gis_requests():
         assert set(params["outFields"].split(",")) <= set(gis.FIELDS[layer])
+
+
+def test_every_crossing_is_told_and_a_city_light_lights_the_ones_beside_it():
+    osm = Osm([{"at": [1000, 1000], "signals": True}, {"at": [1008, 1000], "signals": False}, {"at": [1100, 1000], "signals": False}, {"at": [1200, 1000], "signals": False}, {"at": [9000, 1000], "signals": True}], [], [], [], [], [], 1.0)
+    s = street_of(layers(SIGNALS=[spot(1110, 1000)]), EMPTY, osm, F)
+    assert [c.lit for c in s.crossings] == [True, False, True, False]
