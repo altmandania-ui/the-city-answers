@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { catalogItems, isGateItem } from './catalogData'
 import { itemNote, itemSrc, placesOnMap } from './IsoCatalog'
 import { itemMaterials } from './itemMaterials'
+import { ItemStrip } from './ItemStrip'
 import { Swatch } from './Swatch'
 import { defaultChoice, OptionsChoices, OptionsDrawing, type Choice } from './DesignOptions'
 import { DetailSheet } from '../details/DetailSheet'
@@ -54,21 +55,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
 
   return (
     <section className="item-view" aria-labelledby="item-title">
-      <nav className="item-strip" aria-label="כל הפרטים">
-        <button type="button" className="item-strip-all" onClick={() => onOpen(null)}>
-          כל הפרטים
-        </button>
-        <ul>
-          {catalogItems.map((i) => (
-            <li key={i.n}>
-              <button type="button" aria-pressed={i.n === open} aria-label={`${i.n} ${i.name}`} title={i.name} onClick={() => pick(i.n)}>
-                <img src={itemSrc(i)} alt="" />
-                <span>{i.n}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <ItemStrip open={open} onOpen={(n) => (n === null ? onOpen(null) : pick(n))} />
 
       <div className="item-main">
         <div className="item-drawing">

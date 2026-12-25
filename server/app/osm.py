@@ -3,9 +3,15 @@ The request carries a generic User-Agent and nothing that names a person or a pr
 from __future__ import annotations
 
 import asyncio
+import gzip
+import hashlib
+import json
+import os
 import time
-from collections.abc import Sequence
+import zlib
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -13,7 +19,7 @@ from pyproj import Transformer
 from shapely.geometry import LineString, box
 
 from .gis import Envelope
-from .cache import WEEK
+from .cache import WEEK, Cached
 from .hub import Hub
 
 ENDPOINTS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
@@ -61,6 +67,16 @@ def query(envelope: Envelope, seconds: int = 25) -> str:
         f'way["barrier"~"^(fence|wall)$"]({area});'
         ");out geom;"
     )
+
+
+def to_grid(lon: float, lat: float) -> list[float]:
+    """degrees to grid metres"""
+    return _grid(lon, lat)
+
+
+def to_degrees(x: float, y: float) -> tuple[float, float]:
+    """grid metres to longitude and latitude"""
+    return _to_wgs.transform(x, y)
 
 
 def _grid(lon: float, lat: float) -> list[float]:
@@ -147,9 +163,26 @@ async def _first(hub: Hub, text: str) -> list[dict[str, Any]] | None:
     return answer
 
 
+def shelf(folder: Path, key: str) -> Path:
+    return folder / f"{hashlib.sha1(key.encode()).hexdigest()[:20]}.json.gz"
+
+
+def stored(key: str) -> Cached | None:
+    """The copy that travels with the server (OSM_DIR, written by app.stock), so that a server that has just woken up with an
+    empty disk does not depend on Overpass, which often refuses. Not used when OSM_DIR is not set."""
+    folder = os.environ.get("OSM_DIR")
+    if not folder:
+        return None
+    try:
+        data = json.loads(gzip.decompress(shelf(Path(folder), key).read_bytes()))
+        return Cached(data["value"], float(data["at"])) if data["key"] == key else None
+    except (OSError, EOFError, zlib.error, ValueError, KeyError, TypeError):
+        return None
+
+
 def _held(hub: Hub, key: str) -> Osm | None:
     """the cached copy, if it has the shape of one"""
-    held = hub.cache.get(key)
+    held = stored(key) or hub.cache.get(key)
     try:
         return Osm(**held.value, at=held.at) if held and all(isinstance(v, list) for v in held.value.values()) else None
     except (TypeError, AttributeError):
@@ -162,7 +195,7 @@ async def fetch_osm(hub: Hub, envelope: Envelope) -> Osm | None:
 
     async def pull() -> Osm | None:
         held = _held(hub, key)
-        if held and time.time() - held.at < WEEK:
+        if held and (time.time() - held.at < WEEK or os.environ.get("OSM_DIR")):
             return held
         if not hub.failed_lately(key):
             elements = await _first(hub, query(envelope))
@@ -171,6 +204,26 @@ async def fetch_osm(hub: Hub, envelope: Envelope) -> Osm | None:
                 return Osm(**entry.value, at=entry.at)
             hub.remember_failure(key)
         return held
+
+    return await hub.once(key, pull)
+
+
+async def ask_osm(hub: Hub, key: str, text: str, read: Callable[[list[dict[str, Any]]], Any], ttl: float) -> Any | None:
+    """any other question to Overpass, with the same manners: cached, one at a time, an old copy when it is down, None when there is none"""
+
+    async def pull() -> Any | None:
+        kept = await asyncio.to_thread(stored, key)
+        if kept:
+            return kept.value
+        held = hub.cache.get(key)
+        if held and held.fresh(ttl):
+            return held.value
+        if not hub.failed_lately(key):
+            elements = await _first(hub, text)
+            if elements is not None:
+                return hub.cache.put(key, read(elements)).value
+            hub.remember_failure(key)
+        return held.value if held else None
 
     return await hub.once(key, pull)
 

@@ -1,3 +1,11 @@
+// a tab that was open while the site was updated asks for files that are gone: it is loaded again, once
+addEventListener('vite:preloadError', (e) => {
+  if (Date.now() - Number(sessionStorage.getItem('reloaded') ?? 0) < 60000) return
+  e.preventDefault()
+  sessionStorage.setItem('reloaded', String(Date.now()))
+  location.reload()
+})
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'

@@ -1,13 +1,20 @@
 // "חיפוש בית ספר": type the name of any school in the city, and the page draws its surroundings and shows which catalog
 // items have a place there, and where. The rule is the catalog's own (a kind of place for every item); the places come
 // from the city's GIS and OpenStreetMap, through the server in server/.
-// Address: #find, #find/<school id>, #find/<school id>/<place id>.
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+// Address: #find, #find/<school id>, #find/<school id>/<place id>, #find/<school id>/plan?<what was asked> (a plan someone sent).
+import { Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SchoolPills, schools as knownSchools } from '../sheets/SchoolView'
-import { allSchools, heldPlan, planOf, search, typedWords, type Plan, type PlanPlace, type School, type Suggestion } from './api'
+import { Around, type Row } from './Around'
+import { ThinkPanel, useThinking } from './Think'
+import { allSchools, canThink, parkingOf, streetOf, type Parking, type Street, heldPlan, planOf, search, typedWords, type Plan, type PlanPlace, type School, type Suggestion } from './api'
 import { setFrom as leaveFor } from './back'
+import { child } from './child.json'
 import { FindMap, SignIcon, type Shown, type SignKind } from './FindMap'
 import './find.css'
+import './think.css'
+import '../walk/walk.css'
+
+const WalkView = lazy(() => import('../walk/WalkView'))
 
 const KIND_NAME: Record<PlanPlace['kind'], string> = {
   gate: 'שער בית הספר',
@@ -21,16 +28,21 @@ const KIND_NAME: Record<PlanPlace['kind'], string> = {
   lamp: 'עמוד תאורה',
   bollards: 'שורת עמודונים',
   fence: 'גדר',
+  turn: 'פנייה בדרך',
+  walk: 'מדרכה ישרה',
 }
 const FIRST = 3 // the places a row shows before "עוד"
 const DRAWINGS = 4 // the drawings a closed row shows
-const addressOf = (hash: string): { id: string | null; place: string | null } => {
+type Address = { id: string | null; place: string | null; link: string | null }
+const NOWHERE: Address = { id: null, place: null, link: null }
+const addressOf = (hash: string): Address => {
   const [first, second, third] = hash.replace(/^#/, '').split('/')
-  if (first !== 'find' || !second) return { id: null, place: null }
+  if (first !== 'find' || !second) return NOWHERE
   try {
-    return { id: decodeURIComponent(second), place: third ? decodeURIComponent(third) : null }
+    const link = third?.startsWith('plan?') ? decodeURIComponent(third.slice(5)) : null
+    return { id: decodeURIComponent(second), place: third && link === null ? decodeURIComponent(third) : null, link }
   } catch {
-    return { id: null, place: null } // a broken address opens the search
+    return NOWHERE // a broken address opens the search
   }
 }
 const hashOf = (id: string, place?: string) => `#find/${encodeURIComponent(id)}${place ? `/${encodeURIComponent(place)}` : ''}`
@@ -180,12 +192,24 @@ type Load = { state: 'wait' } | { state: 'ok'; plan: Plan } | { state: 'error' }
 type Held = { id: string | null; unit: string | null; all: boolean; row: string | null; used: string | null; side: number; page: number }
 let held: Held = { id: null, unit: null, all: false, row: null, used: null, side: 0, page: 0 }
 
+/** while the street is fetched */
+function Building() {
+  const box = useRef<HTMLDialogElement>(null)
+  useEffect(() => void (box.current?.open || box.current?.showModal()), [])
+  return (
+    <dialog className="wk-wait" ref={box} aria-label="הליכה לבית הספר" onCancel={(e) => (e.preventDefault(), history.back())}>
+      <p role="status">בונים את הרחוב</p>
+      <button type="button" className="pill" onClick={() => history.back()}>למפה</button>
+    </dialog>
+  )
+}
+
 export function FindSchool() {
-  const [{ id, place: placeId }, setAddress] = useState(() => addressOf(location.hash))
+  const [{ id, place: placeId, link }, setAddress] = useState(() => addressOf(location.hash))
   const follow = useCallback(() => {
     if (location.hash.startsWith('#find')) setAddress((was) => {
       const now = addressOf(location.hash)
-      return now.id === was.id && now.place === was.place ? was : now
+      return now.id === was.id && now.place === was.place && now.link === was.link ? was : now
     })
   }, [])
   useEffect(() => {
@@ -247,6 +271,28 @@ export function FindSchool() {
   /** the row a place was opened from; a place pressed on the map belongs to the first row that names it, or to its kind's */
   const placeUnit = place ? (units.find((u) => held.id === id && u.key === held.row && u.places.includes(place)) ?? units.find((u) => u.places.includes(place)) ?? units.find((u) => u.kind === place.kind)) : undefined
 
+  // the two ways to read a school: what is worth putting (the server thinks), and everything that could stand here
+  const [mode, setMode] = useState<'think' | 'around' | 'all'>(canThink ? 'think' : 'all')
+  const thinking = mode === 'think' && !!plan && !place
+  const t = useThinking(id, thinking, link)
+  const [aim, setAim] = useState<'gate' | 'home' | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [row, setRow] = useState<Row | null>(null) // the kind of place lit in "הסביבה"
+  useEffect(() => (setAim(null), setPicked(null), setRow(null)), [id, mode])
+  const aimed = (at: [number, number]) => {
+    t.set(aim === 'gate' ? { gate: at } : { home: at })
+    setAim(null)
+  }
+
+  // walking the plan: one step in the browser's history, so that Back returns to the map
+  const [walking, setWalking] = useState<{ at: string | null } | null>(null)
+  const way = t.answer?.trip ?? t.answer?.example ?? null
+  useEffect(() => {
+    const back = () => setWalking(null)
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [])
+  const walk = (at: string | null) => (history.pushState({ walk: true }, '', location.hash), setWalking({ at }))
   const page = useRef<HTMLElement>(null)
   const side = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -309,12 +355,15 @@ export function FindSchool() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('input')) return
-      if (placeId) closePlace()
+      if (aim) setAim(null)
+      else if (placeId) closePlace()
+      else if (picked) setPicked(null)
+      else if (row) setRow(null)
       else if (unit) setUnit(null)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [placeId, unit, closePlace])
+  }, [placeId, unit, closePlace, aim, picked, row])
 
   // one row is open at a time; the pressed one stays under the finger while another one closes above it
   const pressed = useRef<{ el: HTMLElement; top: number } | null>(null)
@@ -366,11 +415,52 @@ export function FindSchool() {
     // the ones in hand are drawn last, over the rest
     return out.map((m) => (m.place.id === hover?.place && !m.lit ? { ...m, small: false, lit: true } : m)).sort((a, b) => Number(!!a.lit) - Number(!!b.lit) || (b.n ?? 0) - (a.n ?? 0))
   }, [plan, units, unit, all, place, placeUnit, hover])
+  const thought = useMemo<Shown[]>(() => {
+    if (!t.answer) return []
+    const out: Shown[] = t.answer.picks.map((p, i) => ({ place: p.place, sign: p.place.kind, n: i + 1, lit: !picked || p.key === picked || p.place.id === hover?.place, small: !!picked && p.key !== picked, open: p.key === picked, unsure: p.place.kind === 'gate' && !p.place.known }))
+    if (!out.some((m) => m.place.kind === 'gate')) {
+      const gate = plan?.places.find((p) => p.kind === 'gate')
+      if (gate) out.unshift({ place: { ...gate, at: t.answer.gate, known: gate.known || !!t.ask.gate }, sign: 'gate', unsure: !gate.known && !t.ask.gate })
+    }
+    return out.sort((a, b) => Number(!!a.open) - Number(!!b.open) || (b.n ?? 0) - (a.n ?? 0))
+  }, [t.answer, t.ask.gate, picked, hover, plan])
+  const [parking, setParking] = useState<{ id: string; found: Parking | null } | null>(null)
+  useEffect(() => {
+    if (!id) return
+    let gone = false
+    parkingOf(id).then((found) => !gone && setParking({ id, found }))
+    return () => void (gone = true)
+  }, [id])
+  const cars = parking?.id === id ? parking.found : null
+  // what stands in the streets, for the walk: asked for as soon as there is a way to walk
+  const [real, setReal] = useState<{ id: string; found: Street | null } | null>(null)
+  const willWalk = !!t.answer
+  // the walk works without them too: after a few seconds it opens as it is
+  const [enough, setEnough] = useState(false)
+  const opening = !!walking
+  useEffect(() => {
+    if (!opening) return setEnough(false)
+    const timer = setTimeout(setEnough, 14000, true)
+    return () => clearTimeout(timer)
+  }, [opening])
+  useEffect(() => {
+    if (!id || !willWalk) return
+    let gone = false
+    streetOf(id).then((found) => !gone && setReal({ id, found }))
+    return () => void (gone = true)
+  }, [id, willWalk])
+  const about = mode === 'around' && !!plan && !place
+  const stands = useMemo<Shown[]>(() => (plan?.places ?? []).filter((p) => row !== 'cars' || p.kind === 'gate' || p.kind === 'crossing').map((p) => ({ place: p, sign: p.kind, lit: p.kind === row || p.kind === 'gate', small: p.kind !== row && p.kind !== 'gate', unsure: p.kind === 'gate' && !p.known })).sort((a, b) => Number(a.lit) - Number(b.lit)), [plan, row])
   const focus = useMemo(() => {
     if (!plan) return null
+    if (mode === 'around' && !place) return null
+    if (mode === 'think' && !place) {
+      const p = t.answer?.picks.find((x) => x.key === picked)?.place
+      return p ? [p.at, ...(p.line ?? [])] : (t.answer?.trip?.line ?? null)
+    }
     if (place) return [place.at, ...(place.line ?? [])]
     return units.find((x) => x.key === unit)?.places.map((p) => p.at) ?? null
-  }, [plan, units, unit, place])
+  }, [plan, units, unit, place, mode, t.answer, picked])
 
   const pick = (s: School) => (location.hash = hashOf(s.id))
   const known = school?.known ? knownSchools.find((k) => k.slug === school.known) : undefined
@@ -380,7 +470,19 @@ export function FindSchool() {
 
   return (
     <main className={`stage sch-page fs-page${id ? '' : ' is-search'}`} ref={page}>
-      <FindMap plan={plan} name={school?.name ?? ''} marks={marks} dim={!!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => !narrow && setHover(pid ? { place: pid } : null)} />
+      <FindMap plan={plan} name={school?.name ?? ''} marks={thinking ? thought : about ? stands : marks} cars={(about && row === 'cars') || (thinking && picked) ? cars?.cars : null} walks={thinking ? t.answer?.walks : undefined} trip={thinking ? t.answer?.trip?.line : null} home={thinking ? t.ask.home : null} aim={thinking ? aim : null} onAim={aimed} dim={thinking || about || !!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => thinking ? setPicked((was) => { const k = t.answer?.picks.find((p) => p.place.id === pid)?.key ?? null; return k === was ? null : k }) : openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => !narrow && setHover(pid ? { place: pid } : null)}>
+        {thinking && way && way.metres > 40 && !aim && (
+          <button type="button" className="wk-go" onClick={() => walk(null)}>
+            <svg viewBox="1100 742 44 138" aria-hidden="true" dangerouslySetInnerHTML={{ __html: child.svg }} />
+            {t.ask.home ? 'ללכת מהבית שלי' : 'ללכת לבית הספר'}
+          </button>
+        )}
+      </FindMap>
+      {walking && plan && t.answer && way && (
+        <Suspense fallback={<Building />}>
+          {real?.id !== id && !enough ? <Building /> : <WalkView plan={plan} answer={t.answer} trip={way} parking={cars} street={real?.id === id ? real.found : null} start={walking.at} onClose={() => history.back()} drawing={(it) => <Drawing key={it.item} item={it} />} inCatalog={inCatalog} toSheet={toSheet} />}
+        </Suspense>
+      )}
       <div className="sch-side fs-side" ref={side}>
         <p className="fs-live" role="status">{status}</p>
         <div className="fs-head">
@@ -389,7 +491,7 @@ export function FindSchool() {
           {id && school && <p className="sch-grey fs-where">{[address(school), school.stage].filter(Boolean).join(' · ')}</p>}
           {plan && !place && (
             <p className="sch-grey fs-scope">
-              {known ? (note('known-route') ?? note('known') ?? 'לבית הספר הזה יש מפת ידע מלאה, עם הדרך.') : 'לפי סוג מקום, עד 300 מ׳. לא לפי מסלול הליכה.'}
+              {mode === 'think' ? (known ? 'יש לבית הספר הזה גם מפת ידע.' : 'לפי הדרכים מהבתים לשער, עד 300 מ׳ מבית הספר.') : known ? (note('known-route') ?? note('known') ?? 'לבית הספר הזה יש מפת ידע מלאה, עם הדרך.') : 'לפי סוג מקום, עד 300 מ׳. לא לפי מסלול הליכה.'}
               {known && <> <a href={`#web/${known.slug}`}>למפת הידע</a></>}
             </p>
           )}
@@ -438,6 +540,17 @@ export function FindSchool() {
           ) : plan ? (
             <>
               {plan.school.elementary === false && <p className="sch-grey">הקטלוג נכתב לדרך של ילדים בבית ספר יסודי.</p>}
+              <div className="map-tabs ft-tabs" role="group" aria-label="איך לקרוא את הסביבה">
+                  {canThink && <button type="button" aria-pressed={mode === 'think'} onClick={() => setMode('think')}>מה כדאי לשים</button>}
+                  <button type="button" aria-pressed={mode === 'around'} onClick={() => setMode('around')}>הסביבה</button>
+                  <button type="button" aria-pressed={mode === 'all'} onClick={() => setMode('all')}>כל האפשרויות</button>
+                </div>
+              {mode === 'around' ? (
+                <Around plan={plan} parking={cars} row={row} setRow={setRow} />
+              ) : mode === 'think' ? (
+                <ThinkPanel id={plan.school.id} t={t} aim={aim} setAim={setAim} gateKnown={!!plan.places.find((p) => p.kind === 'gate')?.known} open={picked} setOpen={setPicked} onHover={(pid) => setHover(pid ? { place: pid } : null)} drawing={(it) => <Drawing key={it.item} item={it} />} labelOf={labelOf} inCatalog={inCatalog} toSheet={toSheet} stand={way ? walk : undefined} />
+              ) : (
+              <>
               <h2 className="fs-h fs-listhead">מה אפשר להציב כאן, ואיפה</h2>
               {units.length ? (
                 <ul className="fs-units">
@@ -506,6 +619,8 @@ export function FindSchool() {
                     ))}
                   </ul>
                 </details>
+              )}
+              </>
               )}
               <div className="fs-notes">
                 {plan.notes.filter((n) => !placed.includes(n.key)).map((n) => (

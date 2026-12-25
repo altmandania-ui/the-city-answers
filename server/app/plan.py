@@ -14,6 +14,9 @@ from .geometry import (REACH, RINGS, RADIUS, SQUASH, UNITS_PER_METRE, Frame, Nea
                        point_of, polygon_of)
 from .models import Base, Building, FrameOut, Green, Label, Note, Place, Plan, PlanSchool, SourceOut, StreetOut
 from .osm import Osm, fetch_osm
+from .think import Ground
+from .walk import ENOUGH_HOMES, Network, around, assigned_to, fetch_ways, homes_of
+from .parking import cars_at
 from .proposals import propose
 from .schools import ELEMENTARY, KNOWN_GATE, SchoolRecord
 
@@ -219,3 +222,25 @@ def build_plan(record: SchoolRecord, pulled: Pulled, schools: Sequence[SchoolRec
 async def plan_for(record: SchoolRecord, schools: Sequence[SchoolRecord], hub: Hub) -> Plan:
     pulled = await pull(hub, Frame(record.east, record.north))
     return await asyncio.to_thread(build_plan, record, pulled, schools)
+
+
+async def ground_for(record: SchoolRecord, schools: Sequence[SchoolRecord], hub: Hub) -> Ground | None:
+    """what the thinking stands on: the plan's places, the walking network and the homes. None when one of them did not load."""
+    frame = Frame(record.east, record.north)
+    area = around(frame)
+    pulled, ways, buildings, addresses, loading = await asyncio.gather(
+        pull(hub, frame), fetch_ways(hub, frame), gis.fetch_layer(hub, gis.BUILDINGS, area),
+        gis.fetch_layer(hub, gis.ASSIGNED, area, record.school.id), gis.fetch_layer(hub, gis.LOADING, frame.envelope))
+    if ways is None or not buildings.ok:
+        return None
+
+    def build() -> Ground:
+        points = assigned_to(addresses.features, record.school.id)
+        homes = homes_of(buildings.features, frame.school, points) if points else []
+        assigned = len(homes) >= ENOUGH_HOMES
+        if not assigned:
+            homes = homes_of(buildings.features, frame.school)
+        bays = [LineString(p) for f in loading.features for p in f["g"].get("paths") or [] if len(p) > 1]
+        return Ground(frame, build_plan(record, pulled, schools).places, Network(ways), homes, pl.Streets(pulled.layers[gis.STREETS].features), assigned, bays, (cars_at(record.school.id) or (0, []))[1])
+
+    return await asyncio.to_thread(build)

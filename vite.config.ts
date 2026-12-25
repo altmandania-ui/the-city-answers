@@ -32,8 +32,9 @@ const savePath = (): Plugin => ({
 
 // https://vite.dev/config/
 // On GitHub Pages the site lives at https://altmandania-ui.github.io/the-city-answers/
+// On Render the page and its server share one address, at its root: the Dockerfile builds with SITE_BASE=/
 // (`npm run dev` stays at the plain address; the build and `npm run preview` use the Pages one)
 export default defineConfig(({ command, isPreview }) => ({
-  base: command === 'build' || isPreview ? '/the-city-answers/' : '/',
+  base: command === 'build' || isPreview ? (process.env.SITE_BASE ?? '/the-city-answers/') : '/',
   plugins: [react(), savePath()],
 }))

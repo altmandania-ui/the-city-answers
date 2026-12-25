@@ -1,24 +1,15 @@
-# The backend of the "any school" page (server/), as a Render web service. Nothing here is deployed until someone
-# connects the repository to a Render account. Free plan, Frankfurt.
+# The whole project on Render, as one web service: the site and its server at one address (see Dockerfile).
+# Nothing is deployed until someone connects the repository to a Render account. Free plan, Frankfurt.
 services:
   - type: web
-    name: school-walk-planner
-    runtime: python
+    name: haeir-ona
+    runtime: docker
     region: frankfurt
     plan: free
-    rootDir: server
-    buildCommand: pip install uv && uv sync --frozen --no-dev
-    startCommand: uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
-    autoDeploy: false
+    autoDeployTrigger: commit
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.7"
-      # saved plans, if they are committed with the site (npm run plans): served before the live sources are asked
-      - key: PLANS_DIR
-        value: ../public/plans
+      # the plans saved with the site are served before the city's servers are asked
       - key: PLANS_MAX_AGE_DAYS
-        value: "90"
-      # more origins that may call the API, separated by commas (the site's own addresses are built in)
-      - key: ALLOWED_ORIGINS
-        value: ""
+        value: "365"

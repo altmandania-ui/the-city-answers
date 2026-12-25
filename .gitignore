@@ -35,3 +35,6 @@ server/.venv/
 server/.cache/
 __pycache__/
 .pytest_cache/
+
+# where cars park, found in the city's aerial photos: kept on this computer until the city says it may be published
+server/data/parking/

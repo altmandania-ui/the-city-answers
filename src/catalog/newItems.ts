@@ -2,8 +2,10 @@
 // "א7 · העמוד שמתופף בחזרה" (306:3365), "א8 · העמודונים שעונים לטפיחה" (306:3575),
 // "א9ג · הספסל שזוכר" (309:8216), "א14ב · הפרחים על הגדרות" (312:8442).
 // Every text is copied exactly from the sheet's text layers. The drawing is the sheet's "איור" block, exported as vector.
-// They keep their own numbers (207, 208, 209, 214) and their sheet code as the label: the code is NOT one of the map's
+// They are numbers 13–16 of the one catalog (`shown`), keep 207, 208, 209, 214 as their address and their sheet code beside the sources: the code is NOT one of the map's
 // route codes א1–א6, and they are not part of "שנים־עשר רגעים" (catalogData.ts) or of the board's answers (places.ts BOARD_ITEMS).
+
+import type { Art } from './MaterialArt'
 
 /** the sheet's six layers, as the site's layer ids */
 export const SHEET_LAYER: Record<string, string> = {
@@ -17,9 +19,13 @@ export const SHEET_LAYER: Record<string, string> = {
 
 export type NewItem = {
   n: number
+  /** the number it has in the catalog, after the twelve */
+  shown: number
   code: string
   name: string
   image: string
+  /** what it is made of, in the sheet's own words, and its close-up */
+  materials: [string, Art][]
   /** "היום ברחוב:" */
   today: string
   sentence: string
@@ -33,7 +39,7 @@ export type NewItem = {
   how: { head: string; text: string }[]
   not: string
   /** "למה דווקא זה" */
-  why: { big: string; text: string; source: string }[]
+  why: { /** a few words cut from the text */ label: string; big: string; text: string; source: string }[]
   /** the layers marked on the sheet (stated) */
   layers: string[]
   /** a layer the sheet does not mark, proposed with a reason */
@@ -57,6 +63,8 @@ const ideas = (...t: string[]) => Array.from({ length: t.length / 2 }, (_, i) =>
 export const newItems: NewItem[] = [
   {
     n: 207,
+    shown: 13,
+    materials: [['טבעת מתכת מחוררת', 'perforated'], ['טבעות אור', 'lightring'], ['עמוד תאורה אפור', 'greypole']],
     code: 'א7',
     name: 'העמוד שמתופף בחזרה',
     image: 'catalog/a7.svg',
@@ -85,8 +93,8 @@ export const newItems: NewItem[] = [
     ),
     not: 'לא עושה: אין מצלמה, אין מיקרופון, אין הקלטה. העמוד שותק עד שילד מקיש.',
     why: [
-      { big: 'תורות', text: 'בשיחה מנבאות את השפה של ילד. הקשה ותשובה הן תורות בלי מילים, והמבוגר יכול להצטרף.', source: 'Romeo et al., 2018' },
-      { big: '8 מ־14', text: 'מי שהלכו ברגל לבית הספר זכרו ששיחקו בדרך. מי שהוסעו באוטובוס: 1 מ־8.', source: 'השאלון שלנו, 27 משיבים, 2026' },
+      { big: 'תורות', label: 'הקשה ותשובה', text: 'בשיחה מנבאות את השפה של ילד. הקשה ותשובה הן תורות בלי מילים, והמבוגר יכול להצטרף.', source: 'Romeo et al., 2018' },
+      { big: '8 מ־14', label: 'ברגל', text: 'מי שהלכו ברגל לבית הספר זכרו ששיחקו בדרך. מי שהוסעו באוטובוס: 1 מ־8.', source: 'השאלון שלנו, 27 משיבים, 2026' },
     ],
     layers: ['orientation', 'play', 'community', 'voice'],
     proposed: [{ layer: 'sound', why: 'צליל ממגע בלבד' }],
@@ -95,6 +103,8 @@ export const newItems: NewItem[] = [
   },
   {
     n: 208,
+    shown: 14,
+    materials: [['כובע לד', 'lightcap'], ['עמודון', 'greypole']],
     code: 'א8',
     name: 'העמודונים שעונים לטפיחה',
     image: 'catalog/a8.svg',
@@ -128,8 +138,8 @@ export const newItems: NewItem[] = [
     ),
     not: 'לא עושה: אין מצלמה ואין שמות. העמודון לא זז ולא חוסם את המדרכה.',
     why: [
-      { big: '5.3', text: 'שעות ביום: כמה משחקים בקיר Sutu הפופולרי ביותר, לפי היצרן. אור שעונה למגע מחזיק ילדים.', source: 'Yalp, עלון מוצר' },
-      { big: 'תחרות', text: 'הייתה הקטגוריה הנפוצה במשחקים שזכרו המשיבים מהדרך: 9 מתוך 24 משחקים שקודדו.', source: 'השאלון שלנו, קידוד לפי קאיוואה' },
+      { big: '5.3', label: 'שעות ביום', text: 'שעות ביום: כמה משחקים בקיר Sutu הפופולרי ביותר, לפי היצרן. אור שעונה למגע מחזיק ילדים.', source: 'Yalp, עלון מוצר' },
+      { big: 'תחרות', label: '9 מתוך 24 משחקים', text: 'הייתה הקטגוריה הנפוצה במשחקים שזכרו המשיבים מהדרך: 9 מתוך 24 משחקים שקודדו.', source: 'השאלון שלנו, קידוד לפי קאיוואה' },
     ],
     layers: ['safety', 'play', 'community', 'voice'],
     proposed: [],
@@ -138,6 +148,8 @@ export const newItems: NewItem[] = [
   },
   {
     n: 209,
+    shown: 15,
+    materials: [['צבע תרמוכרומי', 'heatpaint'], ['ספסל עץ', 'darkwood']],
     code: 'א9ג',
     name: 'הספסל שזוכר',
     image: 'catalog/a9g.svg',
@@ -166,8 +178,8 @@ export const newItems: NewItem[] = [
     ),
     not: 'לא עושה: אין מצלמה, אין חיישנים, אין אור ואין קול. רק עקבות חום שנעלמים.',
     why: [
-      { big: '2011', text: 'המעצב ג׳יי ווטסון צבע ספסל ושולחן בגימור שמגיב לחום. כל מגע משאיר סימן שנעלם.', source: 'Jay Watson, Linger a Little Longer' },
-      { big: 'גילוי', text: 'היה אחד הסוגים במשחקים שזכרו המשיבים מהדרך: 5 מתוך 24 משחקים שקודדו.', source: 'השאלון שלנו, קידוד לפי קאיוואה' },
+      { big: '2011', label: 'ספסל ושולחן', text: 'המעצב ג׳יי ווטסון צבע ספסל ושולחן בגימור שמגיב לחום. כל מגע משאיר סימן שנעלם.', source: 'Jay Watson, Linger a Little Longer' },
+      { big: 'גילוי', label: '5 מתוך 24 משחקים', text: 'היה אחד הסוגים במשחקים שזכרו המשיבים מהדרך: 5 מתוך 24 משחקים שקודדו.', source: 'השאלון שלנו, קידוד לפי קאיוואה' },
     ],
     layers: ['orientation', 'play', 'community'],
     proposed: [],
@@ -176,6 +188,8 @@ export const newItems: NewItem[] = [
   },
   {
     n: 214,
+    shown: 16,
+    materials: [['פרחי מתכת', 'metalflower'], ['גדר', 'steelfence'], ['תג בלי סוללה', 'tag']],
     code: 'א14ב',
     name: 'הפרחים על הגדרות',
     image: 'catalog/a14b.svg',
@@ -204,8 +218,8 @@ export const newItems: NewItem[] = [
     ),
     not: 'לא עושה: אין מצלמה ואין מעקב אחרי מסלול. יודעים רק שהתג עבר ליד פרח, ונמחק בסוף השנה.',
     why: [
-      { big: 'RFID', text: 'בבריטניה ילדים מצמידים כרטיס עם שבב לקופסאות שעל עמודי תאורה, ואוספים נקודות על הליכה ורכיבה.', source: 'Beat the Street, gov.uk' },
-      { big: '11', text: 'סיכות בשנה: ילדים בבריטניה שהולכים לבית הספר לפחות פעם בשבוע מקבלים סיכה כל חודש.', source: 'Living Streets, WOW' },
+      { big: 'RFID', label: 'כרטיס עם שבב', text: 'בבריטניה ילדים מצמידים כרטיס עם שבב לקופסאות שעל עמודי תאורה, ואוספים נקודות על הליכה ורכיבה.', source: 'Beat the Street, gov.uk' },
+      { big: '11', label: 'סיכות בשנה', text: 'סיכות בשנה: ילדים בבריטניה שהולכים לבית הספר לפחות פעם בשבוע מקבלים סיכה כל חודש.', source: 'Living Streets, WOW' },
     ],
     layers: ['community', 'voice', 'time'],
     proposed: [],
@@ -214,4 +228,5 @@ export const newItems: NewItem[] = [
   },
 ]
 
-export const newItem = (n: number) => newItems.find((i) => i.n === n)
+/** the item of an address: its own number (207) or its number in the catalog (13) */
+export const newItem = (n: number) => newItems.find((i) => i.n === n || i.shown === n)

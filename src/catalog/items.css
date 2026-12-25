@@ -1,0 +1,86 @@
+/* items 13–16: ItemView's layout, and the parts only they have */
+.new-item { --muted: #5B6473; }
+.new-item .item-side { gap: 0.9rem; }
+.new-item .item-intro { color: #5B6473; }
+.new-more { padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.25em; }
+.new-item button:focus-visible, .new-item summary:focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; border-radius: 4px; }
+.new-sheet { display: grid; place-items: center; min-height: calc(100vh - 380px); }
+.new-sheet svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 380px); }
+.new-item .item-pair:has(.new-sheet) { padding-bottom: 8rem; }
+.new-words { display: none; }
+/* the sheets' drawings are wide */
+.new-item .item-inset { width: 11rem; }
+.new-item .item-inset img { height: auto; max-height: 7rem; }
+.new-layers { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; }
+.new-layers li { display: inline-flex; align-items: center; gap: 6px; }
+.new-layers i { width: 10px; height: 10px; border-radius: 50%; outline: 1px solid #5B5752; }
+.new-layers .is-proposed { color: var(--muted); }
+.new-layers .is-proposed i { outline-style: dashed; }
+.new-today { margin: 0; font-size: 0.88rem; color: var(--muted); }
+.new-item .item-question.is-quiet { color: var(--muted); }
+.new-item .item-question.is-quiet summary { font-size: 0.85rem; }
+.new-item .item-question.is-quiet p { font-size: 0.75rem; overflow-wrap: anywhere; }
+.new-code { white-space: nowrap; }
+.new-h { margin: 0; font: 500 1rem/1.3 var(--font-text); }
+
+/* the storyboard */
+.new-story { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem 1rem; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+.new-story button { display: grid; gap: 0.5rem; width: 100%; padding: 0; font: inherit; color: var(--ink); text-align: start; background: none; border: 0; cursor: pointer; }
+.new-scene { position: relative; display: block; margin-top: 2.6rem; }
+.new-scene img { display: block; width: 100%; height: auto; }
+.new-bubble { position: absolute; width: max-content; max-width: 8.6rem; padding: 0.3em 0.7em; font-size: 0.95rem; line-height: 1.25; text-align: center; quotes: none; background: #FFFDF6; border: 1.5px solid #5B5752; border-radius: 0.9em; transform: translate(-28%, -10px); }
+.new-bubble::after { content: ''; position: absolute; left: 24%; bottom: -8px; width: 11px; height: 11px; background: inherit; border: solid #5B5752; border-width: 0 1.5px 1.5px 0; transform: skewX(28deg) rotate(45deg) scale(0.9); }
+.new-stephead { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; line-height: 1.25; }
+.new-stephead > :last-child, .new-why b { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.new-item button:hover .new-stephead > :last-child, .new-why button:hover b { text-decoration-color: var(--ink); }
+.new-story button[aria-expanded='true'] .item-part-n { color: var(--paper); background: var(--ink); }
+.new-text { margin: 0.4rem 0 0; font-size: 0.9rem; line-height: 1.45; color: var(--muted); }
+.new-story .new-text { margin-inline-start: 2rem; }
+
+/* the kinds of play */
+.new-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.9rem 1rem; margin: 0; padding: 0; list-style: none; }
+.new-kinds > li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0.6rem; align-items: start; font-size: 0.9rem; line-height: 1.35; }
+.new-kinds b { font-weight: 500; }
+.new-kinds ul { display: grid; gap: 0.15rem; margin: 0.15rem 0 0; padding: 0; list-style: none; color: var(--muted); }
+.new-kindsign { display: block; width: 56px; height: 56px; }
+
+/* the reasons, as pictures */
+.new-why { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+.new-why button { display: grid; justify-items: start; gap: 0.4rem; width: 100%; padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.new-why b { font-family: var(--font-display); font-size: 1.4rem; font-weight: 500; line-height: 1.1; }
+.new-why svg { display: block; max-width: 100%; height: auto; }
+.new-wide { width: 17.5rem; }
+.new-clock { width: 6.5rem; }
+.new-two { display: grid; gap: 0.7rem; }
+.new-two > span { display: grid; gap: 0.4rem; }
+.new-whyhead { font-size: 0.92rem; color: var(--muted); }
+.new-whyhead b { margin-inline-end: 0.25rem; color: var(--ink); }
+.new-text small { display: block; font-size: 0.78rem; }
+.new-rewards { display: grid; gap: 0.5rem; }
+.new-rewards ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.new-rewards li { display: grid; justify-items: center; align-content: start; font-size: 0.8rem; line-height: 1.25; text-align: center; color: var(--muted); }
+.new-rewards svg { display: block; width: 100%; height: auto; }
+.new-rewards b { font-family: var(--font-display); font-size: 1.15rem; font-weight: 500; color: var(--ink); }
+
+/* how it works: numbers on the thing itself */
+.new-how { position: relative; width: min(100%, calc((100vh - 270px) * var(--r))); margin-inline: auto; }
+.new-how img { display: block; width: 100%; height: auto; }
+.new-pin { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; font: inherit; background: none; border: 0; cursor: pointer; }
+.new-pin span { display: grid; place-items: center; width: 2rem; height: 2rem; font-size: 1rem; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 50%; }
+.new-pin:hover span, .new-pin[aria-pressed='true'] span { color: var(--paper); background: var(--ink); }
+.new-item .item-parts button { min-height: 44px; }
+.new-not { margin: 0; font-size: 0.92rem; line-height: 1.45; }
+
+@media (max-width: 760px) {
+  .new-item .map-tabs button, .new-item .item-question summary, .new-more { min-height: 44px; }
+  .new-item .item-question summary { padding-block: 0.7rem; }
+  .new-more { padding-inline: 0.4rem; }
+  .new-item .item-main.is-drawing > .item-side, .new-item .item-side { min-width: 0; }
+  .new-sheet, .new-sheet svg { min-height: 0; max-height: none; }
+  .new-item .item-pair:has(.new-sheet) { padding-bottom: 0; }
+  .new-words { display: block; margin: 0.6rem 0 0; font-size: 0.9rem; line-height: 1.5; }
+  .new-story { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .new-story .new-text { margin-inline-start: 0; }
+  .new-kinds { grid-template-columns: minmax(0, 1fr); }
+  .new-how { width: 100%; margin-top: 0.6rem; }
+}

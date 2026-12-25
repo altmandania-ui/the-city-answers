@@ -1,7 +1,7 @@
 // Close-ups of materials that have no real scan, drawn by hand in SVG (flat colours, no gradients or shadows).
 // Each one fills a 100×100 square; it is shown inside a circle.
 
-export type Art = 'thermo-red' | 'thermo-yellow' | 'aluminium' | 'led' | 'bronze' | 'stainless' | 'polycarbonate' | 'enamel' | 'silicone' | 'steelfence' | 'tree'
+export type Art = 'thermo-red' | 'thermo-yellow' | 'aluminium' | 'led' | 'bronze' | 'stainless' | 'polycarbonate' | 'enamel' | 'silicone' | 'steelfence' | 'tree' | 'perforated' | 'lightcap' | 'lightring' | 'greypole' | 'heatpaint' | 'darkwood' | 'metalflower' | 'tag'
 
 /** a fixed scatter of points, so the grit is the same every time */
 const grit = (n: number, seed: number) =>
@@ -120,6 +120,93 @@ export function MaterialArt({ kind }: { kind: Art }) {
           {[6, 26, 46, 66, 86].map((x) => (
             <path key={x} d={`M ${x} 100 V 8 L ${x + 4} 2 L ${x + 8} 8 V 100 Z`} fill="#959ca1" />
           ))}
+        </>
+      )}
+      {kind === 'perforated' && (
+        <>
+          <rect width={100} height={100} fill="#c25c5c" />
+          {Array.from({ length: 49 }, (_, i) => [(i % 7) * 16 + (Math.floor(i / 7) % 2) * 8, Math.floor(i / 7) * 16 + 2]).map(([x, y], i) => (
+            <g key={i}>
+              <circle cx={x} cy={y} r={5} fill="#3a2a28" />
+              <path d={`M ${x - 5} ${y} A 5 5 0 0 0 ${x + 5} ${y}`} fill="none" stroke="#e59a95" strokeWidth={1.2} />
+            </g>
+          ))}
+        </>
+      )}
+      {kind === 'lightring' && (
+        <>
+          <rect width={100} height={100} fill="#8e9aa3" />
+          {[16, 44, 72].map((y) => (
+            <g key={y}>
+              <rect y={y - 4} width={100} height={20} fill="#d9b85a" fillOpacity={0.45} />
+              <rect y={y + 1} width={100} height={10} fill="#fff0b8" />
+            </g>
+          ))}
+        </>
+      )}
+      {kind === 'greypole' && (
+        <>
+          <rect width={100} height={100} fill="#a3a9ad" />
+          <rect x={0} width={22} height={100} fill="#8b9297" />
+          <rect x={70} width={30} height={100} fill="#7d8489" />
+          <rect x={34} width={7} height={100} fill="#c6cbce" />
+          {grit(60, 9).map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r={0.7} fill="#6c7378" />
+          ))}
+        </>
+      )}
+      {kind === 'lightcap' && (
+        <>
+          <rect width={100} height={100} fill="#3f3a36" />
+          <circle cx={50} cy={50} r={42} fill="#d9b23e" />
+          <circle cx={50} cy={50} r={36} fill="#fbe58b" />
+          {[28, 19, 10].flatMap((r) => Array.from({ length: Math.round(r * 0.6) }, (_, i) => [50 + r * Math.cos((i / Math.round(r * 0.6)) * 2 * Math.PI), 50 + r * Math.sin((i / Math.round(r * 0.6)) * 2 * Math.PI)])).map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r={2.4} fill="#fffbe6" />
+          ))}
+        </>
+      )}
+      {(kind === 'darkwood' || kind === 'heatpaint') && (
+        <>
+          <rect width={100} height={100} fill="#4d443d" />
+          {[0, 34, 68].map((y) => (
+            <g key={y}>
+              <rect y={y + 31} width={100} height={3} fill="#2c2622" />
+              {[7, 14, 22].map((d) => (
+                <path key={d} d={`M 0 ${y + d} C 30 ${y + d - 4} 60 ${y + d + 4} 100 ${y + d - 1}`} fill="none" stroke="#655a51" strokeWidth={1.2} />
+              ))}
+            </g>
+          ))}
+          {kind === 'heatpaint' && (
+            <g fill="#e3a9a4">
+              <rect x={33} y={46} width={34} height={32} rx={12} />
+              {[33, 42, 51, 60].map((x, i) => (
+                <rect key={x} x={x} y={[24, 18, 18, 24][i]} width={7.4} height={34} rx={3.7} />
+              ))}
+              <rect x={62} y={52} width={18} height={8} rx={4} transform="rotate(-28 64 56)" />
+            </g>
+          )}
+        </>
+      )}
+      {kind === 'metalflower' && (
+        <>
+          <rect width={100} height={100} fill="#c9c4ba" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <g key={i} transform={`rotate(${i * 45} 50 50)`}>
+              <ellipse cx={50} cy={22} rx={13} ry={22} fill={i % 2 ? '#c4585c' : '#d4757a'} stroke="#7e3336" strokeWidth={1.4} />
+              <path d="M 50 40 V 8" stroke="#ecb0b0" strokeWidth={1.6} />
+            </g>
+          ))}
+          <circle cx={50} cy={50} r={13} fill="#e8c85a" stroke="#7e3336" strokeWidth={1.4} />
+        </>
+      )}
+      {kind === 'tag' && (
+        <>
+          <rect width={100} height={100} fill="#e0a33a" />
+          <rect x={20} y={14} width={60} height={72} rx={9} fill="#fbf6e6" stroke="#5b5752" strokeWidth={1.6} />
+          {[0, 6, 12].map((k) => (
+            <rect key={k} x={28 + k} y={22 + k} width={44 - 2 * k} height={56 - 2 * k} rx={4} fill="none" stroke="#b08a3c" strokeWidth={1.8} />
+          ))}
+          <rect x={44} y={44} width={12} height={12} rx={1.5} fill="#5b5752" />
         </>
       )}
       {kind === 'tree' && (

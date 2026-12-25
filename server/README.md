@@ -29,6 +29,9 @@ Tests (no network; they replay small recorded files in `tests/fixtures/`): `cd s
   It answers 404 for an id that is not in the city's list, and 503 only when the schools list itself was never loaded.
   A source that fails never fails the plan: the plan comes without it, with a note and its key in `missing`:
   `osm`, `city:<layer number>`. (`lamps` in `missing` is not a failure: the city's lamp layer loaded and has no posts there.)
+- `GET /api/schools/{id}/street` gives what stands in the streets, for the 3D walk: `things` (lamps, stops, hydrants, bike docks,
+  benches...), `trees` by kind, `crowns` with their real size, `shops` (the kind of business only, never a name), house
+  `numbers`, `heights` of the buildings, `bikeways`, `barriers`, and `missing`. Nothing about people is asked for or kept.
 
 What the page should know about a plan:
 
@@ -66,9 +69,20 @@ Settings from the environment, all optional:
 - `ALLOWED_ORIGINS`: more origins that may call the API, separated by commas, on top of the built-in ones.
 - `PORT`: given by the host; the start command passes it to uvicorn.
 
-`render.yaml` at the project's root describes the service for Render (Frankfurt, free plan, health check `/api/health`).
-Nothing is deployed until someone connects the repository to a Render account. On the free plan the disk is not kept
-between restarts, so the cache starts empty each time; saved plans committed with the site make up for that.
+- `SITE_DIR`: the built site. When set, this server serves the pages too, at the same address.
+- `OSM_DIR`: OpenStreetMap's part for every school, stored beforehand (`data/osm`). When set, Overpass is not asked for it.
+
+### Render
+
+`render.yaml` and `Dockerfile` at the project's root make one web service: the site and this server at one address (Frankfurt,
+free plan, health check `/api/health`). To connect it: a Render account, New, Blueprint, choose the repository, Apply. After that
+every push to `main` updates it. On the free plan it falls asleep when nobody visits, and the first visit after that waits
+about a minute. Its disk starts empty each time, so the plans (`public/plans`) and the streets (`data/osm`) travel with the code.
+
+To try the same thing on a computer: `docker build -t haeir-ona . && docker run --rm -p 8080:8080 haeir-ona`.
+
+To renew the streets, once in a few months: `cd server && uv run python -m app.stock --out data/osm`. Overpass is a public server
+and refuses often; what did come is kept for a week, so run it again until it says how many schools were written.
 
 ## Data sources
 
@@ -147,3 +161,27 @@ Each item needs one kind of place, and is suggested wherever that kind was found
 The order of an item's places (`pick` in `app/proposals.py`, one small function): fast crossings first, then the nearest;
 one place a kind a street before a second place of the same street. The page shows the first 3; `more` counts the rest. Suggestions are ordered: the gate's items first, then by the distance of
 each one's nearest place.
+
+## The thinking: `POST /api/schools/{id}/think`
+
+A rule-based engine (`app/walk.py`, `app/think.py`), not an AI model: the same question always gets the same answer.
+
+1. **Homes.** The buildings of the addresses the city assigns to the school (layer 987, codes only, never the address), within 600 m.
+   With fewer than 15 of them, every ordinary building there. `assigned` in the answer says which.
+2. **Walks.** The shortest way from every home to the gate along OpenStreetMap's streets. Worked out, not counted.
+3. **Choice.** One installation at a time, the one that adds most to the walks that pass it. A layer a walk already meets is worth
+   less the second time; safety is worth double at an unsignalled crossing of a 50 km/h street.
+4. **Reasons.** Each choice says why, from the same facts. A crossing within 15 m of a marked loading bay (layer 450) says so.
+
+The question carries what the person set: the count, the layers that matter, the gate, their home, what to keep and what to skip.
+Nothing of it is stored; a home stays in the body of one request and never enters a link.
+
+`seen.photo` is the city's aerial photo around the place. `seen.street` only links to Google Street View: Google's terms forbid
+taking data from its pictures or showing them beside another map.
+
+## Parked cars: `GET /api/schools/{id}/parking`
+
+Read from `data/parking/<id>.json`, which `scripts/parking/find_cars.py` writes on one computer (it needs the car model and its
+software, about 740 MB, in `~/.cache/haeir-ona-parking`; the server itself needs neither). The method and its limits are at the
+top of that file. `photo: null` means the school was not looked at. A crossing with parked cars within 15 m gets a reason and more
+weight for safety. The city's open-data terms do not mention the aerial photos: ask before publishing what was found in them.

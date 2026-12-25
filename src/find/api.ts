@@ -15,7 +15,7 @@ export type School = {
   elementary?: boolean
   at?: P2
 }
-export type PlaceKind = 'gate' | 'crossing' | 'site' | 'shop' | 'garden' | 'bench' | 'bollards' | 'lamp' | 'fence' | 'quiet' | 'kinder'
+export type PlaceKind = 'gate' | 'crossing' | 'site' | 'shop' | 'garden' | 'bench' | 'bollards' | 'lamp' | 'fence' | 'quiet' | 'kinder' | 'turn' | 'walk'
 export type PlanPlace = {
   id: string
   kind: PlaceKind
@@ -77,6 +77,8 @@ export type Plan = {
 // a published site asks a server only when it was built with an address for one, and otherwise reads the saved files
 const override = import.meta.env.DEV ? new URLSearchParams(location.search).get('api') : null
 const API: string | null = override ?? (import.meta.env.VITE_API as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8787' : null)
+/** the thinking needs the server; a site without one shows the saved options only */
+export const canThink = API !== null
 const STATIC = `${import.meta.env.BASE_URL}plans/`
 /** how long the server has before a saved answer is used in its place */
 const PATIENCE = 4000
@@ -99,11 +101,77 @@ async function get<T>(url: string, ms: number, outer?: AbortSignal): Promise<T> 
 /** the server first; if it fails or is slow, the saved file; if there is no saved file, the server for as long as it takes */
 async function either<T>(live: string, saved: string, ms: number, signal?: AbortSignal): Promise<T> {
   const fromFile = () => get<T>(`${STATIC}${saved}`, 8000, signal)
-  if (!API) return fromFile()
+  if (API === null) return fromFile()
   const asked = get<T>(`${API}${live}`, ms, signal)
   const quick = await Promise.race([asked.then((value) => ({ value }), () => null), new Promise<null>((done) => setTimeout(done, PATIENCE, null))])
   if (quick) return quick.value
   return fromFile().catch(() => asked)
+}
+
+// ---------- the thinking ----------
+export type LayerId = 'safety' | 'orientation' | 'play' | 'sound' | 'explanation' | 'community' | 'voice' | 'time'
+/** what the person asks for. The home is never put in an address or kept: it goes in the body of one request. */
+export type Ask = { count: number; care: LayerId[]; gate: P2 | null; home: P2 | null; mine: boolean; keep: string[]; skip: string[] }
+export type Pick = {
+  /** the place as it is: the city's photo from above, and a link into the street */
+  seen: { photo: string; street: string }
+  key: string
+  place: PlanPlace
+  item: number
+  name: string
+  img: string
+  layers: LayerId[]
+  proposedLayers: { layer: LayerId; why: string }[]
+  fit: string
+  why: string[]
+  kept: boolean
+  swaps: { key: string; item: number; name: string; img: string }[]
+}
+export type Trip = { line: P2[]; metres: number; minutes: number; stops: { metres: number; minute: number; pick: string | null; place: string; title: string }[] }
+export type Answer = { assigned: boolean; gate: P2; walks: { share: number; line: P2[] }[]; picks: Pick[]; trip: Trip | null; example: Trip | null; note: string | null; short: boolean; far: boolean }
+
+/** where cars park, from the city's aerial photos; null where nobody looked (or with no server to ask) */
+export type Parking = { photo: number; cars: P2[][] }
+export async function parkingOf(id: string): Promise<Parking | null> {
+  if (API === null) return null
+  try {
+    const r = await fetch(`${API}/api/schools/${encodeURIComponent(id)}/parking`)
+    const d = r.ok ? await r.json() : null
+    return d?.photo ? (d as Parking) : null
+  } catch {
+    return null
+  }
+}
+
+/** what really stands in the streets around a school (server/app/street.py); null when it did not load */
+export type Street = {
+  things: { kind: string; at: P2; n: number | null; name: string | null }[]
+  trees: { at: P2; kind: 'palm' | 'fan-palm' | 'cypress' | 'pine' | 'ficus' | 'jacaranda' | 'flame' | 'olive' | 'round'; name: string | null }[]
+  crowns: { at: P2; r: number }[]
+  shops: { at: P2; says: string; group: 'food' | 'grocery' | 'shop' | 'care' | 'service' }[]
+  numbers: { at: P2; n: number }[]
+  heights: { at: P2; metres: number }[]
+  bikeways: { line: P2[]; width: number | null; both: boolean; road: boolean }[]
+  barriers: { line: P2[]; wall: boolean }[]
+  missing: string[]
+}
+const streets = new Map<string, Promise<Street | null>>()
+export function streetOf(id: string): Promise<Street | null> {
+  if (API === null) return Promise.resolve(null)
+  let s = streets.get(id)
+  if (!s) {
+    s = get<Street>(`${API}/api/schools/${encodeURIComponent(id)}/street`, 60000).then((r) => (r.missing.length && streets.delete(id), r)).catch(() => (streets.delete(id), null))
+    streets.set(id, s)
+  }
+  return s
+}
+
+/** the server's answer; the message of a refusal is the server's own words when it has some */
+export async function thinkOf(id: string, ask: Ask, signal: AbortSignal): Promise<Answer> {
+  const r = await fetch(`${API}/api/schools/${encodeURIComponent(id)}/think`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ask), signal })
+  if (r.ok) return (await r.json()) as Answer
+  const said = await r.json().then((d) => d.detail, () => null)
+  throw new Error(typeof said === 'string' ? said : '')
 }
 
 let list: Promise<School[]> | null = null

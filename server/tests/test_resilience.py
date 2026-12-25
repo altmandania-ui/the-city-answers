@@ -206,3 +206,36 @@ def test_a_source_that_just_failed_is_left_alone_for_a_while(api, sources, monke
     monkeypatch.setattr(hub_module, "FAILURE_MEMORY", 0)
     plan_of(api)
     assert sources.count("499") == asked_city + 1 and sources.overpass_count() > asked_osm
+
+
+def test_a_server_with_an_empty_disk_thinks_without_overpass(api, sources, tmp_path, monkeypatch):
+    from app import stock, walk
+    from app.geometry import Frame
+    from app.osm import cut, key_of, parse
+
+    record = next(f["attributes"] | f["geometry"] for f in sources.schools if str(f["attributes"].get("k_mosad")) == NOFIM)
+    frame = Frame(record["x"], record["y"])
+    ways = [{"k": "residential", "n": [1, 2, 3], "p": [[frame.east - 300, frame.north], [frame.east, frame.north], [frame.east + 300, frame.north]]}]
+    folder = tmp_path / "osm"
+    folder.mkdir()
+    stock.write(folder, key_of(frame.envelope), cut(parse(sources.osm), frame.envelope))
+    stock.write(folder, walk.key_of(walk.around(frame)), stock.cut_ways(ways, walk.around(frame)))
+    monkeypatch.setenv("OSM_DIR", str(folder))
+    sources.osm_up = False
+    plan = plan_of(api)
+    assert "osm" not in plan.missing and sources.overpass_count() == 0
+    asyncio.run(_ways(frame, tmp_path))
+
+
+async def _ways(frame, tmp_path):
+    from app.hub import Hub
+    from app.walk import fetch_ways
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(504))) as client:
+        assert len(await fetch_ways(Hub(client, Cache(tmp_path / "c")), frame)) == 1
+
+
+def test_a_broken_stored_file_is_not_trusted(tmp_path, monkeypatch):
+    monkeypatch.setenv("OSM_DIR", str(tmp_path))
+    osm.shelf(tmp_path, "k").write_bytes(b"not gzip")
+    assert osm.stored("k") is None

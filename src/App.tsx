@@ -17,8 +17,8 @@ import { SheetView } from './sheets/SheetView'
 import { SchoolFacts, SchoolPills, SchoolView, schools } from './sheets/SchoolView'
 import { worldOf } from './sheets/worlds'
 import { IsoCatalog } from './catalog/IsoCatalog'
-import { NewItemView, NewItemsGroup } from './catalog/NewInstallations'
-import { newItems } from './catalog/newItems'
+import { NewItemView } from './catalog/NewInstallations'
+import { newItem } from './catalog/newItems'
 import { cameFrom, setFrom } from './find/back'
 import { FindSchool } from './find/FindSchool'
 import { Catalog, PlaceCard } from './components/Place'
@@ -367,7 +367,7 @@ export default function App() {
               </p>
             )}
             {catalogTab !== 'places' ? (
-              isoOpen && newItems.some((i) => i.n === isoOpen) ? (
+              isoOpen && newItem(isoOpen) ? (
                 <NewItemView open={isoOpen} onOpen={setIsoOpen} />
               ) : isoOpen ? (
                 <ItemView
@@ -383,10 +383,7 @@ export default function App() {
                   }}
                 />
               ) : (
-                <>
-                  <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
-                  <NewItemsGroup onOpen={setIsoOpen} />
-                </>
+                <IsoCatalog open={isoOpen} onOpen={setIsoOpen} filter={isoFilter} onFilter={setIsoFilter} />
               )
             ) : place ? (
               <PlaceCard
@@ -498,5 +495,6 @@ function schoolOf(hash: string): string | null {
 function itemOf(hash: string): number | null {
   if (hash === '#details') return 1
   const m = /^#(?:catalog|details)\/(\d+)$/.exec(hash)
-  return m && (catalogItems.some((c) => c.n === Number(m[1])) || newItems.some((c) => c.n === Number(m[1]))) ? Number(m[1]) : null
+  // #catalog/13 to /16 are the four new ones, by their number in the catalog
+  return m ? (newItem(Number(m[1]))?.n ?? catalogItems.find((c) => c.n === Number(m[1]))?.n ?? null) : null
 }

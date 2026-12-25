@@ -44,7 +44,7 @@ class Sources:
                 return httpx.Response(500, text="down")
             if layer in self.layer_reply:
                 return httpx.Response(200, json=self.layer_reply[layer])
-            features = [{"attributes": f["attributes"] | PRIVATE, "geometry": f["geometry"]} for f in self.layers[layer]]
+            features = [{"attributes": f["attributes"] | PRIVATE, "geometry": f["geometry"]} for f in self.layers.get(layer, [])]
             return httpx.Response(200, json={"features": features})
         if "overpass" in request.url.host:
             if self.osm_reply is not ...:

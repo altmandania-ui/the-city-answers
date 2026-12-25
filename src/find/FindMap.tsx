@@ -123,6 +123,24 @@ const Names = memo(function Names({ plan, s, over }: { plan: Plan; s: number; ov
   )
 })
 
+export const HomeSign = () => <path d="M-7,0 L0,-6.5 L7,0 M-5,-1.6 V6.5 H5 V-1.6 M-1.6,6.5 V2 H1.6 V6.5" fill="none" stroke={INK} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+
+/** cars standing at the kerb, at their true size and place */
+const Cars = memo(function Cars({ cars }: { cars: P2[][] }) {
+  return <path className="fs-cars" d={cars.map((c) => `M${c.map((p) => p.join(',')).join('L')}Z`).join('')} fill="#56657D" stroke="#2F2C2A" strokeWidth={0.7} strokeLinejoin="round" />
+})
+
+/** the ways to the gate, in the knowledge map's own orange: the more homes walk there, the wider */
+const Walks = memo(function Walks({ walks, faint, k }: { walks: { share: number; line: P2[] }[]; faint: boolean; k: number }) {
+  return (
+    <g className="fs-walks" opacity={faint ? 0.28 : 0.85}>
+      {[...walks].sort((a, b) => a.share - b.share).map((w, i) => (
+        <polyline key={i} points={w.line.map((p) => p.join(',')).join(' ')} fill="none" stroke={w.share < 0.1 ? '#EBC3A6' : w.share < 0.25 ? '#DE9A6E' : GATE} strokeWidth={(1.4 + 9 * Math.sqrt(w.share)) * k} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </g>
+  )
+})
+
 /** what a sign can stand for: a kind of place, or a staying place under a tree */
 export type SignKind = PlanPlace['kind'] | 'shade'
 
@@ -159,6 +177,16 @@ export function Sign({ kind, fast, unsure }: { kind: SignKind; fast?: boolean | 
         <>
           <line y1={1} y2={9} stroke={INK} strokeWidth={1.6} strokeLinecap="round" />
           <path d="M0,-8.5 C4.6,-9 8,-6 7.6,-2.4 C7.2,1.4 3.8,2.8 0,2.6 C-3.8,2.8 -7.2,1.4 -7.6,-2.4 C-8,-6 -4.6,-9 0,-8.5 Z" fill="#B9CDB4" stroke="#5F7F58" strokeWidth={1.4} />
+        </>
+      )
+    case 'turn':
+      return <path d="M-6,7 V-1 Q-6,-5 -2,-5 H6 M2.5,-8.5 L6.5,-5 L2.5,-1.5" fill="none" stroke={INK} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+    case 'walk':
+      return (
+        <>
+          {[-7, -1.6, 3.8].map((x, i) => (
+            <rect key={x} x={x} y={i % 2 ? -0.4 : -3.6} width={4.2} height={4.2} fill="#fff" stroke={INK} strokeWidth={1.1} />
+          ))}
         </>
       )
     case 'kinder':
@@ -220,11 +248,22 @@ type Props = {
   arriving: boolean
   onPlace: (id: string) => void
   onHover: (id: string | null) => void
+  children?: React.ReactNode
+  /** the walks of the homes around, each as wide as the part of the walks that uses it */
+  walks?: { share: number; line: P2[] }[]
+  /** parked cars, each by its four corners */
+  cars?: P2[][] | null
+  /** one child's walk, over the others */
+  trip?: P2[] | null
+  home?: P2 | null
+  /** the next press on the map marks a point instead of moving to a sign */
+  aim?: 'gate' | 'home' | null
+  onAim?: (at: P2) => void
 }
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPlace, onHover }: Props) {
+export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children }: Props) {
   const frame: Frame = plan?.frame ?? EMPTY_FRAME
   const centre: P2 = plan?.school.at ?? [frame.width / 2, frame.height / 2]
   const box = useRef<HTMLDivElement>(null)
@@ -346,7 +385,19 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
   }, [])
+  const aimed = (e: React.MouseEvent) => {
+    if (!aim || drag.current?.moved) return
+    const r = svg.current!.getBoundingClientRect()
+    onAim?.([Math.round(cam.cx - cam.w / 2 + (e.clientX - r.left) * s), Math.round(cam.cy - h / 2 + (e.clientY - r.top) * s)])
+  }
+  useEffect(() => {
+    if (aim) svg.current?.focus({ preventScroll: true })
+  }, [aim])
   const onKey = (e: React.KeyboardEvent) => {
+    if (aim && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault()
+      return onAim?.([Math.round(cam.cx), Math.round(cam.cy)])
+    }
     if (!plan || e.ctrlKey || e.metaKey || e.altKey) return
     const step = 0.15
     if (e.key === 'ArrowLeft') pan(-step, 0)
@@ -361,7 +412,7 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
 
   /** marks can stand closer than their size: a press goes to the nearest one */
   const pressed = (e: React.MouseEvent, id: string) => {
-    if (drag.current?.moved) return
+    if (aim || drag.current?.moved) return
     const r = svg.current!.getBoundingClientRect()
     const x = cam.cx - cam.w / 2 + (e.clientX - r.left) * s
     const y = cam.cy - h / 2 + (e.clientY - r.top) * s
@@ -423,12 +474,13 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
     <div className={`sch-map fs-map${plan ? '' : ' is-empty'}`} ref={box}>
       <svg
         ref={svg}
-        className={`sch-svg fs-svg${dragging ? ' is-dragging' : ''}${dim ? ' is-picked' : ''}`}
+        className={`sch-svg fs-svg${dragging ? ' is-dragging' : ''}${dim ? ' is-picked' : ''}${aim ? ' is-aiming' : ''}`}
         viewBox={`${cam.cx - cam.w / 2} ${cam.cy - h / 2} ${cam.w} ${h}`}
         role="group"
         aria-label={name ? `מפת הסביבה של ${name}` : 'שלושה מעגלים סביב שער'}
         tabIndex={plan ? 0 : undefined}
         onKeyDown={onKey}
+        onClick={aimed}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -443,6 +495,14 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
           <g className="fs-base" clipPath="url(#fs-reveal)" aria-hidden="true">
             <Ground plan={plan} />
             <Buildings plan={plan} over={over} />
+            {!!walks?.length && <Walks walks={walks} faint={!!trip} k={narrow ? 0.7 : 1} />}
+            {!!cars?.length && <Cars cars={cars} />}
+            {trip && trip.length > 1 && (
+              <>
+                <polyline points={trip.map((p) => p.join(',')).join(' ')} fill="none" stroke={PAPER} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />
+                <polyline className="fs-trip" points={trip.map((p) => p.join(',')).join(' ')} fill="none" stroke={GATE} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+              </>
+            )}
             <Names plan={plan} s={sq} over={taken} />
           </g>
         )}
@@ -461,6 +521,18 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
         {!plan && (
           <g transform={`translate(${centre[0]} ${centre[1]}) scale(${s})`} aria-hidden="true">
             <Sign kind="gate" unsure />
+          </g>
+        )}
+        {plan && house && (
+          <g className="fs-home" transform={`translate(${house[0]} ${house[1]}) scale(${s})`} aria-hidden="true">
+            <circle r={15} fill={PAPER} stroke={INK} strokeWidth={1.6} />
+            <HomeSign />
+          </g>
+        )}
+        {aim && (
+          <g className="fs-aim" transform={`translate(${cam.cx} ${cam.cy}) scale(${s})`} aria-hidden="true">
+            <circle r={13} fill="none" stroke={INK} strokeWidth={1.6} />
+            <path d="M-20,0 H-7 M7,0 H20 M0,-20 V-7 M0,7 V20" stroke={INK} strokeWidth={1.6} />
           </g>
         )}
         {plan && open > 0 && (
@@ -485,6 +557,7 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
                   onPointerEnter={() => onHover(place.id)}
                   onPointerLeave={() => onHover(null)}
                 >
+                  {sign === 'walk' && place.line && <polyline points={place.line.map((p) => p.join(',')).join(' ')} fill="none" stroke={INK} strokeWidth={5} strokeDasharray="5 5" />}
                   {sign === 'quiet' && place.line && (
                     <>
                       <polyline points={place.line.map((p) => p.join(',')).join(' ')} fill="none" stroke="transparent" strokeWidth={20} />
@@ -544,6 +617,7 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
           </div>
         </>
       )}
+      {children}
     </div>
   )
 }

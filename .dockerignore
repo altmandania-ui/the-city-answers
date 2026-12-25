@@ -1,0 +1,16 @@
+.git
+.idea
+.backup
+.playwright-mcp
+node_modules
+dist
+screenshots
+design
+scripts/sheets/sources
+server/.venv
+server/.cache
+server/tests
+**/__pycache__
+**/.pytest_cache
+**/.DS_Store
+.env*

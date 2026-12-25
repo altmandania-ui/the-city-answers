@@ -10,7 +10,7 @@ from tests.conftest import NOFIM, PRIVATE
 FORBIDDEN = ("menahel", "machzik", "ganenet", "telefon", "baalei")
 ALLOWED = {
     461: {"k_mosad", "shem_mosad", "shem_rechov", "ms_bait", "t_shlav_chinuch", "t_sug_chinuch"},
-    513: {"ms_komot", "gova_simplex_2019"},
+    513: {"ms_komot", "gova_simplex_2019", "t_sug_mivne"},
     626: {"ms_mivnan_short"},
     387: {"t_rechov", "speed"},
     499: {"matzav_bniya", "status_pikuach", "ktovet"},
@@ -21,7 +21,31 @@ ALLOWED = {
     460: {"shem_mosad"},
     997: {"t_sug"},
     574: {"Shape_Area"},
+    987: {"idmamlachti", "iddati", "idaravi"},
+    450: {"traffic_sign_code"},
+    # what stands on the pavements
+    543: {"t_sug", "ms_panasim"},
+    673: {"t_status"},
+    956: {"stop_name"},
+    835: {"Shem_tachana"},
+    787: {"t_sug", "ms_mechalim"},
+    841: {"mikum"},
+    547: {"sw_pail"},
+    662: {"t_peilut"},
+    994: {"TYPE"},
+    606: {"shem_pesel"},
+    436: {"Name"},
+    951: {"ms_mekomot"},
+    860: {"cell_size"},
+    834: {"ms_shefa"},
+    800: {"type_code"},
+    685: {"n_hood"},
+    592: {"t_sug"},
+    916: {"address"},
+    527: {"ms_bayit"},
+    577: {"width", "direction", "bitzua", "miflas"},
 }
+OF_THE_PLAN = {461, 513, 626, 387, 499, 925, 628, 551, 696, 460, 997, 574}
 
 
 def test_the_whitelist_is_the_agreed_one():
@@ -44,7 +68,7 @@ def test_a_field_outside_the_whitelist_is_refused(fields):
 def test_every_request_of_a_real_plan_stays_inside_the_whitelist(api, sources):
     assert api.get(f"/api/schools/{NOFIM}/plan").status_code == 200
     sent = sources.gis_requests()
-    assert {layer for layer, _ in sent} == set(ALLOWED)
+    assert {layer for layer, _ in sent} == OF_THE_PLAN  # the rest are asked for by the thinking and by the walk
     for layer, params in sent:
         asked = params["outFields"].split(",")
         assert set(asked) <= ALLOWED[layer] and "*" not in params["outFields"], (layer, params["outFields"])

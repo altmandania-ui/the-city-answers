@@ -27,6 +27,8 @@ class Hub:
         self.overpass = asyncio.Semaphore(OVERPASS_AT_ONCE)
         self.asked = 0
         """how many requests went out to the sources"""
+        self.grounds: dict[str, tuple[float, Any]] = {}
+        """school -> (when, what the thinking stands on), the last few schools asked about"""
         self._flying: dict[str, asyncio.Task[Any]] = {}
         self._failed: dict[str, float] = {}
 

@@ -1,6 +1,6 @@
 /* "חיפוש בית ספר": the search, the map drawn live, and the catalog's answers by kind of place. Same family as schools.css. */
-.fs-page, .new-item { --muted: #5B6473; }
-.fs-page .sch-grey, .new-item .sch-grey { color: #5B6473; }
+.fs-page { --muted: #5B6473; }
+.fs-page .sch-grey { color: #5B6473; }
 .fs-page .sch-map { background: #fdfaeb; }
 .fs-base path, .fs-base polyline, .fs-base ellipse, .fs-ring, .fs-mark *, .fs-svg > g > circle { vector-effect: non-scaling-stroke; }
 .fs-names text, .fs-ringlab { font-family: var(--font-text); pointer-events: none; }
@@ -143,50 +143,6 @@
   .fs-walls, .fs-roof { transition: fill 0.12s, stroke 0.12s; }
 }
 @keyframes fs-in { from { opacity: 0; } }
-
-/* the four new installations in the catalog */
-.new-items { margin-top: 2.2rem; padding-top: 1.4rem; border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); }
-.new-items .iso-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.item-strip li button .fs-blank { height: 40px; }
-.new-item .item-img.fs-blank { height: 320px; }
-.new-sheet { min-height: 200px; }
-.new-sheet svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 270px); }
-/* the name and the text are read first; on a wide screen they stand beside the drawing, where they always were */
-.new-item .item-main { grid-template-rows: auto 1fr; row-gap: 1rem; }
-.new-item .item-main > .item-drawing { grid-area: 1 / 1 / span 2; }
-.new-item .item-main > .new-top { grid-area: 1 / 2; }
-.new-item .item-main > .new-side { grid-area: 2 / 2; }
-.new-h { margin: 1.4rem 0 0.5rem; font: 700 1rem/1.3 var(--font-text); }
-.new-top > .sch-grey { margin: 0; }
-.new-top h2 { margin: 0.2rem 0 0.6rem; }
-.new-lead { margin: 0; line-height: 1.5; }
-.new-layers { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; font-size: 14px; }
-.new-layer { display: inline-flex; align-items: center; gap: 6px; }
-.new-layer i { width: 10px; height: 10px; border-radius: 50%; outline: 1px solid #5B5752; }
-.new-layer.is-proposed { color: var(--muted); }
-.new-layer.is-proposed i { outline-style: dashed; }
-.new-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.new-steps li, .new-why li { display: grid; gap: 4px; align-content: start; font-size: 14px; line-height: 1.45; }
-.new-steps b { font-size: 13px; color: var(--muted); font-weight: 500; }
-.new-ideas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; font-size: 14px; }
-.new-ideas li { display: grid; }
-.new-ideas small, .new-why small { color: var(--muted); font-size: 12px; }
-.new-how { margin: 0; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
-.new-how dt { font-weight: 600; }
-.new-how dd { margin: 0; }
-.new-not { margin: 0.8rem 0 0; font-size: 14px; }
-.new-why { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.new-why b { font-family: var(--font-display); font-size: 1.5rem; font-weight: 500; }
-.new-check { margin: 0; font-size: 14px; line-height: 1.5; }
-.new-sources { margin: 1rem 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
-.new-words { display: none; }
-@media (max-width: 760px) {
-  .new-words { display: block; margin: 0; font-size: 14px; line-height: 1.5; }
-  .new-sheet { min-height: 0; }
-  .new-item .item-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 1.4rem; }
-  .new-item .item-main > .item-drawing, .new-item .item-main > .new-top, .new-item .item-main > .new-side { grid-area: auto; min-width: 0; }
-  .new-items .iso-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .new-items .iso-item img, .new-items .iso-item .fs-blank { height: 90px; }
-  .new-steps { grid-template-columns: 1fr 1fr; }
-  .new-ideas { grid-template-columns: 1fr 1fr; }
-}
+.wk-wait { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #fdfaeb; font-size: 22px; font-weight: 500; color: #2b2624; }
+.wk-wait[open] { display: grid; place-content: center; justify-items: center; gap: 18px; }
+.wk-wait p { margin: 0; }

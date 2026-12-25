@@ -8,6 +8,8 @@ import { KeyTitle } from '../maps/MapView'
 import { SPECS } from './designSpecs'
 import { catalogItems, catalogSubtitle, catalogTitle, isGateItem, itemsForCode, type CatalogItem } from './catalogData'
 import { MoreMark } from '../board/signs'
+import { newItems } from './newItems'
+import { isoSrc } from './ItemStrip'
 
 const NONE = 'none'
 /** the caption without its map codes: what is left is the catalog's own note about the detail */
@@ -31,7 +33,7 @@ const matches = (i: CatalogItem, f: string | null) => f === null || (f === NONE 
 export { src as itemSrc, note as itemNote, placesOnMap }
 
 export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open' | 'onOpen' | 'filter' | 'onFilter'>) {
-  const shown = catalogItems.filter((i) => matches(i, filter)).length
+  const shown = catalogItems.filter((i) => matches(i, filter)).length + (filter === NONE ? newItems.length : 0)
   return (
     <section className="iso-catalog" aria-labelledby="iso-title">
       <div className="iso-head">
@@ -42,7 +44,7 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
       <p className="iso-filter-state" aria-live="polite">
         {filter ? (
           <>
-            {filter === NONE ? 'בלי סימון במפה' : <span className="code-tag">{filter}</span>} · {shown} מתוך {catalogItems.length}{' '}
+            {filter === NONE ? 'בלי סימון במפה' : <span className="code-tag">{filter}</span>} · {shown} מתוך {catalogItems.length + newItems.length}{' '}
             <button type="button" onClick={() => onFilter(null)}>
               הצגת הכול
             </button>
@@ -73,6 +75,19 @@ export function IsoCatalog({ open, onOpen, filter, onFilter }: Pick<Props, 'open
             </li>
           )
         })}
+        {newItems.map((i) => (
+          <li key={i.n} className={filter === null || filter === NONE ? '' : 'is-faded'}>
+            <button type="button" className="iso-item" aria-pressed={open === i.n} onClick={() => onOpen(open === i.n ? null : i.n)}>
+              <img src={isoSrc(i)} alt="" />
+              <span className="iso-name">
+                <span className="iso-n">{i.shown}</span> {i.name}
+              </span>
+            </button>
+            <span className="iso-caption">
+              <span className="iso-note-small">{i.today}</span>
+            </span>
+          </li>
+        ))}
       </ul>
       <Key
         items={[
