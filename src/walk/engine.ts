@@ -1,17 +1,17 @@
 // The walk itself: the camera at a child's height, the installations that open as she comes near, and the way there.
 import * as THREE from 'three'
 import type { Answer, P2, Parking, Plan, Street, Trip } from '../find/api'
-import { city, survey, type Keep } from './city'
+import { city, survey, type Keep, type Land } from './city'
 import { dress } from './dress'
 import { inside, GARDEN, HOUSE, LANE, OTHER, PAVED, ROAD, SCHOOL, ZEBRA, even, far, nearestStreet, onLine, wayThrough } from './ground'
-import { UNDERFOOT, build } from './items'
+import { UNDERFOOT, WAITING, build } from './items'
 import { C, Kit, figure, walks } from './kit'
 import { Life } from './life'
 import { Cast } from './people'
 import { lightRoom, roomLight } from './matter'
 import { gateOf, school, type Gate } from './school'
 import { SKY, SUN, sky } from './sky'
-import { Lights, STRIDE, overs, squared, type Over } from './traffic'
+import { Lights, STRIDE, overs, squared, type Crossing, type Over } from './traffic'
 import { breeze, lettering, placed, rise, signs } from './stagehand'
 
 export type Eyes = 'along' | 'child' | 'adult' | 'above'
@@ -21,6 +21,7 @@ export type Kerb = 'red' | 'green' | 'look' | 'bare'
 export type Said = { kerb: Kerb | null; touched: string | null; ready: boolean; s: number; playing: boolean; stop: string | null; ended: boolean }
 const EYE = { child: 1.12, adult: 1.66 }
 const [PACE, SLOW, REST] = [1.9, 1.2, 9] // metres a second between stops and near one, seconds at a stop
+const HOLD = 6 // seconds on the red square until its light is green
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const settle = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 
@@ -83,6 +84,11 @@ export class Walk {
   /** the roads on her way, and the ones she already went down to */
   private over: Over[] = []
   private begun = new Set<Over>()
+  /** the crossings that a waiting square belongs to. Where the city has no light, the one it brings is a proposal */
+  private waiting = new Map<Over, string>()
+  get proposed() {
+    return [...this.waiting.keys()].some((o) => !o.on?.lit)
+  }
   private kerbed = 0
   private held: Over | null = null
   /** how many seconds of the street pass in one of the watcher's */
@@ -125,7 +131,9 @@ export class Walk {
     const land = survey(plan, parking?.cars ?? [], street)
     this.land = land
     this.law = new Lights(street.things.filter((t) => t.kind === 'signal').map((t) => land.to(t.at)), land.crossings, land.streets)
-    this.route(trip.line.map(land.to))
+    // the waiting square belongs to one crossing: the walk goes over that very one
+    const waits = answer.picks.find((p) => WAITING.has(p.item) && p.place.kind === 'crossing')
+    this.route(trip.line.map(land.to), waits ? land.to(waits.place.at) : null, trip === answer.example)
     this.lay()
     this.furnish(answer, trip, land)
     const small = matchMedia('(max-width: 760px)').matches
@@ -194,7 +202,7 @@ export class Walk {
     return all.length > 1 ? all.map((o) => ({ o, c: cost(o) })).reduce((b, x) => (x.c < b.c ? x : b)).o.at : (all[0]?.at ?? null)
   }
   /** the way on foot: from the pavement nearest to where it starts, by pavements and crossings, to the school's own gate and in */
-  private route(trip: P2[]) {
+  private route(trip: P2[], wait: P2 | null, free: boolean) {
     const land = this.land
     this.gate = gateOf(land)
     let { gate } = this
@@ -222,11 +230,73 @@ export class Walk {
       gate = this.gate = gateOf(land)!
       way = wayThrough(land.floor, trip, from, door(gate))
     }
+    if (wait) way = even(this.over1(way, wait, free), 1)
     way = squared(way, land.floor, land.crossings)
+    if (wait) way = this.straight(way, wait)
     this.path = even([...way, gate.at, [gate.at[0] + gate.into[0] * gate.deep, gate.at[1] + gate.into[1] * gate.deep]], 1)
     this.length = this.path.length - 1
     this.over = overs(this.path, land.floor, land.crossings)
     this.gateS = this.path.reduce((b, p, i) => (far(p, gate.at) < far(this.path[b], gate.at) ? i : b), 0)
+  }
+  private crossingAt(p: P2) {
+    // of two that run into each other on the road, the one that begins and ends on a pavement
+    const near = this.land.crossings.filter((o) => far(o.at, p) < 14).sort((a, b) => far(a.at, p) - far(b.at, p))
+    const dry = (o: Crossing) => [o.ends, [o.ends[1], o.ends[0]]].every(([a, b]) => this.lead(a, b).long > 3)
+    const c = near.find(dry) ?? near[0] ?? null
+    return c
+  }
+  /** How one comes to a crossing from its end `p`: the red square stands `back` from the kerb, behind the bicycles if they pass
+   *  there, and the way to it bends about it to where there is pavement. `at(k)` is k metres before the kerb. */
+  private lead(p: P2, q: P2) {
+    const turn = Math.atan2(q[0] - p[0], q[1] - p[1])
+    const off = (o: P2, a: number, k: number): P2 => [o[0] - Math.sin(a) * k, o[1] - Math.cos(a) * k]
+    const { floor } = this.land
+    let back = 0
+    while (back < 5 && [0.4, 0.85, 1.3].some((k) => floor.at(off(p, turn, back + k)) === LANE)) back += 0.25
+    if (back >= 5) back = 0
+    const red = off(p, turn, back + 0.85)
+    const free = (a: number) => {
+      let k = 0.6
+      while (k < 8 && [HOUSE, ROAD, ZEBRA].every((x) => floor.at(off(red, a, k)) !== x)) k += 0.3
+      return k
+    }
+    const bends = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25]
+    const bend = bends.find((b) => free(turn + b) > 3) ?? bends.reduce((a, b) => (free(turn + b) > free(turn + a) ? b : a))
+    return { turn, back, bend, long: back + 0.85 + free(turn + bend), at: (k: number) => (k <= back + 0.85 ? off(p, turn, k) : off(red, turn + bend, k - back - 0.85)) }
+  }
+  /** a walk that begins beside the crossing of the waiting square begins on its other side, so that it is crossed there */
+  private over1(way: P2[], wait: P2, free: boolean): P2[] {
+    const c = this.crossingAt(wait)
+    if (!c) return way
+    const i = way.reduce((b, p, j) => (far(p, c.at) < far(way[b], c.at) ? j : b), 0)
+    const crossed = far(way[i], c.at) < c.half * 0.6
+    if (i > 70 || (!crossed && (!free || Math.min(...c.ends.map((e) => far(e, way[i]))) > 14))) return way
+    // she goes up on the side the rest of the way is on
+    const after = way[Math.min(way.length - 1, i + 14)]
+    const [q, p] = far(c.ends[0], after) < far(c.ends[1], after) ? c.ends : [c.ends[1], c.ends[0]]
+    if (!free || (crossed && i >= 32)) return way
+    const { long, at } = this.lead(p, q)
+    if (long < 3) return way
+    // from the far kerb she joins the rest of the way a little further on, not back at the corner
+    const j = way.reduce((b, o, m) => (m >= i && far(o, q) < far(way[b], q) ? m : b), Math.min(way.length - 1, i)) + 4
+    return [at(Math.min(9, long - 0.6)), at(Math.min(2.4, long - 0.6)), at(0.85), p, q, ...way.slice(Math.min(way.length - 1, j))]
+  }
+  /** the last steps before it run straight to the crossing, over the yellow squares */
+  private straight(way: P2[], wait: P2): P2[] {
+    const c = this.crossingAt(wait)
+    if (!c) return way
+    const o = overs(way, this.land.floor, this.land.crossings).find((x) => x.on === c)
+    if (!o) return way
+    const i = Math.floor(o.a)
+    const [p, q] = far(way[i], c.ends[0]) < far(way[i], c.ends[1]) ? c.ends : [c.ends[1], c.ends[0]]
+    const { long, at } = this.lead(p, q)
+    const spare = [4, 3.2, 2.6].find((k) => k < long - 0.3)
+    if (!spare) return way
+    const come = way.slice(0, Math.max(1, i - Math.ceil(spare) - 2)).filter((o) => far(o, at(spare)) > 0.6)
+    // never a short cut over a road to get to the squares
+    const last = come[come.length - 1]
+    if (last && even([last, at(spare)], 0.5).some((o) => [HOUSE, ROAD].includes(this.land.floor.at(o) as never))) return way
+    return even([...come, at(spare), at(0.85), p, ...way.slice(i + 2)], 1)
   }
   /** the way there, as a ribbon on the pavement: what was walked is solid, what is left runs ahead */
   private lay() {
@@ -266,11 +336,46 @@ export class Walk {
     return k === PAVED ? 0 : k === GARDEN || k === SCHOOL ? 0.35 : k === OTHER ? 0.9 : k === LANE ? 3 : k === HOUSE ? 9 : 5
   }
   /** every chosen installation at its own place, turned to whoever walks by */
+  /** the waiting square lies in the line of its crossing, on the side she comes from; its post stands at the kerb */
+  private await(kit: Kit, spot: P2, land: Land): { at: P2; turn: number; s: number; over: Over | null } | null {
+    const over = this.over.find((o) => o.on === this.crossingAt(spot)) ?? this.over.filter((o) => o.on && Math.abs(o.a - this.path.reduce((b, q, j) => (far(q, spot) < far(this.path[b], spot) ? j : b), 0)) < 60)[0] ?? null
+    const c = over?.on ?? this.crossingAt(spot)
+    if (!c) return null
+    const from = over ? this.point(over.a - 1) : this.path.reduce((b, q) => (far(q, c.at) < far(b, c.at) ? q : b))
+    const [p, q] = far(from, c.ends[0]) < far(from, c.ends[1]) ? c.ends : [c.ends[1], c.ends[0]]
+    const n = far(p, q) || 1
+    const on: P2 = [(q[0] - p[0]) / n, (q[1] - p[1]) / n]
+    const spotAt = (k: number, w = 0): P2 => [p[0] - on[0] * k + on[1] * w, p[1] - on[1] * k - on[0] * w]
+    const { back, turn, bend } = this.lead(p, q)
+    const side = [1, -1].find((k) => ((o: P2) => ![HOUSE, ROAD].includes(land.floor.at(o) as never) && onLine(o, this.path).d > 0.7)(spotAt(0.2, 1.95 * k))) ?? 1
+    kit.fit?.(back, side, bend)
+    if (!over) return { at: p, turn, s: -1, over: null }
+    const kerb = this.path.reduce((b, o, j) => (Math.abs(j - over.a) < 6 && far(o, p) < far(this.path[b], p) ? j : b), Math.round(over.a))
+    return { at: p, turn, s: Math.max(0, kerb - 0.85 - back), over }
+  }
   private furnish(answer: Answer, trip: Trip, land: ReturnType<typeof survey>) {
     const met = new Map(trip.stops.filter((s) => s.pick).map((s) => [s.pick!, s]))
     const taken: { s: number }[] = []
     answer.picks.forEach((p, i) => {
       const kit = build(p.item)
+      const waits = WAITING.has(p.item) ? this.await(kit, land.to(p.place.at), land) : null
+      if (waits) {
+        const { at, turn, s, over } = waits
+        if (over) {
+          over.a = s
+          this.waiting.set(over, p.key)
+          this.stops.push({ key: p.key, s, n: i + 1 })
+          taken.push({ s })
+        }
+        const face: P2 = [Math.sin(turn), Math.cos(turn)]
+        this.sights.push([[at[0] - face[0] * 6, at[1] - face[1] * 6], at])
+        kit.group.position.set(at[0], 0.03, at[1])
+        kit.group.rotation.y = turn
+        this.scene.add(kit.group)
+        kit.sound = (n, kind) => this.pluck(n, 0.07, kind)
+        this.stands.push({ key: p.key, item: p.item, n: i + 1, s, at: new THREE.Vector3(at[0], 0, at[1]), kit, open: 0, warm: 0, met: -1 })
+        return
+      }
       const own = p.place.ring ?? p.place.line
       const spots = own ? own.map(land.to) : [land.to(p.place.at)]
       const near = spots.length > 1 ? spots.map((q) => onLine(q, this.path)).reduce((b, o, j) => (o.d < b.d ? { d: o.d, j } : b), { d: Infinity, j: 0 }).j : 0
@@ -284,14 +389,11 @@ export class Walk {
         const last = p.place.kind === 'gate'
         const [low, high] = [Math.min(8, this.gateS / 3), Math.max(1, this.gateS - (last ? 6 : 12))]
         s = last ? high : Math.min(high, Math.max(low, s))
-        // the one that is made for waiting stands where one waits: just before the road
-        const road = p.item === 1 || p.item === 111 ? this.over.filter((o) => o.a > 4).sort((a, b) => Math.abs(a.a - s) - Math.abs(b.a - s))[0] : undefined
-        if (road && Math.abs(road.a - s) < 60) s = Math.max(2, road.a - 2.6)
         let least = Infinity
         let lies: { at: P2; turn: number } = { at, turn: 0 }
         const home = s
         // along the pavement around its own place: all of it on ground that is free, out of the walking line, facing it
-        for (let j = Math.max(Math.min(low, home), home - (road ? 5 : last ? 22 : 26)); j <= Math.min(high, home + (road ? 1 : 26)); j += 1) {
+        for (let j = Math.max(Math.min(low, home), home - (last ? 22 : 26)); j <= Math.min(high, home + 26); j += 1) {
           const [q, a, b] = [this.point(j), this.point(j - 2.5), this.point(j + 2.5)]
           const n = far(a, b) || 1
           const d: P2 = [(b[0] - a[0]) / n, (b[1] - a[1]) / n]
@@ -596,6 +698,7 @@ export class Walk {
   /** the ones that lie along the pavement are played by somebody else first: she waits before them */
   private long = new Set<number>()
   private before = (s: number) => {
+    if ([...this.waiting.keys()].some((o) => o.a === s)) return s
     const at = Math.max(0, s - this.gap - (this.eyes === 'along' && this.long.has(s) ? 3.2 : 0))
     // nobody stops on the road to look at something: she goes on to the pavement, or waits before it
     const o = this.over.find((x) => at > x.a && at < x.b)
@@ -646,17 +749,24 @@ export class Walk {
   }
 
   /** is it her turn to go down to this road */
+  /** what the light says to her: the city's own, or the one that the waiting square brings and that a child's weight turns green */
+  private signal(o: Over): { go: boolean; part: number } | null {
+    if (o.on?.lit) return this.law.walk(o.on, this.clock)
+    if (!this.waiting.has(o) || this.plan < 0.5) return null
+    if (this.begun.has(o)) return this.s < o.b ? { go: true, part: Math.max(0.05, (o.b - this.s) / (o.b - o.a)) } : { go: false, part: 1 }
+    return { go: false, part: 1 - Math.min(1, this.kerbed / HOLD) }
+  }
   private may(o: Over) {
     if (o.on?.lit) return this.law.walk(o.on, this.clock).go
     const mid = this.point((o.a + o.b) / 2)
-    return this.kerbed > 2.2 && this.life.clear(mid, (o.b - o.a) / 2)
+    return this.kerbed > (this.signal(o) ? HOLD : 2.2) && this.life.clear(mid, (o.b - o.a) / 2)
   }
   private advance(dt: number) {
     // at the kerb, and on the road
     const o = this.over.find((x) => !this.begun.has(x) && Math.abs(x.a - this.s) < 0.3) ?? null
     this.kerbed = o && o === this.held ? this.kerbed + dt : 0
     this.held = o
-    if (o?.on && !o.on.lit) this.life.claim(o.on.id)
+    if (o?.on && !o.on.lit && (!this.signal(o) || this.kerbed > HOLD - 3)) this.life.claim(o.on.id)
     const on = this.over.find((x) => this.s >= x.a - 0.05 && this.s < x.b && this.begun.has(x))
     if (on?.on) this.life.claim(on.on.id)
     const next = this.stops.find((k) => !this.passed.has(k.key) && this.before(k.s) >= this.s - 0.2)
@@ -679,7 +789,7 @@ export class Walk {
     }
     if (next && room <= 0.05) {
       this.passed.add(next.key)
-      this.rested = REST
+      this.rested = [...this.waiting.keys()].some((o) => o.a === next.s) ? 1.5 : REST
       return
     }
     if (o) {
@@ -725,13 +835,16 @@ export class Walk {
     const heading = Math.atan2(ahead[0] - back[0], ahead[1] - back[1])
     this.girl.group.position.set(here[0], 0.03, here[1])
     // standing at an installation, she turns to it
-    const met = !moved && this.ready && !this.held ? this.stands.find((k) => k.s >= 0 && Math.abs(this.before(k.s) - this.s) < 0.7 && !UNDERFOOT.has(k.item)) : undefined
+    const met = !moved && this.ready && !this.held ? this.stands.find((k) => k.s >= 0 && Math.abs(this.before(k.s) - this.s) < 0.7 && !UNDERFOOT.has(k.item) && !WAITING.has(k.item)) : undefined
     const to = met && this.plan > 0.5 ? Math.atan2(met.at.x - here[0], met.at.z - here[1]) : heading
     this.facing ??= to
     this.facing += Math.atan2(Math.sin(to - this.facing), Math.cos(to - this.facing)) * settle(6, dt)
     this.girl.group.rotation.y = this.facing
-    this.girl.stride(this.walked * 2.4, moved ? 0.65 : 0)
-    if (this.playing && this.held && !this.held.on?.lit) this.girl.look(this.looks)
+    // over the yellow squares nobody just walks
+    const hop = moved && !this.calm && this.plan > 0.5 ? [...this.waiting.keys()].find((o) => this.s > o.a - 2.4 && this.s < o.a - 0.1) : undefined
+    if (hop) this.girl.pose('hop', this.clock), (this.girl.group.position.y += Math.abs(Math.sin(((this.s - hop.a) / 0.64) * Math.PI)) * 0.2)
+    else this.girl.stride(this.walked * 2.4, moved ? 0.65 : 0)
+    if (this.playing && this.held && !this.signal(this.held)) this.girl.look(this.looks)
 
     breeze.value = this.calm ? 0 : this.clock
     this.flutter(breeze.value)
@@ -753,8 +866,8 @@ export class Walk {
       k.kit.group.visible = size > 0.01
       k.kit.group.scale.set(size > 0.3 ? 1 : size / 0.3, size, size > 0.3 ? 1 : size / 0.3)
       if (k.kit.group.visible && d < 70 && (!this.calm || k.warm > this.clock || k.met < 0)) {
-        const by = this.over.find((o) => o.on?.lit && Math.abs(o.a - k.s) < 9)
-        k.kit.light = k.s >= 0 && by ? this.law.walk(by.on!, this.clock) : null
+        const by = this.over.find((o) => this.waiting.get(o) === k.key)
+        k.kit.light = by ? this.signal(by) : null
         k.kit.run(this.clock, this.calm && k.warm < this.clock ? 0 : Math.max(k.warm > this.clock ? 1 : 0, Math.min(1, (16 - d) / 9)))
         if (this.calm) k.met = 0
         // what answers whoever walks by, answers her
@@ -801,7 +914,7 @@ export class Walk {
   }
   /** where there is no light she looks to one side, to the other, and again */
   private get looks() {
-    return this.playing && !this.calm && this.held && !this.held.on?.lit ? Math.sin(Math.min(1, this.kerbed / 2.2) * Math.PI * 2) * 0.95 : 0
+    return this.playing && !this.calm && this.held && !this.signal(this.held) ? Math.sin(Math.min(1, this.kerbed / 2.2) * Math.PI * 2) * 0.95 : 0
   }
   private shoot(dt: number, here: P2, heading: number) {
     const dir = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading))
@@ -930,11 +1043,12 @@ export class Walk {
   /** what the kerb says to whoever stands at it */
   private kerb(): Kerb | null {
     if (!this.ready || this.visit || this.ended) return null
-    const on = this.over.find((o) => o.on?.lit && this.begun.has(o) && this.s >= o.a - 0.05 && this.s < o.b - 1)
+    const on = this.over.find((o) => this.signal(o) && this.begun.has(o) && this.s >= o.a - 0.05 && this.s < o.b - 1)
     if (on) return 'green'
     const o = this.over.find((x) => !this.begun.has(x) && x.a >= this.s - 0.3 && x.a - this.s < 2.5)
     if (!o) return null
-    return o.on ? (o.on.lit ? (this.law.walk(o.on, this.clock).go ? 'green' : 'red') : 'look') : o.b - o.a > 5 ? 'bare' : null
+    const light = this.signal(o)
+    return o.on ? (light ? (light.go ? 'green' : 'red') : 'look') : o.b - o.a > 5 ? 'bare' : null
   }
   private send(said: Said) {
     const key = JSON.stringify(said)

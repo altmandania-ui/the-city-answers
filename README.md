@@ -22,5 +22,7 @@
 ## The 3D walk
 - `src/walk/`: opened from a school's page in `#find`. Streets, houses, trees, lamps and school grounds come from the city's GIS and OpenStreetMap, through `server/`.
 - `server/data/crossings.json`: painted crossings missing from OpenStreetMap, read by eye from the city's 2026 aerial photo. Crossings are drawn only from these two sources.
+- `public/streets/` holds every school's street, prepared in advance so the walk opens at once. To refresh it: `cd server && uv run python -m app.snapshot --all --streets --out ../public/streets`.
+- The traffic light of the waiting square is a proposal wherever the city has none; "today" shows the crossing without it.
 - Not real data: the timing of the traffic lights, moving cars and people, the colours of houses, windows, balconies and gardens. School gates are estimated from the grounds and the streets.
 - The people in `public/people/` are adapted from Microsoft Rocketbox (MIT, see the licence file in that folder).

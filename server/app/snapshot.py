@@ -3,6 +3,8 @@
     uv run python -m app.snapshot 31468 30528 --out ../public/plans
     uv run python -m app.snapshot --all --out ../public/plans
 
+    uv run python -m app.snapshot --all --streets --out ../public/streets
+
 writes <id>.json for each school (the same body as GET /api/schools/<id>/plan) and index.json (the same as GET /api/schools).
 
 It is polite and can be stopped and run again: one school at a time, a pause after every school that was pulled from the
@@ -31,6 +33,7 @@ from .models import Plan, SchoolList
 from .osm import fill_cache
 from .plan import plan_for
 from .schools import load_schools, search
+from .street import street_for
 
 PAUSE = 5.0  # seconds between schools that were pulled from the sources
 FRESH_DAYS = 30
@@ -100,16 +103,48 @@ async def snapshot(ids: list[str] | None, out: Path, pause: float = PAUSE, fresh
     return failures
 
 
+async def streets(ids: list[str] | None, out: Path, pause: float = PAUSE, hub: Hub | None = None) -> list[str]:
+    """Saves what stands in the streets of the given schools, for the walk. Only a street with every layer is saved, so a file is
+    always whole; one that is there is skipped. Parked cars are not part of a street and are never written here."""
+    out.mkdir(parents=True, exist_ok=True)
+    async with httpx.AsyncClient(headers={"User-Agent": "school-walk-planner/0.1"}) as client:
+        hub = hub or Hub(client, Cache(CACHE_DIR))
+        records = await load_schools(hub)
+        if records is None:
+            return ["the city's schools list could not be loaded"]
+        by_id = {r.school.id: r for r in records}
+        failures: list[str] = []
+        todo = ids if ids is not None else [r.school.id for r in search(records, None)]
+        for n, sid in enumerate(todo, 1):
+            path = out / f"{sid}.json"
+            if sid not in by_id:
+                failures.append(f"{sid}: not in the city's list")
+                continue
+            if path.exists():
+                continue
+            asked = hub.asked
+            street = await street_for(Frame(by_id[sid].east, by_id[sid].north), hub, sid)
+            if street.missing:
+                failures.append(f"{sid}: missing {', '.join(street.missing)}")
+            else:
+                write(path, street.model_dump_json())
+            print(f"[{n}/{len(todo)}] {sid} {'saved' if not street.missing else failures[-1]}", flush=True)
+            if hub.asked > asked and n < len(todo):
+                await asyncio.sleep(pause)
+    return failures
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Writes plans as static files.")
     parser.add_argument("ids", nargs="*", help="k_mosad of each school")
     parser.add_argument("--all", action="store_true", help="every school of the city's list")
+    parser.add_argument("--streets", action="store_true", help="the streets for the walk, instead of the plans")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--fresh-days", type=float, default=FRESH_DAYS, help="a saved whole plan younger than this is skipped (default 30)")
     args = parser.parse_args()
     if bool(args.ids) == args.all:
         parser.error("give school ids, or --all")
-    failures = asyncio.run(snapshot(None if args.all else args.ids, args.out, fresh_days=args.fresh_days))
+    failures = asyncio.run(streets(None if args.all else args.ids, args.out)) if args.streets else asyncio.run(snapshot(None if args.all else args.ids, args.out, fresh_days=args.fresh_days))
     if failures:
         print(f"\n{len(failures)} failed:")
         print("\n".join(f"  {line}" for line in failures))

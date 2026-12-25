@@ -50,6 +50,8 @@ export class Kit {
   hot: Spot[] = []
   /** the light of the crossing it stands at, if there is one */
   light: { go: boolean; part: number } | null = null
+  /** the one that stands at a road is told how far from the kerb there is room for it, and on which side the post is */
+  fit: ((back: number, side: number, bend: number) => void) | null = null
   sound: (n: number, kind?: 'bell' | 'drum') => void = () => {}
   private heats: { of: Float32Array; seconds: number }[] = []
   private last = 0

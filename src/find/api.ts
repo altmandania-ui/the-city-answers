@@ -167,10 +167,13 @@ export type Street = {
 }
 const streets = new Map<string, Promise<Street | null>>()
 export function streetOf(id: string): Promise<Street | null> {
-  if (API === null) return Promise.resolve(null)
   let s = streets.get(id)
   if (!s) {
-    s = get<Street>(`${API}/api/schools/${encodeURIComponent(id)}/street`, 60000).then((r) => (r.missing.length && streets.delete(id), r)).catch(() => (streets.delete(id), null))
+    // the file that was prepared in advance is whole; the server is asked only where there is none
+    const file = encodeURIComponent(id)
+    s = get<Street>(`${import.meta.env.BASE_URL}streets/${file}.json`, 20000)
+      .catch(() => (API === null ? Promise.reject(new Error('no server')) : get<Street>(`${API}/api/schools/${file}/street`, 60000)))
+      .then((r) => (r.missing.length && streets.delete(id), r)).catch(() => (streets.delete(id), null))
     streets.set(id, s)
   }
   return s

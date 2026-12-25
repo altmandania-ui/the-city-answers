@@ -403,7 +403,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${new THREE.Color(SKY.haze).toArra
       const long = far(p, q)
       const c: P2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
       // a gap for the way in
-      if (long < 0.3 || (line.length > 6 && (i + door) % 13 < 2) || onLine(c, path).d < 0.75 || floor.at(c) === ROAD) return
+      if (long < 0.3 || (line.length > 6 && (i + door) % 13 < 2) || onLine(c, path).d < 0.75) return
+      // no garden wall over a road or a crossing, whatever the line of the plot does there
+      const [ax, az] = [(-(p[1] - q[1]) / long) * 0.7, ((p[0] - q[0]) / long) * 0.7]
+      if ([[0, 0], [ax, az], [-ax, -az]].filter(([x, z]) => [ROAD, ZEBRA].includes(floor.at([c[0] + x, c[1] + z]) as never)).length > (floor.at(c) === ROAD ? 0 : 1) || land.crossings.some((k) => far(k.at, c) < k.half + 0.5)) return
       if (keep.some((k) => far(k.at, c) < k.r)) return
       if (land.school && onLine(c, [...land.school.ring, land.school.ring[0]]).d < 2) return
       const turn = Math.atan2(-(p[1] - q[1]), p[0] - q[0])

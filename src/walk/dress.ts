@@ -7,34 +7,11 @@ import { HOUSE, ROAD, ZEBRA, even, far, nearestStreet, onLine, type Wall } from 
 import { C } from './kit'
 import type { Crossing, Lights } from './traffic'
 import { MODELS, palmHead, type ModelName } from './models'
-import { Setter, crownOf, lettering, lines, placed, roll, signs } from './stagehand'
+import { Setter, crownOf, lettering, lines, placed, roll, signs, man } from './stagehand'
 
 /** what the moving part of the street needs to know */
 export type Dressed = { stops: P2[]; cats: P2[]; lenses: { red: THREE.InstancedMesh; amber: THREE.InstancedMesh; green: THREE.InstancedMesh; of: { j: number; group: number }[] } | null; men: { red: THREE.InstancedMesh; green: THREE.InstancedMesh; of: Crossing[] } | null; solid: P2[] }
 
-/** the little man of the light, standing or walking, white on nothing: the light gives him his colour */
-function man(walking: boolean) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  g.strokeStyle = g.fillStyle = '#fff'
-  g.lineCap = g.lineJoin = 'round'
-  g.beginPath()
-  g.arc(64, 22, 12, 0, 7)
-  g.fill()
-  const line = (w: number, ...p: number[]) => {
-    g.lineWidth = w
-    g.beginPath()
-    for (let i = 0; i < p.length; i += 2) i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[i], p[i + 1])
-    g.stroke()
-  }
-  line(22, 64, 48, 64, 74)
-  if (walking) line(12, 62, 76, 46, 98, 32, 114), line(12, 66, 76, 82, 94, 88, 116), line(9, 60, 46, 40, 58, 34, 74), line(9, 68, 46, 86, 60, 98, 56)
-  else line(12, 58, 76, 57, 116), line(12, 71, 76, 72, 116), line(9, 52, 46, 46, 78), line(9, 76, 46, 82, 78)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 
 export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, path: P2[], sights: P2[][], keep: Keep, small: boolean, law: Lights): Dressed {
   const set = new Setter(group, path)

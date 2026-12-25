@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { C, Kit, type Key } from './kit'
+import { man } from './stagehand'
 
 type Lamp = THREE.MeshLambertMaterial | THREE.MeshStandardMaterial
 const lit = (m: THREE.Mesh, k: number, colour: string = C.glow) => ((m.material as Lamp).emissive.set(colour), ((m.material as Lamp).emissiveIntensity = 0.12 + k))
@@ -99,50 +100,80 @@ const books = (k: Kit, from: number, n: number, y: number, z: number) => {
 /** a hedgehog in tiles, seen from the side: # is its back, o its face */
 const HEDGEHOG = ['...####...', '..#######.', '.#########', '##########o', '##########ooo', '.#########oo', '..oo...oo']
 
+export const WAITING = new Set([1, 111])
 const BUILD: Record<number, (k: Kit) => void> = {
+  // Drawn in its own metres: the kerb at z = 0, the road beyond it. The yellow squares lead to the red one, and there one waits.
   1(k) {
-    const squares = [C.yellow, C.red, C.yellow, C.red, C.yellow].map((c, i) => k.box(0.6, 0.03, 0.6, c, -1.9 + i * 0.72, 0.015, i % 2 ? 0.26 : -0.26, { own: true, of: 'enamel', round: 0.012 }))
-    const step = k.heat(5, 1.4)
-    k.ticks.push(() => squares.forEach((s, i) => ((s.position.y = 0.03 - step[i] * 0.012), lit(s, step[i] * 0.9, i % 2 ? C.red : C.yellow))))
-    // the waiting plate, in its steel frame
-    k.box(0.98, 0.03, 0.98, C.steel, 1.85, 0.005, 0.1, { of: 'steel' })
-    const wait = k.box(0.86, 0.05, 0.86, C.red, 1.85, 0.015, 0.1, { own: true, of: 'enamel' })
-    feet(k, 1.85, 0.075, 0.1, C.white)
-    // the light in the kerb
-    k.box(5.2, 0.09, 0.2, C.stone, 0.1, 0, -0.98, { of: 'concrete' })
-    const strip = Array.from({ length: 13 }, (_, i) => k.box(0.32, 0.02, 0.05, C.white, -2.2 + i * 0.385, 0.085, -0.95, { own: true, ink: false }))
-    // the post that shows how long is left
-    k.box(0.44, 0.05, 0.44, C.steel, 2.62, 0, -0.5, { of: 'steel' })
-    k.box(0.27, 2.45, 0.27, C.white, 2.62, 0.05, -0.5, { of: 'enamel', round: 0.045 })
-    k.box(0.12, 1.24, 0.03, C.dark, 2.62, 0.7, -0.365)
-    const time = Array.from({ length: 8 }, (_, i) => k.box(0.085, 0.12, 0.02, C.white, 2.62, 0.74 + i * 0.147, -0.345, { own: true, ink: false }))
-    k.box(0.42, 0.4, 0.42, C.dark, 2.62, 2.5, -0.5, { of: 'enamel' })
-    k.disc(0.09, 0.09, '#6B655E', 2.62, 2.7, -0.28)
-    k.disc(0.045, 0.045, C.yellow, 2.62, 2.7, -0.265)
+    const lane = k.add(new THREE.Group())
+    const put = <T extends THREE.Object3D>(o: T) => (lane.add(o), o)
+    // the row turns about the red square where the pavement does not run straight on
+    const row = put(new THREE.Group())
+    row.position.z = -0.85
+    const squares = [C.yellow, '#F3E3A0', C.yellow].map((c, i) => k.box(0.62, 0.03, 0.56, c, 0, 0.012, -1.99 + i * 0.64, { own: true, of: 'enamel', round: 0.012 }))
+    row.add(...squares)
+    const step = k.heat(3, 1.4)
+    k.ticks.push(() => squares.forEach((s, i) => ((s.position.y = 0.027 - step[i] * 0.01), lit(s, step[i] * 0.9, C.yellow))))
+    put(k.box(0.9, 0.03, 0.9, C.yellow, 0, 0.005, -0.85, { own: true, of: 'enamel' }))
+    const wait = put(k.box(0.76, 0.05, 0.76, C.red, 0, 0.012, -0.85, { own: true, of: 'enamel' }))
+    const before = k.group.children.length
+    feet(k, 0, 0.066, -0.85, C.white)
+    k.group.children.slice(before).forEach(put)
+    const pool = (r: number, z: number, wide = 1) => {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2).scale(wide, 1, 1), new THREE.MeshBasicMaterial({ color: C.yellow, transparent: true, opacity: 0, depthWrite: false }))
+      m.position.set(0, 0.05, z)
+      return m
+    }
+    const glow = put(pool(0.95, -0.85))
+    // the light in the kerb, for whoever drives
+    const strip = Array.from({ length: 9 }, (_, i) => k.box(0.35, 0.05, 0.15, C.yellow, (i - 4) * 0.355, 0.02, -0.06, { own: true, ink: false }))
+    const spill = k.add(pool(1.7, 0.55, 1.15))
+    // the traffic light itself, and on its post the time that is left, at a child's height
+    const post = k.add(new THREE.Group())
+    const up = <T extends THREE.Object3D>(o: T) => (post.add(o), o)
+    up(k.box(0.36, 0.04, 0.36, C.steel, 0, 0, 0, { of: 'steel' }))
+    up(k.box(0.15, 2.5, 0.15, C.steel, 0, 0.02, 0, { of: 'steel', round: 0.02 }))
+    up(k.box(0.42, 0.98, 0.3, C.dark, 0, 2.2, 0, { of: 'enamel', round: 0.03 }))
+    const men = [false, true].map((walking, i) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34).rotateY(Math.PI).translate(0, 2.92 - i * 0.44, -0.158), new THREE.MeshBasicMaterial({ map: man(walking), transparent: true }))
+      return up(m).material
+    })
+    up(k.box(0.2, 0.86, 0.12, C.white, 0, 0.86, -0.13, { of: 'enamel', round: 0.03 }))
+    const time = Array.from({ length: 8 }, (_, i) => up(k.box(0.13, 0.08, 0.02, C.white, 0, 0.91 + i * 0.096, -0.195, { own: true, ink: false })))
     const stood = k.heat(1, 1.6)
-    // the bars, the kerb and the plate say what the light of this very crossing says
+    const off = new THREE.Color('#39352f')
+    const [redOn, greenOn] = [new THREE.Color('#ff5a48'), new THREE.Color('#5ff09a')]
     k.ticks.push((t, near) => {
       const now = k.light ?? { go: t % 14 > 10, part: t % 14 > 10 ? 1 - ((t % 14) - 10) / 4 : 1 - (t % 14) / 10 }
       const colour = now.go ? '#5FCF86' : C.yellow
-      time.forEach((m, i) => lit(m, i / 8 < now.part ? 0.95 : 0, colour))
-      strip.forEach((m, i) => lit(m, now.go ? 0.9 : (0.15 + wave(t * 1.6, i, 13) * 0.5) * near, now.go ? '#5FCF86' : C.red))
+      time.forEach((m, i) => lit(m, i / 8 < now.part ? 1.1 : 0, colour))
+      men[0].color.copy(now.go ? off : redOn)
+      men[1].color.copy(now.go ? greenOn : off)
+      strip.forEach((m, i) => lit(m, now.go ? 1.1 : 0.35 + wave(t * 1.6, i, 9) * 0.5, now.go ? '#5FCF86' : C.yellow))
       ;(wait.material as Lamp).color.set(now.go ? C.green : C.red)
-      lit(wait, stood[0] * 0.7 + (now.go ? 0.4 : 0), now.go ? '#5FCF86' : C.red)
+      lit(wait, stood[0] * 0.7 + (now.go ? 0.5 : 0.12), now.go ? '#5FCF86' : C.red)
+      glow.material.color.set(colour)
+      glow.material.opacity = near * (0.16 + stood[0] * 0.3)
+      spill.material.color.set(colour)
+      spill.material.opacity = near * 0.2
     })
-    const xs = squares.map((q) => q.position.x)
+    let back = 0
+    k.fit = (b, side, bend) => {
+      back = b
+      row.rotation.y = bend
+      lane.position.z = -b
+      post.position.set(1.95 * side, 0, -0.16)
+      k.hot = [[0, 0.1, -0.85 - b], [1.95 * side, 1.3, -0.36]]
+    }
+    k.fit(0, 1, 0)
     k.onTouch.push((p) => {
-      if (p.x > 1.3) return void ((stood[0] = 1), k.sound(0))
-      const i = nearest(xs, p.x)
+      const from = Math.hypot(p.x, p.z + back + 0.85)
+      if (p.z + back > -1.1 || from < 0.45 || from > 2.6) return void ((stood[0] = 1), k.sound(0))
+      const i = nearest([1.99, 1.35, 0.71], from)
       step[i] = 1
       k.sound(i + 1)
     })
-    k.hot.push([-1.18, 0.08, 0.26], [1.85, 0.12, 0.1])
-    k.play(12, [
-      { t: 0, x: -2.7, z: 0.3 }, { t: 0.9, x: -2.5, z: 0.1, do: 'hop' },
-      ...xs.map((x, i): Key => ({ t: 1.5 + i * 0.62, x, z: i % 2 ? 0.26 : -0.26, do: 'hop', hit: [x, 0.05, 0] })),
-      { t: 4.8, x: 1.85, z: 0.1, y: 0.03, turn: Math.PI, do: 'idle', hit: [1.85, 0.05, 0.1] }, { t: 10.2, x: 1.85, z: 0.1, y: 0.03, turn: Math.PI },
-    ])
-    k.adult(1.1, 0.75, Math.PI)
+    put(k.play(12, [{ t: 0, x: -0.95, z: -1.05, turn: 0.35 }, { t: 7, x: -0.95, z: -1.05, turn: 0.35, do: 'reach' }, { t: 9, x: -0.95, z: -1.05, turn: 0.35 }]).group)
+    put(k.adult(-1.35, -1.75, 0.3))
   },
   2(k) {
     const n = 9

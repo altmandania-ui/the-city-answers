@@ -204,6 +204,7 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
           <h2>מצויר</h2>
           <p>מי שנוסע, הולך ועף, זמני הרמזורים, הצבעים, החלונות, המרפסות, הגדרות והגינות.</p>
           <p className="wk-credit">דמויות: <bdi>Microsoft Rocketbox</bdi></p>
+          {walk.current?.proposed && <p>הרמזור של משבצת ההמתנה הוא הצעה. היום אין רמזור במעבר הזה.</p>}
           {!street.ground.school?.sure && <p>מקום השער משוער.</p>}
         </div>
       )}

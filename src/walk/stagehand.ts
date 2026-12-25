@@ -207,3 +207,27 @@ export function signs(sheet: ReturnType<typeof lettering>, list: { i: number; at
   m.frustumCulled = false
   return m
 }
+
+/** the little man of the light, standing or walking, white on nothing: the light gives him his colour */
+export function man(walking: boolean) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')!
+  g.strokeStyle = g.fillStyle = '#fff'
+  g.lineCap = g.lineJoin = 'round'
+  g.beginPath()
+  g.arc(64, 22, 12, 0, 7)
+  g.fill()
+  const line = (w: number, ...p: number[]) => {
+    g.lineWidth = w
+    g.beginPath()
+    for (let i = 0; i < p.length; i += 2) i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[i], p[i + 1])
+    g.stroke()
+  }
+  line(22, 64, 48, 64, 74)
+  if (walking) line(12, 62, 76, 46, 98, 32, 114), line(12, 66, 76, 82, 94, 88, 116), line(9, 60, 46, 40, 58, 34, 74), line(9, 68, 46, 86, 60, 98, 56)
+  else line(12, 58, 76, 57, 116), line(12, 71, 76, 72, 116), line(9, 52, 46, 46, 78), line(9, 76, 46, 82, 78)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
