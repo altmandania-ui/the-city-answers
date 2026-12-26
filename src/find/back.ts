@@ -17,13 +17,6 @@ export const openTab = (slug: string, tab: Tab) => {
   dispatchEvent(new Event(TAB_EVENT)) // the page may be open already
   location.hash = `#find/${ID_OF[slug]}`
 }
-/** the layers lifted off the map: the knowledge map's own view */
-let lift = false
-export const takeLift = () => { const l = lift; lift = false; return l }
-export const openLifted = (slug: string) => {
-  lift = true
-  location.hash = slug === 'school-arnon' ? '#web' : `#web/${slug}`
-}
 /** straight into the street: the 3D walk opens as soon as the school's map is ready */
 let walkIn = false
 export const takeWalk = () => { const w = walkIn; walkIn = false; return w }

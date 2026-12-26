@@ -154,9 +154,14 @@ export class Cast {
       bodies.delete(who.body) // the drawn one stays; the next walk tries again
     }
   }
+  /** `on`: they throw their own shadow, on whatever is beside them, for as far as `real` metres */
+  casts(on: boolean) {
+    for (const p of this.all) p.casts(on && this.real > 0)
+  }
+  real = 0
   /** fewer corners for whoever is far, nobody where nobody can be seen */
   seen(eye: THREE.Vector3, small: boolean) {
-    for (const p of this.all) p.seen(eye, small)
+    for (const p of this.all) p.seen(eye, small, this.real)
   }
   dispose() {
     this.gone = true
@@ -252,7 +257,10 @@ export class Person {
     this.high = this.stand
     this.set()
   }
-  seen(eye: THREE.Vector3, small: boolean) {
+  casts(on: boolean) {
+    for (const o of [this.near, this.far, this.bag]) if (o) o.castShadow = on
+  }
+  seen(eye: THREE.Vector3, small: boolean, real = 0) {
     if (!this.near) return
     const d = Math.hypot(this.group.getWorldPosition(v1).x - eye.x, v1.z - eye.z, v1.y + 1 - eye.y)
     this.hidden = d > 130
@@ -260,7 +268,7 @@ export class Person {
     this.model.visible = d > 1.35
     this.near.visible = d < (small ? 9 : 17)
     this.far!.visible = !this.near.visible && !this.hidden
-    this.flat!.visible = d < (small ? 26 : 55)
+    this.flat!.visible = d >= real && d < (small ? 26 : 55)
     if (this.bag) (this.bag.visible = d < 60), (this.pall!.visible = this.flat!.visible)
   }
 

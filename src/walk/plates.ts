@@ -663,36 +663,66 @@ export function plates(group: THREE.Group, real: Real, land: Land, path: P2[], {
   const stopAt = (p: P2, name: string, turn: number) => {
     const n = facts?.stops.filter((s) => s.name === name).sort((a, b) => far(to(a.at), p) - far(to(b.at), p))[0]?.n ?? null
     const buses = real.facts?.lines.find((l) => l.n === String(n))?.lines ?? []
-    const box = words.add(`stop ${name} ${n}`, 256, 384, (g, w, h) => {
-      g.fillStyle = '#FFFFFF'
+    // white and blue above with its name and number, and under it the yellow table of the buses that stop here
+    const box = words.add(`stop ${name} ${n}`, 384, 360, (g, w, h) => {
+      g.fillStyle = '#F3AE1C'
       g.fillRect(-2, -2, w + 4, h + 4)
-      g.fillStyle = '#F2B21B'
-      g.fillRect(-2, -2, w + 4, 204)
+      g.fillStyle = '#FFFFFF'
+      g.fillRect(-2, -2, w + 4, 122)
+      g.fillStyle = '#23479A'
+      g.fillRect(-2, -2, 96, 122)
       // the bus from in front
-      g.fillStyle = '#1a1a1a'
+      g.fillStyle = '#FFFFFF'
       g.beginPath()
-      g.roundRect(70, 26, 116, 138, 16)
+      g.roundRect(22, 20, 52, 66, 9)
       g.fill()
-      for (const x of [82, 154]) g.fillRect(x, 158, 22, 22)
-      g.fillStyle = '#F2B21B'
+      for (const x of [28, 58]) g.fillRect(x, 84, 10, 11)
+      g.fillStyle = '#23479A'
       g.beginPath()
-      g.roundRect(82, 54, 92, 58, 7)
+      g.roundRect(28, 33, 40, 27, 4)
       g.fill()
-      g.fillRect(96, 36, 64, 9)
-      for (const x of [92, 164]) disc(g, x, 138, 8, '#F2B21B')
-      g.fillStyle = '#17386F'
+      for (const x of [33, 63]) disc(g, x, 73, 4, '#23479A')
+      g.fillStyle = '#1d2a4a'
       g.direction = 'rtl'
       const [one, two] = name.split('/')
-      say(g, one, w / 2, two ? 246 : 262, 40, w - 24, 700)
-      if (two) say(g, two, w / 2, 290, 36, w - 24, 600)
-      // its own number, and under it the buses that stop here
-      if (n) (g.fillStyle = '#1a1a1a'), say(g, String(n), w / 2, buses.length ? 332 : 352, buses.length ? 34 : 50, w - 24, 700)
-      if (buses.length) (g.fillStyle = '#17386F'), (g.direction = 'ltr'), say(g, buses.join('  '), w / 2, 370, 34, w - 20, 800)
+      const mid = (w + 94) / 2
+      say(g, one, mid, two ? 38 : 52, 34, w - 112, 700)
+      if (two) say(g, two, mid, 72, 30, w - 112, 600)
+      if (n) say(g, String(n), mid, 107, 27, w - 112, 700)
+      const rows = Math.max(4, Math.ceil(buses.length / 3))
+      const tall = (h - 126) / rows
+      g.strokeStyle = 'rgba(30,24,10,0.55)'
+      g.lineWidth = 2
+      for (let i = 0; i <= rows; i++) g.beginPath(), g.moveTo(10, 124 + i * tall), g.lineTo(w - 10, 124 + i * tall), g.stroke()
+      g.fillStyle = '#17140d'
+      g.direction = 'ltr'
+      buses.forEach((l, i) => say(g, l, w - 64 - (i % 3) * 124, 124 + (Math.floor(i / 3) + 0.76) * tall, Math.min(46, tall * 0.8), 112, 800))
     })
-    stand(p, 2.95)
+    stand(p, 3.35)
     signs.push({ what: 'stop flag', at: p, out: [Math.sin(turn + 1.57), Math.cos(turn + 1.57)] })
-    board(told, box, RECT, 0.46, 0.69, placed(p[0], 2.52, p[1], turn + Math.PI / 2).multiply(placed(0.27, 0, -0.012)), { thick: 0.024, both: true, glow: 0.18, tin: new THREE.Color('#3b3f42') })
-    for (const y of [2.72, 2.32]) metal.put(clamp, placed(p[0], y, p[1], turn + Math.PI / 2).multiply(placed(0.03, 0, 0)), TIN)
+    board(told, box, RECT, 0.74, 0.69, placed(p[0], 2.95, p[1], turn + Math.PI / 2).multiply(placed(0.42, 0, -0.012)), { thick: 0.024, both: true, glow: 0.18, tin: new THREE.Color('#3b3f42') })
+    // the lit poster of the shelter: our own, on both of its sides
+    const poster = words.add('poster', 300, 460, (g, w, h) => {
+      g.fillStyle = '#FFD54A'
+      g.fillRect(-2, -2, w + 4, h + 4)
+      g.fillStyle = '#FBF7E8'
+      g.fillRect(-2, h * 0.74, w + 4, h)
+      // she goes to school, as in the drawings: ochre, with a red bag
+      const shape = (f: string, d: string) => ((g.fillStyle = f), g.fill(new Path2D(d)))
+      shape('#B9791F', 'M128 296L116 352L104 386L124 388L140 350L152 306L168 350L184 386L204 382L188 344L178 292Z')
+      shape('#D9962F', 'M126 196Q152 184 178 196L186 300Q152 310 118 300Z')
+      shape('#C9503F', 'M120 200Q96 204 98 236L102 272Q104 284 124 282Z')
+      shape('#E8B66A', 'M174 204Q200 222 214 252L204 258Q186 238 172 228Z')
+      disc(g, 153, 160, 27, '#E8B66A')
+      shape('#8A5418', 'M126 164Q122 130 154 130Q182 132 180 156Q160 146 142 152Q136 170 118 192Q108 190 112 176Z')
+      g.fillStyle = '#231F18'
+      g.direction = 'rtl'
+      say(g, 'העיר עונה', w / 2, 62, 60, w - 40, 800)
+      say(g, 'לילד', w / 2, 112, 60, w - 40, 800)
+    })
+    const own = placed(p[0], 0, p[1], turn).multiply(placed(2.5, 0, -0.55))
+    for (const k of [1, -1]) board(told, poster, RECT, 1.18, 1.86, own.clone().multiply(placed(1.98 + k * 0.088, 1.27, -0.02, (k * Math.PI) / 2)), { thick: 0.004, glow: 0.9 })
+    for (const y of [3.16, 2.74]) metal.put(clamp, placed(p[0], y, p[1], turn + Math.PI / 2).multiply(placed(0.03, 0, 0)), TIN)
   }
 
   const finish = () => {

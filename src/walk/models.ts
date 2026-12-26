@@ -233,22 +233,34 @@ export const MODELS = {
     for (const [a, b, r] of [[[-0.2, 0.42, 0], [0.2, 0.42, 0], 0.052], [[0, 0.36, 0], [0, 0.36, 0.2], 0.066]] as [V3, V3, number][]) k.rod(r, a, b, '#B3261E', LACQUER, 12)
     for (const [a, b, r] of [[[-0.235, 0.42, 0], [-0.19, 0.42, 0], 0.062], [[0.19, 0.42, 0], [0.235, 0.42, 0], 0.062], [[0, 0.36, 0.19], [0, 0.36, 0.24], 0.08]] as [V3, V3, number][]) k.rod(r, a, b, '#C9A24A', STEEL, 6)
   }),
-  /** a bus stop: a thin roof on steel, clear glass behind, wood to sit on, and a dark panel at its end */
+  /** a bus stop as those of the city are: posts of grey steel, a pale roof that rises towards the road, clear glass behind and at one end,
+   * the lit poster in its dark frame at the other, a bench of slats, and on the ground beside it the bay of whoever comes in a wheelchair */
   stop: form((k) => {
-    for (const x of [-1.8, 0, 1.8]) k.box(0.08, 2.5, 0.08, x, 0, -0.62, '#4A4F52', LACQUER)
-    k.slab([[-0.8, 2.46], [0.9, 2.58], [0.92, 2.66], [-0.8, 2.6]], 4.3, 0, '#4A4F52', LACQUER, 0.015)
-    k.box(4.1, 0.015, 1.4, 0, 2.47, 0.03, '#E4E4DE', PLASTIC, 0, -0.07)
-    k.box(1.2, 0.012, 0.07, 0, 2.47, 0.2, C.glow, PLASTIC, 0, -0.07)
-    for (const y of [0.35, 1.25, 2.2]) k.box(3.6, 0.035, 0.03, 0, y, -0.62, '#4A4F52', LACQUER)
-    for (let i = 0; i < 4; i++) k.box(1.9, 0.035, 0.085, -0.5, 0.45, -0.5 + i * 0.1, TEAK, WOOD)
-    for (const x of [-1.3, 0.3]) k.slab([[-0.56, 0.44], [-0.12, 0.44], [-0.3, 0.36], [-0.5, 0.02], [-0.56, 0.02]], 0.05, x, '#4A4F52')
-    k.box(0.14, 2.05, 1.25, 1.86, 0.25, 0, '#4A4F52', LACQUER, 0.02)
-    k.box(0.15, 1.72, 1.06, 1.86, 0.42, 0, '#C9D3D1', GLASS)
+    const [S, D] = ['#8B9194', '#2A2E31']
+    for (const x of [-1.95, 0, 1.95]) k.box(0.09, 2.42, 0.09, x, 0, -0.66, S, ZINC), k.rod(0.03, [x, 2.34, -0.64], [x, 2.6, 0.62], S, ZINC, 8)
+    k.box(0.07, 2.52, 0.07, -1.95, 0, 0.5, S, ZINC)
+    k.slab([[-0.86, 2.42], [0.92, 2.74], [0.93, 2.82], [-0.86, 2.5]], 4.5, 0, S, ZINC, 0.012)
+    k.slab([[-0.8, 2.405], [0.86, 2.703], [0.86, 2.72], [-0.8, 2.42]], 4.36, 0, '#E9ECEA', PLASTIC)
+    for (const x of [-1.1, 1.1]) k.slab([[-0.5, 2.448], [0.6, 2.646], [0.6, 2.652], [-0.5, 2.455]], 0.09, x, C.glow, PLASTIC)
+    for (const y of [0.22, 0.98, 2.2]) k.box(3.86, 0.045, 0.035, 0, y, -0.66, S, ZINC)
+    for (const y of [0.22, 2.2]) k.box(0.035, 0.045, 1.12, -1.95, y, -0.08, S, ZINC)
+    for (let i = 0; i < 5; i++) k.box(2.3, 0.03, 0.07, -0.62, 0.45, -0.55 + i * 0.085, TEAK, WOOD, 0.006)
+    for (let i = 0; i < 3; i++) k.box(2.3, 0.07, 0.028, -0.62, 0.6 + i * 0.1, -0.6 - i * 0.008, TEAK, WOOD, 0.006)
+    for (const x of [-1.6, -0.62, 0.36]) k.box(0.05, 0.45, 0.32, x, 0, -0.4, D), k.box(0.05, 0.045, 0.5, x, 0.76, -0.38, D)
+    k.box(0.17, 2.14, 1.36, 1.98, 0.16, -0.02, D, LACQUER, 0.03)
+    k.box(0.1, 0.18, 1.0, 1.98, 0, -0.02, D)
+    // the paint on the pavement
+    const paint = '#E6E5DE'
+    for (const x of [-3.9, -2.75]) k.box(0.07, 0.006, 1.2, x, 0.012, 0.25, paint, STONE)
+    for (const z of [-0.35, 0.85]) k.box(1.22, 0.006, 0.07, -3.325, 0.012, z, paint, STONE)
+    k.put(new THREE.TorusGeometry(0.2, 0.028, 4, 20, Math.PI * 1.35).rotateZ(-2.6).scale(1, 1, 0.12).rotateX(-Math.PI / 2).translate(-3.34, 0.016, 0.38), paint, STONE)
+    k.box(0.06, 0.006, 0.36, -3.38, 0.013, 0.12, paint, STONE), k.box(0.26, 0.006, 0.06, -3.26, 0.013, 0.3, paint, STONE), k.box(0.06, 0.006, 0.26, -3.13, 0.013, 0.43, paint, STONE)
+    k.put(new THREE.CylinderGeometry(0.055, 0.055, 0.006, 12).translate(-3.4, 0.016, -0.14), paint, STONE)
   }),
   /** glass for its back and its end, seen through */
   panes: form((k) => {
-    k.box(3.52, 1.86, 0.012, 0, 0.37, -0.62, '#DCE8E6', GLASS)
-    k.box(0.012, 1.8, 0.62, -1.8, 0.4, -0.28, '#DCE8E6', GLASS)
+    k.box(3.8, 1.94, 0.012, 0, 0.25, -0.66, '#DCE8E6', GLASS)
+    k.box(0.012, 1.94, 1.06, -1.95, 0.25, -0.08, '#DCE8E6', GLASS)
   }),
   /** hoops to tie a bicycle to; some stand empty */
   bikes: form((k) => {

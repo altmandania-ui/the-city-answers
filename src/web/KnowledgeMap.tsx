@@ -1,4 +1,3 @@
-import { takeLift } from '../find/back'
 import { LayerSwitches } from '../components/LayerSwitches'
 import type { ReactElement } from 'react'
 // מפת הידע: the whole project in one drawing, in one space.
@@ -529,7 +528,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
     })
   const F = useFrames()
   const caps = useMemo(() => capsFor(F), [F])
-  const [mode, setMode] = useState<Mode>(() => (takeLift() ? 'lifted' : readLink(location.hash).mode))
+  const [mode, setMode] = useState<Mode>(() => readLink(location.hash).mode)
   const [t, setT] = useState(0)
   const [sel, setSel] = useState<Sel>(() => readLink(location.hash).sel)
   // the address follows what is open; a pasted address opens it

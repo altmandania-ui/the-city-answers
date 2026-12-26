@@ -8,13 +8,12 @@ import { Floor, GARDEN, HOUSE, Houses, LANE, PAVED, ROAD, SCHOOL, ZEBRA, far, in
 import { housesOf } from './houses'
 import { pavement } from './pavement'
 import { park } from './cars'
+import { kerbside } from './kerbside'
 import { Setter, roll } from './stagehand'
 
 /** the ground, the streets and the houses, before anything is drawn: the walk is laid on them first */
 export function survey(plan: Plan, cars: P2[][], real: Real) {
   const to = metresIn(plan.frame)
-  const stand = cars.map((c) => c.map(to))
-  const mid = stand.map((c): P2 => [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2])
   const streets = real.ground.ways.map((w) => ({ line: w.line.map(to), half: w.half, name: w.name }))
   const houses = plan.base.buildings.map((b) => b.ring.map(to))
   const [road, paved] = [real.ground.road, real.ground.paved].map((all) => all.map((rings) => rings.map((r) => r.map(to))))
@@ -59,7 +58,11 @@ export function survey(plan: Plan, cars: P2[][], real: Real) {
     ...crossings.map((c) => ({ kind: ZEBRA, line: 3, rings: [[-1, 1].map((k): P2 => [c.at[0] - c.dir[1] * k * (c.half + 0.4), c.at[1] + c.dir[0] * k * (c.half + 0.4)])] })),
     ...houses.map((r) => ({ kind: HOUSE, rings: [r] })),
   ])
-  return { to, crossings, stand, mid, streets, houses, ours, gardens, road, paved, school, floor, blocks: new Houses(houses, streets), radius: plan.frame.radius, /** the tops of the front walls along the walk: where, which way the pavement is, how high */ ledges: [] as { at: P2; out: P2; high: number }[], /** the front door the walk begins at (home.ts) */ home: null as { at: P2; out: P2; n: number; street: string | null } | null }
+  // where nobody looked at the photo, the rows by the kerbs are drawn
+  const row = cars.length ? { cars: cars.map((c) => c.map(to)), motos: [] } : kerbside({ to, streets, floor, crossings }, real)
+  const stand = row.cars
+  const mid = stand.map((c): P2 => [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2])
+  return { to, crossings, stand, mid, /** the rows are ours, and not the photo's */ drawn: !cars.length, motos: row.motos, streets, houses, ours, gardens, road, paved, school, floor, blocks: new Houses(houses, streets), radius: plan.frame.radius, /** the tops of the front walls along the walk: where, which way the pavement is, how high */ ledges: [] as { at: P2; out: P2; high: number }[], /** the front door the walk begins at (home.ts) */ home: null as { at: P2; out: P2; n: number; street: string | null } | null }
 }
 export type Land = ReturnType<typeof survey>
 /** what keeps to itself: no front wall, no tree and no lamp is put where one of these stands */

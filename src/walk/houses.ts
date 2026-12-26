@@ -436,7 +436,7 @@ export function* housesOf(plan: Plan, land: Land, real: Real, path: P2[], set: S
       const old = kind !== 'new' && kind !== 'late'
       // the edge of the slab weeps
       if (old && dice() < 0.7) flat(walls, s, x0, x1, y - 0.168, y, d + 0.004, { ...plain, cell: CELL.dripWide, uv: part(CELL.dripWide, 0, 2.2, M, M) })
-      if (dice() < 0.26 * mess && old && long > 1.6) {
+      if (dice() < 0.4 * mess && old && long > 1.6) {
         // washing, on lines out of the balcony
         const w = Math.min(2.1, long - 0.3)
         const x = x0 + 0.15 + dice() * (long - 0.3 - w)

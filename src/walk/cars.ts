@@ -8,6 +8,7 @@ import { BUS, bendBus, bus, person } from './bus'
 import { bend } from './fold'
 import { onLine } from './ground'
 import { Hull, bendy, Pile, outline, stuff, type Cut, type Stuff, type V3 } from './hull'
+import { NUMBERS_GLSL, numbers } from './numbers'
 import { Setter, placed, roll } from './stagehand'
 
 export type Kind = 'hatch' | 'cross' | 'sedan' | 'van' | 'taxi'
@@ -29,7 +30,6 @@ const LAMP = stuff('#f3f4f2', 0.12, 0.1, 0, 2)
 const TAIL = stuff('#8f0d10', 0.09, 0, 0, 3)
 const CLEAR = stuff('#4b5156', 0.12, 0.3, 0, 2)
 const PLATE = stuff('#e9b61c', 0.45)
-const BLUE = stuff('#1d3f9a', 0.45)
 const TYRE = stuff('#1c1c1d', 0.88, 0, 0, 1)
 const TREAD = stuff('#161617', 0.95, 0, 0, 1)
 const RIM = stuff('#7f8488', 0.3, 0.7, 0, 1)
@@ -212,6 +212,19 @@ function pressing(f: Form, type: Exclude<Kind, 'taxi'>) {
   }
 }
 
+/** white, with a yellow lamp on the roof, the word on the doors in front and its number on those behind: so are the taxis here */
+function doors(k: Pile, f: Form) {
+  const h = new Hull(linesOf(f), Array(12).fill(1), Array(14).fill(1))
+  const all: V3[] = []
+  for (let u = 3; u < 10; u += 0.06) for (let v = 1; v < 5; v += 0.06) all.push(h.at(u, v).p)
+  const on = (x: number, y: number) => all.reduce((b, p) => ((p[0] - x) ** 2 + (p[1] - y) ** 2 < (b[0] - x) ** 2 + (b[1] - y) ** 2 ? p : b))[2] + 0.007
+  for (const [what, mid, y0, y1, wide] of [[1, 0.42, 0.53, 0.67, 0.63], [2, -0.52, 0.56, 0.665, 0.46]]) for (const s of [1, -1]) for (let i = 0; i < 4; i++) {
+    const [a, b] = [i / 4, (i + 1) / 4]
+    const at = (t: number, y: number): V3 => { const x = mid + (t - 0.5) * wide * s; return [x, y, on(x, y) * s] }
+    k.plate(at(a, y0), at(b, y0), at(b, y1), at(a, y1), [a, b], what)
+  }
+}
+
 const made = new Map<string, Look>()
 export function car(kind: Kind, level: Level, /** with somebody at the wheel */ driven = false): Look {
   const name = kind + level + driven
@@ -231,7 +244,8 @@ export function car(kind: Kind, level: Level, /** with somebody at the wheel */ 
       const f = FORMS.sedan
       const y = f.roof[2] + f.crown * 0.6
       sign.box([-0.3, -0.16], [y, y + 0.03], [-0.17, 0.17], TRIM)
-      sign.lump([-0.23, y + 0.085, 0], [0.075, 0.07, 0.19], stuff('#f2c21a', 0.3, 0, 0, 2), { square: 0.75, around: 8, up: 6 })
+      doors(sign, f)
+      sign.lump([-0.23, y + 0.1, 0], [0.075, 0.09, 0.19], stuff('#f2c21a', 0.3, 0, 0, 2), { square: 0.75, around: 8, up: 6 })
     }
     o = level < 2 ? { body: mergeGeometries([body, sign.done()]), glass } : { body, glass }
   } else o = finished(build(kind, level))
@@ -482,7 +496,7 @@ function fittings(k: Pile, g: Pile, h: Hull, f: Form, type: Exclude<Kind, 'taxi'
   void g
 }
 
-/** plates without a number, in the yellow of the country, the wiper of the rear window and the fin on the roof: these have no mirror */
+/** the plates in the yellow of the country, the wiper of the rear window and the fin on the roof: these have no mirror */
 function plates(k: Pile, h: Hull, f: Form, type: Exclude<Kind, 'taxi'>, level: Level) {
   if (level === 2) return
   const v0 = { hatch: 3.55, cross: 3.3, sedan: 3.45, van: 3.75 }[type]
@@ -492,11 +506,11 @@ function plates(k: Pile, h: Hull, f: Form, type: Exclude<Kind, 'taxi'>, level: L
     const lean = new THREE.Matrix4().makeRotationZ(Math.atan2(n[1] * way, Math.abs(n[0]))).setPosition(p[0], p[1], 0)
     const flat = (z0: number, z1: number, hh: number, out: number, of: Stuff) => {
       const q = [[out, -hh, z0], [out, -hh, z1], [out, hh, z1], [out, hh, z0]].map(([x, y, z]) => new THREE.Vector3(x * way, y, -z * way).applyMatrix4(lean).toArray() as V3)
-      k.quad(q[0], q[1], q[2], q[3], of)
+      if (of === PLATE) k.plate(q[0], q[1], q[2], q[3])
+      else k.quad(q[0], q[1], q[2], q[3], of)
     }
-    if (level === 0) flat(-0.266, 0.266, 0.063, 0.02, TRIM)
-    flat(-0.258, 0.258, 0.055, 0.024, PLATE)
-    if (level === 0) flat(-0.258, -0.226, 0.055, 0.025, BLUE)
+    if (level === 0) flat(-0.272, 0.272, 0.069, 0.02, TRIM)
+    flat(-0.26, 0.26, 0.0575, 0.024, PLATE)
   }
   if (level) return
   if (type !== 'sedan' && type !== 'van') h.band(k, [[12, 8.5], [11.2, 8.55], [10.7, 8.6]], 0.014, SEAM, 0.016, 0.2, 0.01), k.lump(h.at(12, 8.35).p, [0.03, 0.025, 0.035], SEAM, { around: 6, up: 4 })
@@ -564,15 +578,16 @@ export function carSkin(drives = false) {
       m.onBeforeCompile = (s, three) => {
         before.call(m, s, three)
         s.uniforms.dusk = bend.night
-        const head = `#include <common>\nattribute vec4 shine; varying vec4 vShine; varying vec3 vOn; varying float vUp; varying vec2 vWho;${drives ? '\nattribute vec2 hub, going; varying float vBrake;' : '\nattribute vec2 hub;'}`
+        s.uniforms.plates = { value: numbers() }
+        const head = `#include <common>\nattribute vec4 shine; varying vec4 vShine; varying vec3 vOn; varying float vUp; varying vec2 vWho;${drives ? '\nattribute vec2 hub; attribute vec3 going; varying float vBrake;' : '\nattribute vec2 hub;'}`
         s.vertexShader = s.vertexShader.replace('#include <common>', head)
           .replace('#include <color_vertex>', `vColor = vec4(color, 1.0);
 #ifdef USE_INSTANCING_COLOR
 vColor.rgb = mix(color, color * instanceColor.rgb, shine.z);
 #endif`)
           .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${drives ? '\nvec2 rolls = shine.w == 1.0 ? vec2(cos(going.x), sin(going.x)) : vec2(1.0, 0.0);\nobjectNormal.xy = vec2(objectNormal.x * rolls.x + objectNormal.y * rolls.y, objectNormal.y * rolls.x - objectNormal.x * rolls.y);' : ''}`)
-          .replace('#include <begin_vertex>', `#include <begin_vertex>\nvShine = shine; vOn = position; vUp = normal.y;\n#ifdef USE_INSTANCING\nvWho = fract(instanceMatrix[3].xz * vec2(0.137, 0.271));\n#else\nvWho = vec2(0.5);\n#endif${drives ? '\nvBrake = going.y;\nif (shine.w == 1.0) { vec2 o = position.xy - hub; transformed.xy = hub + vec2(o.x * rolls.x + o.y * rolls.y, o.y * rolls.x - o.x * rolls.y); }' : `\nif (shine.w == 1.0 && hub.x > 0.0) { float a = (fract(vWho.x * 7.3 + vWho.y * 3.1) - 0.5) * 0.42; a *= abs(a) * 4.0; float zc = sign(position.z) * 0.74; vec2 o = transformed.xz - vec2(hub.x, zc); transformed.xz = vec2(hub.x, zc) + vec2(o.x * cos(a) + o.y * sin(a), o.y * cos(a) - o.x * sin(a)); }`}`)
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float dusk; varying vec4 vShine; varying vec3 vOn; varying float vUp; varying vec2 vWho;${drives ? '\nvarying float vBrake;' : ''}`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\nvShine = shine; vOn = position; vUp = normal.y;\n#ifdef USE_INSTANCING\nvWho = fract(instanceMatrix[3].xz * vec2(0.137, 0.271));\n#else\nvWho = vec2(0.5);\n#endif${drives ? '\nvWho = vec2(going.z, fract(going.z * 7.3));\nvBrake = going.y;\nif (shine.w == 1.0) { vec2 o = position.xy - hub; transformed.xy = hub + vec2(o.x * rolls.x + o.y * rolls.y, o.y * rolls.x - o.x * rolls.y); }' : `\nif (shine.w == 1.0 && hub.x > 0.0) { float a = (fract(vWho.x * 7.3 + vWho.y * 3.1) - 0.5) * 0.42; a *= abs(a) * 4.0; float zc = sign(position.z) * 0.74; vec2 o = transformed.xz - vec2(hub.x, zc); transformed.xz = vec2(hub.x, zc) + vec2(o.x * cos(a) + o.y * sin(a), o.y * cos(a) - o.x * sin(a)); }`}`)
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float dusk; varying vec4 vShine; varying vec3 vOn; varying float vUp; varying vec2 vWho;${drives ? '\nvarying float vBrake;' : ''}\nuniform sampler2D plates;\n${NUMBERS_GLSL}`)
         if (m === glass) s.fragmentShader = s.fragmentShader
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vShine.x;')
           .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, clamp(vShine.z + 0.7 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0), 0.0, 1.0));')
@@ -583,6 +598,10 @@ float spots = 0.5 + 0.25 * sin(vOn.x * 5.1 + vWho.x * 40.0 + 2.0 * sin(vOn.z * 3
 float dirt = 0.45 + 0.75 * vWho.x;
 float dust = vShine.z * dirt * (0.42 * smoothstep(0.66, 0.18, vOn.y) * (0.75 + 0.25 * spots) + 0.16 * smoothstep(0.55, 0.95, vUp) * (0.55 + 0.45 * spots) + 0.03) + step(vShine.z, 0.01) * 0.14 * dirt * smoothstep(0.55, 0.1, vOn.y);
 if (vShine.w == 5.0) { dust = 0.0; diffuseColor.rgb *= mix(0.1, 0.72, smoothstep(2.5, 13.0, length(vViewPosition))); }
+if (vShine.w == 6.0) {
+  if (vColor.b > 0.2) { vec4 word = doorOf(plates, vColor.rg, vColor.b > 0.7 ? 1.0 : 0.0); if (word.a < 0.5) discard; diffuseColor.rgb = word.rgb; }
+  else diffuseColor.rgb = plateOf(plates, vColor.rg, vWho.x);
+}
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.38, 0.335, 0.27), dust);
 roughnessFactor = min(1.0, roughnessFactor + dust * 0.6);
 if (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.035); roughnessFactor = 0.95; }`)
@@ -604,7 +623,7 @@ radiance *= lit; irradiance = hemi + (irradiance - hemi) * lit * 0.4;`)
   return { body, glass, finish }
 }
 /** as they are in the streets here: nearly half of them white, then silver and greys, now and then a colour */
-export const COATS = ['#BEBFBB', '#BEBFBB', '#B6B7B2', '#BABCB9', '#A3A7AA', '#A3A7AA', '#74797E', '#474B50', '#5E6266', '#1B1D20', '#23262A', '#2A4260', '#7A2422'].map((c) => new THREE.Color(c))
+export const COATS = ['#D2D3D0', '#CFD0CC', '#D6D7D4', '#CBCCC8', '#D0D1CD', '#D4D5D2', '#A3A7AA', '#A3A7AA', '#74797E', '#474B50', '#5E6266', '#1B1D20', '#23262A', '#2A4260', '#7A2422'].map((c) => new THREE.Color(c))
 
 /** the soft dark under a car, one unit long and wide */
 function shade() {
@@ -677,7 +696,7 @@ export class Traffic {
     this.skin.finish()
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, most: number) => {
       const own = g.clone()
-      const going = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2)
+      const going = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3)
       own.setAttribute('going', going)
       const o = new THREE.InstancedMesh(own, m, most)
       o.frustumCulled = false
@@ -700,6 +719,9 @@ export class Traffic {
   long(i: number) {
     return sizeOf(this.kinds[i]).long
   }
+  casts(on: boolean) {
+    for (const s of this.sets) s.list[0].m.castShadow = on
+  }
   begin() {
     this.n = 0
     for (const s of this.sets) s.n = 0
@@ -710,7 +732,7 @@ export class Traffic {
     const s = this.sets.find((o) => o.kind === kind && o.near === away < (kind === 'bus' ? 45 : 24))!
     const at = placed(x, 0.02, z, turn, size)
     const angle = (turned / (kind === 'bus' ? BUS.r : FORMS[kind === 'taxi' ? 'sedan' : kind].r)) % (Math.PI * 2)
-    for (const { m, going } of s.list) m.setMatrixAt(s.n, at), going.setXY(s.n, angle, brake)
+    for (const { m, going } of s.list) m.setMatrixAt(s.n, at), going.setXYZ(s.n, angle, brake, roll(i + 0.37))
     s.list[0].m.setColorAt(s.n, this.coats[i])
     s.n++
     const o = sizeOf(kind)

@@ -15,7 +15,7 @@ const MAX_FLOORS = 12
 /** the frame a map has before its plan arrives: the same size, the school in the middle */
 export const EMPTY_FRAME = { width: 4884, height: 3614, unitsPerMetre: 7.4, squash: 0.74, radius: 330, rings: [100, 200, 300] }
 type Frame = typeof EMPTY_FRAME
-type Cam = { cx: number; cy: number; w: number }
+export type Cam = { cx: number; cy: number; w: number }
 
 const d = (ring: P2[]) => `M${ring.map((p) => `${p[0]},${p[1]}`).join('L')}Z`
 
@@ -243,6 +243,8 @@ type Props = {
   dim: boolean
   /** the points the map should show now; null is the whole reach */
   focus: P2[] | null
+  /** a camera of its own, before the focus: the lifted layers need the room above the school */
+  view?: ((size: { w: number; h: number }) => Cam) | null
   narrow: boolean
   /** the plan has just come for the first time: the city fills the rings. Coming back to it, it is simply there */
   arriving: boolean
@@ -269,9 +271,11 @@ type Props = {
   onAim?: (at: P2) => void
 }
 
+/** how far past its north edge the map may slide, for the layers that stand up from it */
+const SKY = 1500
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children, ground, over: above, ring, schoolLit }: Props) {
+export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children, ground, over: above, ring, schoolLit }: Props) {
   const frame: Frame = plan?.frame ?? EMPTY_FRAME
   const centre: P2 = plan?.school.at ?? [frame.width / 2, frame.height / 2]
   const box = useRef<HTMLDivElement>(null)
@@ -292,9 +296,9 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
       if (!plan) return c
       const w = Math.min(frame.width, frame.height * aspect, Math.max(300, c.w))
       const keep = (v: number, half: number, all: number) => Math.min(all - half, Math.max(half, v))
-      return { w, cx: keep(c.cx, w / 2, frame.width), cy: keep(c.cy, w / aspect / 2, frame.height) }
+      return { w, cx: keep(c.cx, w / 2, frame.width), cy: Math.min(frame.height + (view ? 400 : 0) - w / aspect / 2, Math.max(w / aspect / 2 - (view ? SKY : 0), c.cy)) }
     },
-    [plan, frame.width, frame.height, aspect],
+    [plan, frame.width, frame.height, aspect, view],
   )
   /** the camera that holds a circle of `metres` around the school */
   const reach = useCallback(
@@ -327,9 +331,10 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
   const before = useRef<{ plan: string | null; home: unknown }>({ plan: null, home: null })
   useEffect(() => {
     // a new school or a new size is there at once; only a pick glides
-    const jump = before.current.plan !== planKey || before.current.home !== home
-    before.current = { plan: planKey, home }
+    const jump = before.current.plan !== planKey || before.current.home !== size
+    before.current = { plan: planKey, home: size }
     const ms = jump ? 0 : 280
+    if (view) return fly(clamp(view(size)), jump ? 0 : 620)
     if (!focus || !focus.length) return fly(home(), ms)
     const xs = focus.map((p) => p[0])
     const ys = focus.map((p) => p[1])
@@ -337,7 +342,7 @@ export function FindMap({ plan, name, marks, dim, focus, narrow, arriving, onPla
     const h = Math.max(...ys) - Math.min(...ys)
     const need = Math.max(w + 110 * (now.current.w / size.w), w * 1.25, h * 1.3 * aspect, 240 * u)
     fly(clamp({ cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, w: need }), ms)
-  }, [focusKey, home, planKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusKey, home, planKey, view]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const h = cam.w / aspect
   const s = cam.w / size.w // map units in one screen pixel

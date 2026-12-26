@@ -9,11 +9,12 @@ import { overs, type Crossing, type Lights, type Over } from './traffic'
 import { C, figure, walks } from './kit'
 import { LINE } from './carlight'
 import { Traffic } from './cars'
+import { BESIDE, rowsOf } from './kerbside'
 import { cycle } from './models'
 import { Cats } from './cats'
 import { roll } from './stagehand'
 
-type Road = { line: P2[]; half: number; lanes: 1 | 2; /** the way it is driven where there is one lane */ way: 1 | -1; zebras: { s: number; id: number }[]; lights: { j: number; group: number; stop: { 1: number; '-1': number } }[]; halts: { s: number; dir: 1 | -1 }[] }
+type Road = { /** how far to one side of the middle it is driven, seen along the line */ aside: number; line: P2[]; half: number; lanes: 1 | 2; /** the way it is driven where there is one lane */ way: 1 | -1; zebras: { s: number; id: number }[]; lights: { j: number; group: number; stop: { 1: number; '-1': number } }[]; halts: { s: number; dir: 1 | -1 }[] }
 type Car = { road: Road; s: number; dir: 1 | -1; v: number; long: number; bus: boolean; wait: number; halted: number; rest: number; go: number; at: P2; head: P2; top: number; /** metres since it set out, for its wheels */ gone: number; brake: number; /** how far its body still is from the line it turned into, and how it still stands */ slip: P2; skew: number; turn: number }
 
 /** the shortest way from one direction to another */
@@ -30,6 +31,7 @@ export class Life {
   private traffic: Traffic
   private riders: { g: THREE.Group; f: ReturnType<typeof figure>; line: P2[]; s: number; v: number; turn: number }[] = []
   private people: { f: ReturnType<typeof figure>; line: P2[]; s: number; go: number; v: number; aside: number; over: Over[]; met: Over | null; turn: number }[] = []
+  private waiting: { f: ReturnType<typeof figure>; t: number }[] = []
   readonly cats: Cats
   private birds: { m: THREE.InstancedMesh; n: number }
   private group = new THREE.Group()
@@ -45,7 +47,7 @@ export class Life {
     const near = (line: P2[], reach: number) => line.some((p) => onLine(p, path).d < reach)
 
     // ---- the roads that a car can drive: wide enough between the parked ones
-    for (const st of land.streets) {
+    for (const [n0, st] of land.streets.entries()) {
       if (!/\p{L}/u.test(st.name ?? '') || st.half < 2.4 || /^(שביל|משעול|סמטת)/.test(st.name ?? '')) continue
       const line = even(st.line, 1)
       if (line.length < 45 || !near(line, 130)) continue
@@ -55,7 +57,7 @@ export class Life {
       }
       const zebras = land.crossings.filter((c) => c.street === st).map((c) => ({ s: spot(c.at, 6), id: c.id, lit: c.lit })).filter((z) => z.s >= 0)
       this.roads.push({
-        line, half: st.half, lanes: st.half >= 4.4 ? 2 : 1, way: 1,
+        line, aside: land.drawn && Math.abs(rowsOf(st, n0)) === 1 ? -rowsOf(st, n0) * BESIDE : 0, half: st.half, lanes: st.half >= 4.4 ? 2 : 1, way: 1,
         zebras,
         lights: law.junctions.flatMap((o, j) => {
           const i = spot(o.at, 14)
@@ -78,7 +80,7 @@ export class Life {
       })
     }
     const total = this.roads.reduce((n, r) => n + r.line.length * r.lanes, 0)
-    const want = Math.min(small ? 14 : 30, Math.round(total / 55))
+    const want = Math.min(small ? 16 : 42, Math.round(total / 40))
     let k = 0
     let buses = 0
     for (const r of this.roads) {
@@ -112,16 +114,29 @@ export class Life {
       for (const o of overs(l, land.floor, land.crossings)) if (!o.on) out.push(l.slice(from, Math.floor(o.a))), (from = Math.ceil(o.b))
       return [...out, l.slice(from)]
     }).filter((l) => l.length > 34 && near(l, 55) && l.filter((p) => land.floor.at(p) !== PAVED && land.floor.at(p) !== ZEBRA && land.floor.at(p) !== LANE).length < l.length * 0.12 && !l.some((p) => land.blocks.busy(p)))
-    const crowd = Math.min(small ? 12 : 26, ways.length * 2)
+    const crowd = Math.min(small ? 18 : 46, ways.length * 5)
     for (let i = 0; i < crowd; i++) {
       const w = ways[(i * 7) % ways.length]
       const line = i % 2 ? [...w].reverse() : w
-      const f = walks(figure(COLOURS[i % COLOURS.length], 1.62 + roll(i) * 0.2, false, i))
+      // it is the hour of school: every third is a child with a bag
+      const child = i % 3 === 2
+      const f = walks(figure(COLOURS[i % COLOURS.length], child ? 1.18 + roll(i) * 0.34 : 1.62 + roll(i) * 0.2, child, i))
       this.group.add(f.group)
       const over = overs(line, land.floor, land.crossings)
       let s = roll(i + 40) * (line.length - 3)
       if (over.some((o) => s > o.a - 1 && s < o.b)) s = 0
       this.people.push({ f, line, s, go: 1, v: 1 + roll(i + 8) * 0.5, aside: (roll(i + 5) - 0.5) * 1.1, over, met: null, turn: NaN })
+    }
+
+    // ---- and those who wait for the bus
+    for (const [j, h] of dressed.halts.filter((h) => onLine(h.at, path).d < 75).slice(0, small ? 2 : 4).entries()) for (let i = 0; i < 2 + Math.floor(roll(j + 0.7) * 3); i++) {
+      const [x, z] = [[-0.95, 0.35], [0.85, 0.6], [-2.5, 0.1], [2.9, 0.5]][i]
+      const f = walks(figure(COLOURS[(i + j) % COLOURS.length], 1.62 + roll(i + j * 5) * 0.2, false, i + j * 4 + 3))
+      f.group.position.set(h.at[0] + Math.cos(h.turn) * x + Math.sin(h.turn) * z, 0.02, h.at[1] - Math.sin(h.turn) * x + Math.cos(h.turn) * z)
+      // they look to where the bus comes from
+      f.group.rotation.y = h.turn + 0.35 + roll(i + j * 3) * 0.6
+      this.group.add(f.group)
+      this.waiting.push({ f, t: roll(i + j) * 9 })
     }
 
     // ---- cyclists
@@ -135,6 +150,13 @@ export class Life {
       f.group.rotation.set(0, Math.PI / 2, 0)
       f.wave(0.2)
       g.add(b, f.group)
+      // every second one brings somebody's breakfast
+      if (i % 2 === 0) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.46), new THREE.MeshLambertMaterial({ color: '#1FA6B8' }))
+        box.position.set(-0.5, 1.28, 0)
+        box.rotation.z = -0.25
+        g.add(box)
+      }
       this.group.add(g)
       this.riders.push({ g, f, line: i % 2 ? [...l].reverse() : l, s: roll(i + 60) * (l.length - 3), v: 3.6 + roll(i), turn: NaN })
     })
@@ -215,8 +237,13 @@ export class Life {
     const n = far(q0, q1) || 1
     c.head = [((q1[0] - q0[0]) / n) * c.dir, ((q1[1] - q0[1]) / n) * c.dir]
     const f = c.s - at
-    const off = c.road.lanes === 2 ? (c.bus ? c.road.half * 0.36 : 1.5) : 0
+    const off = c.road.lanes === 2 ? (c.bus ? c.road.half * 0.36 : 1.5) : c.road.aside * c.dir
     c.at = [line[at][0] + (line[at + 1][0] - line[at][0]) * f - c.head[1] * off, line[at][1] + (line[at + 1][1] - line[at][1]) * f + c.head[0] * off]
+  }
+  /** whoever moves throws a shadow into the sharp sheet that follows the walk, never into the one that is drawn once */
+  casts(on: boolean) {
+    this.traffic.casts(on)
+    for (const r of this.riders) (r.g.children[0] as THREE.Mesh).castShadow = on
   }
   /** nobody looks there now: behind the watcher, or too far to be made out */
   unseen(x: number, z: number, camera: THREE.Camera) {
@@ -390,6 +417,11 @@ export class Life {
       p.f.group.position.set(o.x, 0.02, o.z)
       p.f.group.rotation.y = p.turn
       p.f.stride(p.s * 2.7, still ? 0 : 0.5)
+    }
+    for (const w of this.waiting) {
+      const d = w.f.group.position.distanceTo(eye)
+      w.f.group.visible = d < this.far && d > 1.5
+      if (w.f.group.visible) w.f.pose('idle', w.t + (calm ? 0 : clock))
     }
     for (const [k, r] of this.riders.entries()) {
       r.s += r.v * step

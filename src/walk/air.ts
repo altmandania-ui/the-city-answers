@@ -21,8 +21,8 @@ const HUES: Hue[] = [
   { at: -4, top: '#24346F', mid: '#6C5F96', haze: '#D98A78', cloud: '#B07A92', above: '#A9A4DA', below: '#A97F84', fill: 1.4, sun: '#FF8A55', shine: 0 },
   { at: 3, top: '#3F6BB0', mid: '#A9A9C6', haze: '#F2BE98', cloud: '#FFC7A0', above: '#B4C2EA', below: '#D9AE8C', fill: 1.35, sun: '#FFA263', shine: 3.2 },
   // the sun is many times stronger than the sky: what lies in shade is cool and dark, the haze far off is pale and bluish
-  { at: 18, top: '#3672BE', mid: '#82B1DF', haze: '#CFDCE6', cloud: '#FFF9F0', above: '#CBD6E6', below: '#CDAE86', fill: 1.12, sun: '#FFDDB0', shine: 7.2 },
-  { at: 40, top: '#3F7FC8', mid: '#88B8E2', haze: '#D3DFE8', cloud: '#FFFFFF', above: '#D8E0EA', below: '#CDBC9F', fill: 1.25, sun: '#FFF1DC', shine: 4.5 },
+  { at: 18, top: '#2467BD', mid: '#74ABE0', haze: '#CFDFEB', cloud: '#FFFBF3', above: '#CBD6E8', below: '#E0C49E', fill: 1.16, sun: '#FFE4BE', shine: 9 },
+  { at: 40, top: '#2F74C6', mid: '#7DB3E3', haze: '#D6E2EB', cloud: '#FFFFFF', above: '#CBDAEE', below: '#DAC8A8', fill: 1.25, sun: '#FFF3E0', shine: 5.2 },
 ]
 const soft = (a: number, b: number, v: number) => ((k) => k * k * (3 - 2 * k))(Math.min(1, Math.max(0, (v - a) / (b - a))))
 

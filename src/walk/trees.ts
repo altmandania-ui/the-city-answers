@@ -171,8 +171,8 @@ function grow(form: Form, seed: number, fine: 0 | 1 | 2) {
     e.at.y += between(-0.2, 0.24) * S.half
     e.r *= between(0.62, 0.98)
   }
-  const many = { ficus: [38, 150, 520], broad: [30, 110, 330], cone: [28, 100, 280], wide: [30, 110, 340] }[form][fine]
-  const size = (S.r / 5) * [2.9, 1.72, 0.98][fine] * (form === 'ficus' ? 1 : form === 'cone' ? 1.45 : 1.25)
+  const many = { ficus: [84, 430, 1150], broad: [64, 320, 760], cone: [56, 260, 560], wide: [64, 310, 740] }[form][fine]
+  const size = (S.r / 5) * [2.05, 1.02, 0.7][fine] * (form === 'ficus' ? 1 : form === 'cone' ? 1.45 : 1.25)
   const whole = ends.reduce((s, e) => s + e.r ** 2, 0)
   const [c, o, up, side] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]
   ends.forEach((e, i) => {
@@ -330,10 +330,10 @@ vec3 nonPerturbedNormal = normal;`)
 vec3 sun1 = directLight.color;
 vec3 to1 = directLight.direction;
 vec3 eye1 = normalize(vViewPosition);
-vec3 thin = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(0.72)) * vec3(1.05, 1.16, 0.42);
+vec3 thin = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(0.72)) * vec3(0.86, 1.0, 0.44);
 // the sun through the leaf, and what of it finds its way between the leaves into the shade
 float behind = 0.5 * max(0.0, dot(-leafN, to1)) + 0.7 * pow(max(0.0, dot(eye1, -to1)), 3.0);
-reflectedLight.directDiffuse += thin * sun1 * behind * 0.34;
+reflectedLight.directDiffuse += thin * sun1 * behind * 0.23;
 reflectedLight.directDiffuse += thin * directionalLights[0].color * 0.04;
 // seen from below, a leaf has the sky behind it and lets it through
 #if NUM_HEMI_LIGHTS > 0

@@ -11,8 +11,9 @@ import { rootOf, type Board, type Key } from './Facts'
 import { SchoolData } from './SchoolData'
 import { ThinkPanel, useThinking } from './Think'
 import { allSchools, canThink, parkingOf, streetOf, type Parking, type Street, heldPlan, planOf, search, typedWords, type Plan, type PlanPlace, type School, type Suggestion } from './api'
-import { TAB_EVENT, openLifted, setFrom as leaveFor, takeTab, takeWalk, type Tab } from './back'
+import { TAB_EVENT, setFrom as leaveFor, takeTab, takeWalk, type Tab } from './back'
 import { FIRST_ON, LayersGround, LayersMarks, layersOfSchool, type Said } from './Layers'
+import { LiftedLayers, liftView, stopsOf, type Held as InHand } from './Lifted'
 import { LayerSwitches } from '../components/LayerSwitches'
 import { child } from './child.json'
 import { SchoolHead, Tabs } from '../components/SchoolHead'
@@ -198,6 +199,7 @@ function Search({ schools, onPick, onStatus }: { schools: School[] | null; onPic
   )
 }
 
+const NONE: Shown[] = []
 type Load = { state: 'wait' } | { state: 'ok'; plan: Plan } | { state: 'error' }
 
 /** how the list stood (`used`: the place that was opened) when a place or a catalog sheet was opened, so that coming back finds it the same */
@@ -310,6 +312,15 @@ export function FindSchool() {
   }, [])
   const [laid, setLaid] = useState<Set<string>>(() => new Set(FIRST_ON))
   const [said, setSaid] = useState<Said | null>(null)
+  // the layers lifted off this very map; on the way down they stay until they have landed
+  const [lift, setLift] = useState<'flat' | 'up' | 'landing'>('flat')
+  const [inHand, setInHand] = useState<InHand | null>(null)
+  useEffect(() => (setLift('flat'), setInHand(null)), [id, mode])
+  useEffect(() => {
+    if (lift !== 'landing') return
+    const t = setTimeout(setLift, 560, 'flat')
+    return () => clearTimeout(t)
+  }, [lift])
   useEffect(() => setSaid(null), [id, mode, laid])
   const thinking = mode === 'think' && !!plan && !place
   // the walk is offered on every square, so its way is asked for whenever the map is open
@@ -542,6 +553,10 @@ export function FindSchool() {
     if (mode === 'layers' && plan && !known) setMode(canThink ? 'think' : 'all')
   }, [mode, plan, known])
   const layered = mode === 'layers' && !!plan && !place && known ? known : null
+  const stops = useMemo(() => (layered ? stopsOf(layered, t.answer) : []), [layered, t.answer])
+  const lifted = lift !== 'flat' && stops.length > 0
+  const view = useMemo(() => (lifted && lift === 'up' ? liftView(stops) : null), [lifted, lift, stops])
+  const heldItem = lifted && inHand?.kind === 'item' ? inHand.n : null
   const about = (mode === 'around' || mode === 'data') && !!plan && !place
   const aya = about && mode === 'data' && known ? known : null
   // "הסביבה": every place stands in its sign. The kind, the ring or the one place that is spoken of is lit, the rest step back
@@ -588,9 +603,14 @@ export function FindSchool() {
 
   return (
     <main className={`stage sch-page fs-page${id ? '' : ' is-search'}`} ref={page}>
-      <FindMap plan={plan} name={school?.name ?? ''} marks={thinking ? thought : layered ? marks.filter((m) => m.place.kind === 'gate').map((m) => ({ ...m, small: false })) : about ? stands : marks} schoolLit={!!aya && !!lightsOf(lit).school} ring={about && lit?.startsWith('ring/') ? Number(lit.slice(5)) : null} ground={layered ? <LayersGround school={layered} on={laid} /> : aya ? <AyaGround school={aya} lit={lit} /> : speed !== null && plan ? <Speeds plan={plan} only={speed} /> : undefined} over={layered ? (s, still) => <LayersMarks school={layered} on={laid} s={s} narrow={narrow} still={still} said={said} onSay={setSaid} /> : aya ? (s, still) => <AyaMarks school={aya} lit={lit} s={s} narrow={narrow} still={still} onKey={find} /> : undefined} cars={(about && !aya && lit === 'cars') || (thinking && picked) ? cars?.cars : null} walks={thinking ? t.answer?.walks : undefined} trip={thinking ? t.answer?.trip?.line : null} home={thinking ? t.ask.home : null} aim={thinking ? aim : null} onAim={aimed} dim={thinking || !!layered || about || !!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => layered ? undefined : thinking ? setPicked((was) => { const k = t.answer?.picks.find((p) => p.place.id === pid)?.key ?? null; return k === was ? null : k }) : about ? aya || !plan ? undefined : find(`${plan.places.find((p) => p.id === pid)!.kind}/${pid}`) : openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => about ? !aya && point(pid && plan ? `${plan.places.find((p) => p.id === pid)!.kind}/${pid}` : null) : !narrow && setHover(pid ? { place: pid } : null)}>
+      <FindMap plan={plan} name={school?.name ?? ''} view={view} marks={thinking ? thought : lifted ? NONE : layered ? marks.filter((m) => m.place.kind === 'gate').map((m) => ({ ...m, small: false })) : about ? stands : marks} schoolLit={!!aya && !!lightsOf(lit).school} ring={about && lit?.startsWith('ring/') ? Number(lit.slice(5)) : null} ground={layered ? <g className={lifted ? 'fl-under' : undefined}><LayersGround school={layered} on={laid} /></g> : aya ? <AyaGround school={aya} lit={lit} /> : speed !== null && plan ? <Speeds plan={plan} only={speed} /> : undefined} over={layered ? (s, still) => <><g className={lifted ? 'fl-under' : undefined}><LayersMarks school={layered} on={laid} s={s} narrow={narrow} still={still} said={lifted ? null : said} onSay={setSaid} /></g>{lifted && <LiftedLayers stops={stops} up={lift === 'up'} s={s} narrow={narrow} still={still} held={inHand} onHold={setInHand} />}</> : aya ? (s, still) => <AyaMarks school={aya} lit={lit} s={s} narrow={narrow} still={still} onKey={find} /> : undefined} cars={(about && !aya && lit === 'cars') || (thinking && picked) ? cars?.cars : null} walks={thinking ? t.answer?.walks : undefined} trip={thinking ? t.answer?.trip?.line : null} home={thinking ? t.ask.home : null} aim={thinking ? aim : null} onAim={aimed} dim={thinking || !!layered || about || !!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => layered ? undefined : thinking ? setPicked((was) => { const k = t.answer?.picks.find((p) => p.place.id === pid)?.key ?? null; return k === was ? null : k }) : about ? aya || !plan ? undefined : find(`${plan.places.find((p) => p.id === pid)!.kind}/${pid}`) : openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => about ? !aya && point(pid && plan ? `${plan.places.find((p) => p.id === pid)!.kind}/${pid}` : null) : !narrow && setHover(pid ? { place: pid } : null)}>
         {aya && <AyaKey school={aya} lit={lit} />}
-        {layered && said && <p className="fs-said" role="status"><b>{said.title}</b>{said.body && ` · ${said.body}`}</p>}
+        {heldItem !== null && (
+          <p className="fs-said" role="status" dir="rtl">
+            <b>{stops.flatMap((x) => x.items).find((it) => it.n === heldItem)?.name}</b> {inCatalog(heldItem) && <button type="button" className="fs-link" onClick={() => toSheet(heldItem)}>לפרט המלא</button>}
+          </p>
+        )}
+        {layered && !lifted && said && <p className="fs-said" role="status"><b>{said.title}</b>{said.body && ` · ${said.body}`}</p>}
         {plan && !place && way && way.metres > 40 && !aim && (
           <button type="button" className="wk-go" onClick={() => walk(null)}>
             <svg viewBox="1100 742 44 138" aria-hidden="true" dangerouslySetInnerHTML={{ __html: child.svg }} />
@@ -658,7 +678,7 @@ export function FindSchool() {
                     if (!now.delete(k)) now.add(k)
                     return now
                   })} />
-                  <button type="button" className="fs-lift" onClick={() => openLifted(layered.slug)}>
+                  <button type="button" className="fs-lift" aria-pressed={lift === 'up'} disabled={!stops.length} onClick={() => (setSaid(null), setInHand(null), setLift(lift === 'up' ? 'landing' : 'up'))}>
                     <svg viewBox="-24 -14 48 32" aria-hidden="true">{TAB_SIGN.layers}</svg>
                     שכבות מורמות
                   </button>

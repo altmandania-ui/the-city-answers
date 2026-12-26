@@ -107,7 +107,9 @@ export class Cells {
   private near = new Set<string>()
   /** the middle of the walk and how far it goes from there */
   heart: { at: [number, number]; r: number } | null = null
-  private fresh: string[] = [];
+  private fresh: string[] = []
+  /** nothing is passed over: the city is folded, or seen from above */
+  private free = false;
 
   /** takes what hangs in a group, a little at a time. What moves, or is held by somebody else, is left as it is */
   *take(group: THREE.Object3D, light: boolean, keep: Set<THREE.Object3D> = new Set()) {
@@ -155,6 +157,11 @@ export class Cells {
         const tall = part === o ? size.y : this.high(part)
         this.pieces.push({ o: part, at: ball.center.clone(), r: ball.radius, x: Math.floor(ball.center.x / SIDE), z: Math.floor(ball.center.z / SIDE), what: tall < 0.7 && ball.radius > 6 ? 'always' : light ? 'light' : 'full', on: true, small: !!many && !o.name.startsWith('tree'), casts: part.castShadow })
         if (part !== o) group.add(part)
+        // each light and each eye passes over what it cannot see; the wind and a step of the road are in the two metres
+        const round = new THREE.Sphere(ball.center.clone(), ball.radius + 2)
+        if ((part as THREE.InstancedMesh).isInstancedMesh) (part as THREE.InstancedMesh).boundingSphere = round
+        else if (part !== o || !many) g.boundingSphere = round
+        part.frustumCulled = true
       }
       if (!parts.has('one')) group.remove(o)
       yield
@@ -215,6 +222,8 @@ export class Cells {
   }
   /** the light that throws the shadows sees also what is behind the eyes */
   whole(at?: [number, number]) {
+    const free = !at
+    if (free !== this.free) for (const p of this.pieces) p.o.frustumCulled = !(this.free = free)
     for (const p of this.pieces) (p.o.visible = p.on), (p.o.castShadow = p.casts && (!p.small || !at || Math.hypot(p.at.x - at[0], p.at.z - at[1]) < p.r + 45))
   }
   get count() {

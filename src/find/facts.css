@@ -266,3 +266,14 @@
 .fs-lift:hover { background: #F6EBC4; }
 .fs-lift:focus-visible { outline: 2px solid #2b2624; outline-offset: 2px; }
 .fs-said { position: absolute; top: 14px; right: 14px; max-width: min(380px, calc(100% - 28px)); margin: 0; padding: 8px 14px; font: 400 14.5px/1.4 var(--font-text); color: #2b2624; background: #fdfaeb; border-radius: 10px; }
+.fs-lift[aria-pressed='true'] { background: #FBE58A; }
+.fs-lift:disabled { opacity: 0.45; cursor: default; }
+/* the layers lifted off the map */
+.fl [role='button'] { cursor: pointer; outline: none; }
+.fl text { font-family: var(--font-text); }
+.fl-part, .fl-part g { transition: opacity 0.2s; }
+.fl .is-dim { opacity: 0.16; }
+.fl-name:hover text, .fl-name:focus-visible text { font-weight: 600; text-decoration: underline; }
+.fl-item:hover rect, .fl-item:focus-visible rect { fill: #ffe84f; }
+.fl-under { opacity: 0.35; pointer-events: none; }
+@media (max-width: 900px) { .fs-map:has(.fl) :is(.wk-go, .fs-zoom) { display: none; } }

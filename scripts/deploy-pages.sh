@@ -2,7 +2,8 @@
 # Publishes the site to GitHub Pages: builds it, then pushes the built files to the gh-pages branch.
 # Run with: npm run deploy
 set -e
-npm run build
+# GitHub Pages has no server of its own: the plan and the 3D walk are asked from the one on Render
+VITE_API="${VITE_API:-https://haeir-ona.onrender.com}" npm run build
 cd dist
 touch .nojekyll
 rm -rf .git

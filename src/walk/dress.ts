@@ -3,6 +3,7 @@
 // publishes: a few are drawn where such streets have them, the same at every visit. Which houses have bins for paper and packaging and
 // which have a transformer room is the city's (server/app/facts.py); where by the house they stand, and the other cupboards, is ours.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { P2, Plan, Street } from '../find/api'
 import type { Keep, Land } from './city'
 import { HOUSE, LANE, PAVED, ROAD, ZEBRA, even, far, nearestStreet, onLine, type Wall } from './ground'
@@ -13,11 +14,11 @@ import { plates } from './plates'
 import { shops, type Front } from './shops'
 import { facts, ironPole, litterfall, paperBin, papers, woodLamp, type Pole } from './signs'
 import { guess, plant, sortOf, type Palm, type Planted } from './trees'
-import { Setter, lettering, lines, placed, roll, signs, man } from './stagehand'
+import { Setter, lettering, placed, roll, signs, man } from './stagehand'
 
 const MOTOS: ModelName[] = ['moto', 'moto-dark', 'moto-work', 'moto', 'moto-red', 'moto-dark']
 /** what the moving part of the street needs to know */
-export type Dressed = { /** the trees: where, and how wide */ crowns: { at: P2; r: number }[]; stops: P2[]; cats: P2[]; lenses: { red: THREE.InstancedMesh; amber: THREE.InstancedMesh; green: THREE.InstancedMesh; of: { j: number; group: number }[] } | null; men: { red: THREE.InstancedMesh; green: THREE.InstancedMesh; of: Crossing[] } | null; solid: P2[]; /** the light of the lamps on the ground */ pools: THREE.InstancedMesh | null }
+export type Dressed = { /** the trees: where, and how wide */ crowns: { at: P2; r: number }[]; stops: P2[]; /** and how each looks at the road */ halts: { at: P2; turn: number }[]; cats: P2[]; lenses: { red: THREE.InstancedMesh; amber: THREE.InstancedMesh; green: THREE.InstancedMesh; of: { j: number; group: number }[] } | null; men: { red: THREE.InstancedMesh; green: THREE.InstancedMesh; of: Crossing[] } | null; solid: P2[]; /** the light of the lamps on the ground */ pools: THREE.InstancedMesh | null }
 
 
 export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, path: P2[], sights: P2[][], keep: Keep, small: boolean, law: Lights): Dressed {
@@ -25,7 +26,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
   const { to, streets, blocks, floor } = land
   const kept = (p: P2, room: number) => keep.some((k) => far(k.at, p) < k.r + room)
   const wet = (p: P2) => floor.at(p) === ROAD || floor.at(p) === ZEBRA
-  const out: Dressed = { crowns: [], stops: [], cats: [], lenses: null, men: null, solid: [], pools: null }
+  const out: Dressed = { crowns: [], stops: [], halts: [], cats: [], lenses: null, men: null, solid: [], pools: null }
   const reach = small ? 170 : 420
   const skin = thingSkin()
   /** one kind of thing, wherever it stands */
@@ -180,7 +181,8 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
       set1('stop')
       add('panes', placed(x, 0, z, s.turn))
       out.stops.push(s.at)
-      for (const f of [-1.9, -1, 1, 1.9]) out.solid.push([x + Math.cos(s.turn) * f, z - Math.sin(s.turn) * f])
+      out.halts.push(s)
+      for (const f of [-3.3, -2, -1, 1, 2]) out.solid.push([x + Math.cos(s.turn) * f, z - Math.sin(s.turn) * f])
       if (t.name) {
         const m = placed(x, 0, z, s.turn).multiply(placed(-2.5, 0, 0.55))
         halts.push({ at: [m.elements[12], m.elements[14]], name: t.name, turn: s.turn })
@@ -205,22 +207,44 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
     } else if (t.kind in MODELS) set1(t.kind as ModelName)
   }
 
+  land.motos.forEach((m, i) => add(MOTOS[Math.floor(roll(i * 3.3) * MOTOS.length)], placed(m.at[0], -0.1, m.at[1], m.turn)))
+
   // ---- the electric company's wires, from each pole to its nearest neighbours
-  const wires: number[] = []
+  // black and thick, with a dip in them, and from many a pole one more over to a house: they are in every picture of these streets
+  const wires: THREE.BufferGeometry[] = []
+  const hang = (p: number[], q: number[], dip: number, r: number) => {
+    const at = (t: number) => new THREE.Vector3(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t - Math.sin(Math.PI * t) * dip, p[2] + (q[2] - p[2]) * t)
+    wires.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.17, 0.34, 0.5, 0.66, 0.83, 1].map(at)), 9, r, 4))
+  }
   const done = new Set<string>()
   poles.forEach((a, i) => {
+    if (onLine(a.at, path).d > 150) return
     poles.map((b, j) => ({ b, j, d: far(a.at, b.at) })).filter((o) => o.j !== i && o.d > 6 && o.d < 48).sort((o, q) => o.d - q.d).slice(0, 2).forEach(({ b, j, d }) => {
       const key = i < j ? `${i}-${j}` : `${j}-${i}`
       if (done.has(key)) return
       done.add(key)
-      for (const side of [-0.65, 0, 0.65]) {
-        const [p, q] = [a, b].map((o, n) => [o.at[0] + Math.cos(o.turn) * side * (n && Math.cos(a.turn - b.turn) < 0 ? -1 : 1), o.at[1] - Math.sin(o.turn) * side * (n && Math.cos(a.turn - b.turn) < 0 ? -1 : 1)])
-        const at = (t: number) => [p[0] + (q[0] - p[0]) * t, 8.2 - Math.sin(Math.PI * t) * d * 0.022, p[1] + (q[1] - p[1]) * t]
-        for (let k = 0; k < 8; k++) wires.push(...at(k / 8), ...at((k + 1) / 8))
-      }
+      const over = Math.cos(a.turn - b.turn) < 0 ? -1 : 1
+      const end = (o: { at: P2; turn: number }, side: number, y: number) => [o.at[0] + Math.cos(o.turn) * side, y, o.at[1] - Math.sin(o.turn) * side]
+      for (const side of [-0.65, -0.2, 0.2, 0.65]) hang(end(a, side, 8.2), end(b, side * over, 8.2), d * (0.02 + roll(i + side) * 0.008), 0.013)
+      // the telephone and the television, tied together lower down
+      hang(end(a, 0.12, 6.3), end(b, 0.12, 6.3), d * 0.034, 0.026)
     })
+    if (roll(i + 0.3) < 0.3) return
+    let best: { p: P2; d: number } | null = null
+    for (let k = 0; k < 16; k++) for (let d = 3; d < 17; d += 0.5) {
+      const p: P2 = [a.at[0] + Math.cos((k / 8) * Math.PI) * d, a.at[1] + Math.sin((k / 8) * Math.PI) * d]
+      if (!blocks.busy(p)) continue
+      if (!best || d < best.d) best = { p, d }
+      break
+    }
+    if (best) for (const k of [0, 0.35]) hang([a.at[0], 8 - k, a.at[1]], [best.p[0], 6.4 - k, best.p[1]], best.d * 0.05, 0.015)
   })
-  if (wires.length) group.add(lines(wires, 0.55, '#857F77'))
+  if (wires.length) {
+    const o = new THREE.Mesh(mergeGeometries(wires), new THREE.MeshLambertMaterial({ color: '#1d1d1f' }))
+    o.castShadow = true
+    o.name = 'wires'
+    group.add(o)
+  }
 
   // ---- traffic lights: the city has one point a junction; the poles stand at the corners, before the crossing road
   law.junctions.forEach(({ at: p }, j) => {
@@ -318,7 +342,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
     return true
   }
   const passing = small ? 45 : 95
-  halts.forEach((h) => lay('litter', beside(h.at, h.turn, 5.2, -0.7), h.turn, 0.1))
+  halts.forEach((h) => lay('litter', beside(h.at, h.turn, 6.6, -0.7), h.turn, 0.1))
   lampsAt.forEach(({ at, turn }, i) => {
     if (onLine(at, path).d > passing) return
     const r = roll(i * 1.7 + 3)

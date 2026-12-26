@@ -130,7 +130,7 @@ void main() {
   vec2 in1 = smoothstep(vec2(0.0), vec2(0.06), q1) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - q1);
   float sees = mix(texture2D(open1, q1).r, 1.0, smoothstep(0.0, 22.0, w.y));
   float lit = smoothstep(0.32, 1.0, dot(c, vec3(0.3, 0.59, 0.11)));
-  c *= mix(vec3(1.0), mix(vec3(0.6, 0.61, 0.65), vec3(1.24, 1.24, 1.22), sees), tell * in1.x * in1.y * (1.0 - 0.8 * lit) * step(d, 0.99999));
+  c *= mix(vec3(1.0), mix(vec3(0.6, 0.61, 0.65), vec3(1.38, 1.36, 1.31), sees), tell * in1.x * in1.y * (1.0 - 0.8 * lit) * step(d, 0.99999));
   float grey = dot(c, vec3(0.3, 0.59, 0.11));
   float away = distance(w.xz, heart.xz);
   float full = d >= 0.99999 ? mix(was, colour, clamp(reach / 260.0, 0.0, 1.0)) : mix(colour, was, smoothstep(reach - 3.0, reach + 3.0, away));

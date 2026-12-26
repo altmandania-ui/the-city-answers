@@ -25,6 +25,7 @@ import { openTo } from './open'
 import { FOLDED, bend, foldedAt, teach } from './fold'
 import { dim } from './matter'
 import { SKY, SUN, sky } from './sky'
+import { Sharp } from './sharp'
 import { Lights, STRIDE, overs, squared, type Crossing, type Over } from './traffic'
 import { breeze, lettering, placed, rise, signs } from './stagehand'
 
@@ -56,6 +57,8 @@ export class Walk {
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(FOV, 1, 0.08, 2600)
   private sun = new THREE.DirectionalLight(SKY.sun, 3.1)
+  /** the sharp shadows round the walk; a phone does without */
+  private sharp: Sharp | null = null
   private fog = new THREE.Fog(SKY.haze, 900, 2400)
   private path: P2[] = []
   private stands: Stand[] = []
@@ -382,6 +385,8 @@ export class Walk {
     teach(this.scene)
     this.sun.shadow.normalBias = 0.12
     this.sun.shadow.intensity = 0.92
+    this.sun.shadow.autoUpdate = false
+    if (!small) this.scene.add(...(this.sharp = new Sharp(this.sun, this.three)).parts), (this.cast.real = 24)
     this.fit()
   }
 
@@ -413,7 +418,7 @@ export class Walk {
     dim(0.25 + 0.75 * air.day)
     if (this.pools) ((this.pools.material as THREE.MeshBasicMaterial).opacity = air.night * 0.85), (this.pools.visible = air.night > 0.02)
     this.sun.position.copy(SUN).multiplyScalar(this.reach * 1.4).add(this.sun.target.position)
-    this.three.shadowMap.needsUpdate = true
+    this.sun.shadow.needsUpdate = true
   }
   /** the street answers: a wave goes out through the ground and the houses */
   private answer(at: P2, high = 0.8) {
@@ -1269,7 +1274,7 @@ export class Walk {
   private arrive() {
     this.intro = 1
     rise.value = 1
-    this.three.shadowMap.needsUpdate = true
+    this.sun.shadow.needsUpdate = true
   }
   private pluck(n: number, loud = 0.05, kind: 'bell' | 'drum' = 'bell') {
     const a = this.audio
@@ -1444,8 +1449,8 @@ export class Walk {
     if (Math.abs(this.swingV) > 0.002) this.look.yaw += this.swingV * dt
     const moved = Math.abs(this.s - was)
     this.walked += moved
-    this.sun.shadow.intensity += ((rise.value >= 1 ? 0.92 : 0) - this.sun.shadow.intensity) * settle(2.5, dt)
-    if (rise.value >= 1 && this.sun.shadow.intensity < 0.02) this.three.shadowMap.needsUpdate = true
+    this.sun.shadow.intensity += ((rise.value >= 1 ? 0.95 : 0) - this.sun.shadow.intensity) * settle(2.5, dt)
+    if (rise.value >= 1 && this.sun.shadow.intensity < 0.02) this.sun.shadow.needsUpdate = true
 
     if (this.door) this.ajar += ((this.s < 3.6 ? 1 : 0) - this.ajar) * settle(3, dt), this.door.open(this.ajar)
 
@@ -1514,7 +1519,7 @@ export class Walk {
         }
       }
     }
-    if (changed || Math.abs(this.planTo - this.plan) > 0.01) this.three.shadowMap.needsUpdate = true
+    if (changed || Math.abs(this.planTo - this.plan) > 0.01) this.sun.shadow.needsUpdate = true
 
     for (const { stand, m } of this.hints) {
       const d = Math.hypot(stand.at.x - seat[0], stand.at.z - seat[1])
@@ -1551,8 +1556,14 @@ export class Walk {
     this.camera.updateMatrixWorld()
     if (this.cells.tick(this.ended ? [this.heart.x, this.heart.z] : seat, this.camera, this.folded > 0.002 || !!this.wave)) this.stale = true
     // the shadows follow what came, but not at every step
-    if (this.stale && this.clock1 - this.shaded > (this.ready ? 2.5 : 0.5)) (this.stale = false), (this.shaded = this.clock1), (this.three.shadowMap.needsUpdate = true)
-    if (this.three.shadowMap.needsUpdate) this.cells.whole(this.eyes === 'above' || this.folded > 0.002 || !this.ready ? undefined : seat)
+    if (this.stale && this.clock1 - this.shaded > (this.ready ? 2.5 : 0.5)) (this.stale = false), (this.shaded = this.clock1), (this.sun.shadow.needsUpdate = true)
+    // the wide sheet is drawn when something came or went, without whoever moves; the sharp one in every other picture, with them
+    const wide = this.sun.shadow.needsUpdate
+    const near = !wide && !!this.sharp?.follow(this.camera, this.film.plainer)
+    this.life.casts(near)
+    this.cast.casts(near)
+    if (wide || near) this.cells.whole(this.eyes === 'above' || this.folded > 0.002 || !this.ready ? undefined : seat)
+    this.three.shadowMap.needsUpdate ||= wide || near
     this.film.take(this.scene, this.camera, this.eyeAt.distanceTo(this.aimAt))
     this.ease1(dt)
     this.tell()

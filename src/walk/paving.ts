@@ -333,7 +333,7 @@ vec2 q = vec2(dot(r, a.zw), lat); float seed = b.z, edge = -fromRoad();
 float px = max(widthOf(a.zw), widthOf(side));
 vec3 s0 = texture2D(one1, on * 0.43).rgb, s1 = texture2D(one1, on.yx * 0.17 + 0.37).rgb;
 float age = fract(seed * 7.7);
-vec3 c = mix(${rgb('#928D85')}, ${rgb('#A39C91')}, age) * (0.34 + s0 * 1.5) * (0.62 + s1.r * 1.15);
+vec3 c = mix(${rgb('#8A8B8C')}, ${rgb('#9E9D9A')}, age) * (0.34 + s0 * 1.5) * (0.62 + s1.r * 1.15);
 // it was poured in strips, each with a little more or less tar, and years of sun lie on it unevenly
 float strip = floor((lat + b.x) / 3.1); c *= 0.95 + 0.1 * hash(vec2(strip, seed)); c *= 0.86 + 0.3 * cloud(vec2(q.x * 0.09, lat * 0.35) + seed);
 // single stones shine up out of the tar

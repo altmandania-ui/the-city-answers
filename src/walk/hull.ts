@@ -45,6 +45,14 @@ export class Pile {
     ]
     sides.forEach((q, i) => skip.includes(i) || this.quad(...q, m))
   }
+  /** a number plate, from its lower left and round: its colour says where on the plate a point is, `does` 6 that it is one */
+  plate(a: V3, b: V3, c: V3, d: V3, [u0, u1]: [number, number] = [0, 1], /** 1 and 2 are the words on the doors of a taxi */ what = 0) {
+    const m = stuff('#000000', 0.42, 0, 0, 6)
+    const n = facing(a, b, c)
+    const of = [[u0, 0], [u1, 0], [u1, 1], [u0, 1]].map(([r, g]) => ({ ...m, c: new THREE.Color().setRGB(r, g, what / 2, THREE.LinearSRGBColorSpace) }))
+    const q = [a, b, c, d]
+    for (const i of [0, 1, 2, 0, 2, 3]) this.point(q[i], n, of[i])
+  }
   /** any shape of three.js */
   put(g: THREE.BufferGeometry, m: Stuff, at?: THREE.Matrix4) {
     if (at) g.applyMatrix4(at)

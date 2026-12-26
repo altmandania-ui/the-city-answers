@@ -1,4 +1,4 @@
-// The city bus of Tel Aviv: twelve metres, a low floor, blue with black glass all round. No operator, no line, no number.
+// The city bus of Tel Aviv: twelve metres, a low floor, blue with black glass all round. No operator and no line.
 // Bent from a sheet like the cars (hull.ts); its doors are on its right, at +z, and it drives towards +x.
 import * as THREE from 'three'
 import { Hull, Pile, outline, stuff, type Cut, type Shape, type Stuff, type V3 } from './hull'
@@ -16,7 +16,6 @@ const NUT = stuff('#55595c', 0.5, 0.5, 0, 1)
 const LAMP = stuff('#eef0ee', 0.08, 0.2, 0, 2)
 const TAIL = stuff('#a01214', 0.1, 0, 0, 3)
 const AMBER = stuff('#c8701a', 0.15)
-const PLATE = stuff('#e9b61c', 0.45)
 const POLE = stuff('#f0b51c', 0.35, 0, 0, 4)
 const SEAT = stuff('#2b4a86', 0.9, 0, 0, 4)
 const SHELL = stuff('#4b5058', 0.7, 0, 0, 4)
@@ -123,7 +122,7 @@ function* build(near: boolean): Generator<void, (typeof cache)[number]> {
   }
   yield
   // plates, and what stands on the roof
-  for (const [x, y, s] of [[F + 0.035, 0.44, 1], [R - 0.02, 0.5, -1]]) body.quad([x, y - 0.055, 0.26 * s], [x, y - 0.055, -0.26 * s], [x, y + 0.055, -0.26 * s], [x, y + 0.055, 0.26 * s], PLATE)
+  for (const [x, y, s] of [[F + 0.035, 0.44, 1], [R - 0.02, 0.5, -1]]) body.plate([x, y - 0.0575, 0.26 * s], [x, y - 0.0575, -0.26 * s], [x, y + 0.0575, -0.26 * s], [x, y + 0.0575, 0.26 * s])
   for (const [a, b, t] of [[1.4, 3.9, 0.2], [-4.4, -0.6, 0.24]]) body.lump([(a + b) / 2, 3.08 + t / 2, 0], [(b - a) / 2, t / 2 + 0.02, 0.84], TOP, { square: 0.94, around: near ? 12 : 8, up: near ? 8 : 4 })
   if (near) inside(body)
   return { body: body.done(), glass: near ? glass.done() : null }
