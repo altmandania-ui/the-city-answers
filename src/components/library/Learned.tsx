@@ -86,7 +86,7 @@ function Library() {
   const [open, setOpen] = useState<{ b: Book; from: DOMRect | null } | null>(null)
   const list = shelf === 'all' ? BOOKS : BOOKS.filter((b) => b.shelf === shelf)
   const rows = useMemo(() => {
-    const per = 15
+    const per = Math.ceil(list.length / Math.ceil(list.length / 15)) || 1 // even shelves, up to 15 books each
     const out: Book[][] = []
     for (let i = 0; i < list.length; i += per) out.push(list.slice(i, i + per))
     return out

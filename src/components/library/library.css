@@ -130,7 +130,7 @@
   @keyframes lb-turn { from { transform: rotateX(0); } to { transform: rotateX(178deg); visibility: hidden; } }
 }
 @media (max-width: 520px) {
-  .gl-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; width: 100%; padding-bottom: 6px; scrollbar-width: thin; }
+  .gl .gl-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; width: 100%; padding-bottom: 6px; scrollbar-width: thin; }
   .gl-chips button { flex: none; }
   .lb-filter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
   .lb-filter button { flex: none; }
