@@ -6,10 +6,10 @@ import type { Topology, GeometryCollection } from 'topojson-specification'
 import world from 'world-atlas/countries-110m.json'
 import { BOOKS, SHELVES, type Book, type Shelf } from './books'
 import { FROM, PROJECTS, type Project } from './world'
+import { BookArt } from './BookArt'
 import { ProjectArt } from './ProjectArt'
 import { PHOTOS } from './photos'
 import { FILMS, type Film } from './films'
-import { Person } from '../art'
 import './library.css'
 
 const shelfOf = (id: Shelf) => SHELVES.find((s) => s.id === id)!
@@ -90,10 +90,10 @@ function PageText({ b, side }: { b: Book; side: Side }) {
     )
   return (
     <>
+      <BookArt id={b.id} tint={s.colour} className="lb-art" />
+      <div className="lb-took"><h5>מה לקחנו</h5><p>{b.took}</p></div>
       <h5>איך זה מתחבר ומחזק את העבודה שלנו</h5>
       <p className="lb-link">{b.link}</p>
-      <div className="lb-took"><h5>מה לקחנו</h5><p>{b.took}</p></div>
-      <svg className="lb-doodle" viewBox="0 0 120 80" aria-hidden="true"><path d="M6,70 H114" stroke="#5B5752" strokeWidth={1.4} /><Person x={42} y={70} h={52} pose="stride" /><path d="M70,60 h30 v-30 h-30 Z" fill={s.colour} stroke="#5B5752" strokeWidth={1.3} /><path d="M85,30 v30" stroke="#5B5752" strokeWidth={1} /></svg>
     </>
   )
 }
@@ -166,7 +166,7 @@ function OpenBook({ list, first, from, onClose, onBook }: { list: Book[]; first:
   // what lies still under the turning leaf
   const right = turn?.d === -1 ? turn.to.b : b
   const left = turn?.d === 1 ? turn.to.b : b
-  const cover = <div className="lb-cover" style={tint(b)}><b>{b.he}</b><small dir="ltr">{b.author}</small><span>{b.year}</span></div>
+  const cover = <div className="lb-cover" style={tint(b)}><BookArt id={b.id} tint={shelfOf(b.shelf).colour} className="lb-front" /><b>{b.he}</b><small dir="ltr">{b.author}</small><span>{b.year}</span></div>
   return (
     <div className={`lb-veil is-${stage}`} onClick={(e) => e.target === e.currentTarget && shut()} role="dialog" aria-modal="true" aria-label={b.he} ref={box}>
       <div className={`lb-book is-${stage}${single ? ' is-single' : ''}`} style={{ ...tint(turn?.to.b ?? b), ...start } as CSSProperties} {...swipe}>
@@ -349,70 +349,81 @@ function Globe({ on, onPick }: { on: string | null; onPick: (n: string) => void 
   )
 }
 
+const Flag = ({ n }: { n: string }) => <img className="gl-flag" src={`${import.meta.env.BASE_URL}flags/${n}.svg`} alt="" width={24} height={18} />
+
 function World() {
   const [on, setOn] = useState<string | null>(null)
   const [open, setOpen] = useState<Project | null>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
   const list = on ? BYCOUNTRY[on] : []
-  const side = useRef<HTMLDivElement>(null)
+  // the project opens where the list of countries was, beside the globe, so nothing has to be scrolled for
   const pickCountry = (n: string) => {
     setOn(n)
-    setOpen(BYCOUNTRY[n].length === 1 ? BYCOUNTRY[n][0] : null)
-    // on a narrower screen the projects sit under the globe, so bring them into view
-    if (matchMedia('(max-width: 1199px)').matches) requestAnimationFrame(() => side.current?.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' }))
+    setOpen(BYCOUNTRY[n][0])
+    requestAnimationFrame(() => title.current?.focus({ preventScroll: true }))
+  }
+  // every project that opens is brought into the window whole, under the menu
+  useEffect(() => {
+    const el = stage.current
+    if (!open || !el) return
+    const bar = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+    const room = innerHeight - bar
+    // with the globe when both fit, else the project alone
+    const whole = el.getBoundingClientRect()
+    const side = whole.height <= room - 16 ? whole : (el.querySelector('.gl-side') ?? el).getBoundingClientRect()
+    const by = side.height > room - 16 || side.top < bar + 8 ? side.top - bar - Math.max(0, Math.min(8, room - side.height)) : Math.max(0, side.bottom + 8 - innerHeight)
+    if (Math.abs(by) > 1) scrollBy({ top: by, behavior: reduce() ? 'auto' : 'smooth' })
+  }, [open])
+  const step = (d: 1 | -1) => on && pickCountry(ORDER[(ORDER.indexOf(on) + d + ORDER.length) % ORDER.length])
+  const back = () => {
+    const was = on
+    setOn(null)
+    setOpen(null)
+    requestAnimationFrame(() => stage.current?.querySelector<HTMLElement>(`[data-country="${was}"]`)?.focus({ preventScroll: true }))
   }
   return (
     <div className="gl">
       <div className="gl-head">
         <h4 className="lb-h">מקרים ופרויקטים מהעולם</h4>
-        <p className="lb-hint"><b>{PROJECTS.length}</b> פרויקטים ב־<b>{ORDER.length}</b> מדינות. גוררים את הגלובוס ולוחצים על מדינה צבועה, או בוחרים אותה מהרשימה.</p>
+        <p className="lb-hint"><b>{PROJECTS.length}</b> פרויקטים ב־<b>{ORDER.length}</b> מדינות. לוחצים על מדינה, בגלובוס או ברשימה.</p>
       </div>
-      <div className="gl-body">
+      <div className={`gl-body${on ? ' is-open' : ''}`} ref={stage}>
         <div className="gl-ball">
           <Globe on={on} onPick={pickCountry} />
         </div>
-        <div className="gl-names" role="group" aria-label="מדינות" style={{ '--rows': Math.ceil(ORDER.length / 3) } as CSSProperties}>
-          {ORDER.map((n) => <button key={n} type="button" aria-pressed={on === n} onClick={() => pickCountry(n)}><i style={{ background: tintOf(n) }} />{BYCOUNTRY[n][0].country}{BYCOUNTRY[n].length > 1 && <small>{BYCOUNTRY[n].length}</small>}</button>)}
-        </div>
-        <div className="gl-side" aria-live="polite" ref={side}>
-          {!on && (
-            <div className="gl-empty">
-              <svg viewBox="0 0 220 150" aria-hidden="true"><path d="M10,130 H210" stroke="#5B5752" strokeWidth={1.4} /><circle cx={150} cy={70} r={46} fill="#A9CFE8" stroke="#5B5752" strokeWidth={1.4} /><path d="M120,52 q14,-10 30,0 q12,10 26,2 M112,80 q18,8 36,-2 q16,-8 34,4" stroke="#5B5752" strokeWidth={1.1} fill="none" /><path d="M150,118 v12" stroke="#5B5752" strokeWidth={1.4} /><Person x={66} y={130} h={84} pose="show" /></svg>
-              <p>בחרו מדינה כדי לראות מה עשו בה בשביל ילדים ברחוב, ומה לקחנו מזה.</p>
+        {!on || !open ? (
+          <div className="gl-names" role="group" aria-label="מדינות">
+            {ORDER.map((n) => <button key={n} type="button" data-country={n} onClick={() => pickCountry(n)}><Flag n={n} />{BYCOUNTRY[n][0].country}{BYCOUNTRY[n].length > 1 && <small>{BYCOUNTRY[n].length}</small>}</button>)}
+          </div>
+        ) : (
+          <div className="gl-side">
+            <div className="gl-bar">
+              <button type="button" className="gl-back" onClick={back}>→ כל המדינות</button>
+              <b className="gl-where"><Flag n={on} />{open.country}</b>
+              <span className="gl-step"><button type="button" aria-label="המדינה הקודמת" onClick={() => step(-1)}>→</button><button type="button" aria-label="המדינה הבאה" onClick={() => step(1)}>←</button></span>
             </div>
-          )}
-          {on && !open && (
-            <div className="gl-list">
-              <p className="lb-kicker">{BYCOUNTRY[on][0].country} · {list.length} פרויקטים</p>
-              <ul>
-                {list.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" onClick={() => { setOpen(p); if (matchMedia('(max-width: 1199px)').matches) side.current?.scrollIntoView({ block: 'start' }) }}>
-                      <Picture p={p} className="gl-thumb" />
-                      <span><b>{p.he}</b>{p.name !== p.he && <small className="gl-en" dir="auto">{p.name}</small>}<small>{p.city} · {p.year}</small><small>{p.who}</small></span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {on && open && (
-            <article className="gl-card" key={open.id}>
-              {list.length > 1 && <button type="button" className="gl-back" onClick={() => setOpen(null)}>→ כל הפרויקטים ב{open.country}</button>}
+            {list.length > 1 && (
+              <div className="gl-strip" role="group" aria-label={`הפרויקטים ב${open.country}`}>
+                {list.map((p) => <button key={p.id} type="button" aria-pressed={p.id === open.id} aria-label={p.he} title={p.he} onClick={() => setOpen(p)}><Picture p={p} className="gl-thumb" /></button>)}
+              </div>
+            )}
+            <article className="gl-card" key={open.id} aria-live="polite">
               <Picture p={open} className="gl-big" credit />
-              <p className="lb-kicker">{open.city}, {open.country} · {open.year} · {FROM[open.from]}</p>
-              <h4>{open.he}</h4>
-              <p className="gl-who"><span dir="ltr">{open.name}</span> · {open.who}</p>
-              <p className="gl-sum">{open.summary}</p>
+              <div className="gl-tell">
+                <h4 ref={title} tabIndex={-1}>{open.he}</h4>
+                <p className="gl-who">{open.name !== open.he && <><bdi>{open.name}</bdi> · </>}{open.city} · {open.year}<br />{open.who}</p>
+                <p className="gl-sum">{open.summary}</p>
+                <p className="gl-from">{FROM[open.from]}{open.href && <> · <a className="gl-src" href={open.href} target="_blank" rel="noreferrer">למקור</a></>}</p>
+              </div>
               <dl>
                 <div><dt>איך זה מתקשר לפרויקט שלנו</dt><dd>{open.link}</dd></div>
                 <div><dt>מה למדנו</dt><dd>{open.learned}</dd></div>
                 <div><dt>מה לקחנו</dt><dd>{open.took}</dd></div>
               </dl>
-              {open.check && <p className="gl-check">{open.check}</p>}
-              {open.href && <a className="gl-src" href={open.href} target="_blank" rel="noreferrer">למקור</a>}
             </article>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   )

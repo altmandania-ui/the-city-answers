@@ -233,6 +233,9 @@ function Building({ again }: { again?: () => void }) {
   )
 }
 
+/** the height of the menu that stays at the top of the window */
+const bar = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+
 export function FindSchool() {
   const [{ id, place: placeId, link }, setAddress] = useState(() => addressOf(location.hash))
   const follow = useCallback(() => {
@@ -383,7 +386,7 @@ export function FindSchool() {
   const underMap = useCallback(() => {
     if (!matchMedia(NARROW).matches) return void (side.current && (side.current.scrollTop = 0))
     const map = page.current?.querySelector('.fs-map')
-    if (map && body.current) scrollBy({ top: body.current.getBoundingClientRect().top - map.getBoundingClientRect().height - 8 })
+    if (map && body.current) scrollBy({ top: body.current.getBoundingClientRect().top - map.getBoundingClientRect().height - bar() - 8 })
   }, [])
 
   // where the reader stands after each step: the school's name, the place's name, or the chip that opened the place
@@ -480,7 +483,7 @@ export function FindSchool() {
     if (!el || !box) return
     const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     const top = el.getBoundingClientRect().top
-    if (narrowNow()) scrollBy({ top: top - (page.current?.querySelector('.fs-map')?.getBoundingClientRect().height ?? 0) - 10, behavior: smooth })
+    if (narrowNow()) scrollBy({ top: top - (page.current?.querySelector('.fs-map')?.getBoundingClientRect().height ?? 0) - bar() - 10, behavior: smooth })
     else {
       const r = box.getBoundingClientRect()
       if (top < r.top + 8 || el.getBoundingClientRect().bottom > r.bottom - 8) box.scrollBy({ top: top - r.top - 48, behavior: smooth })

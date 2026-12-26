@@ -13,6 +13,9 @@ export type Element = {
   geometry?: (LatLon | null)[]
   members?: { type: string; role: string; geometry?: (LatLon | null)[] }[]
 }
+/** a road under the ground. A passage under a building is still on the street, and a walk under a road is a real way to school */
+export const isTunnel = (t: Tags | undefined) => !!t?.tunnel && !/^(no|building_passage|culvert)$/.test(t.tunnel)
+export const isBuried = (t: Tags | undefined) => isTunnel(t) && !/^(footway|path|pedestrian|steps|cycleway)$/.test(t!.highway ?? '')
 export type Answer = { elements: Element[]; pulled: string }
 
 /** the public servers that answer a page of another site, in the order they are asked */

@@ -4,7 +4,7 @@
 // miro = the shared research board.
 // n: ISO 3166-1 numeric code of the country, as in world-atlas.
 
-export type From = 'figma' | 'project' | 'mail' | 'research' | 'miro' | 'web' | 'web' | 'web'
+export type From = 'figma' | 'project' | 'mail' | 'research' | 'miro' | 'web'
 export const FROM: Record<From, string> = { figma: 'לוח התקדימים', project: 'מסמך הפרויקט', mail: 'מייל הרפרנסים', research: 'פלקטי הקריאה', miro: 'לוח המירו', web: 'חיפוש ברשת' }
 
 export type Project = {
@@ -23,7 +23,6 @@ export type Project = {
   link: string
   learned: string
   took: string
-  check?: string
   href?: string
 }
 
@@ -65,12 +64,12 @@ export const PROJECTS: Project[] = [
     href: 'https://asphaltart.bloomberg.org/projects/tirana-albania-creating-safe-spaces-to-walk-for-students-at-four-schools/',
   },
   {
-    id: 'kodomo', n: '392', country: 'יפן', city: 'ערים רבות ביפן', at: [139.69, 35.69], year: 'מ־1996', who: 'משטרת יפן והקהילות המקומיות', name: 'Kodomo 110-ban no ie', he: 'קודומו 110', kind: 'house', from: 'project',
-    summary: 'בתים וחנויות שתולים מדבקה, וילד שמרגיש לא בטוח בדרך יודע שהוא יכול להיכנס לשם ולבקש עזרה.',
+    id: 'kodomo', n: '392', country: 'יפן', city: 'קאני, מחוז גיפו', at: [137.06, 35.43], year: 'מ־1996', who: 'ועד ההורים של בית ספר יסודי, עם המשטרה המקומית', name: 'Kodomo 110-ban no ie', he: 'קודומו 110', kind: 'house', from: 'project',
+    summary: 'בתים וחנויות שתולים מדבקה, וילד שמרגיש לא בטוח בדרך יודע שהוא יכול להיכנס לשם ולבקש עזרה. התחיל אצל הורים בעיר קאני, ומשם התפשט לכל יפן.',
     link: 'דיירים ועסקים שבוחרים להיות תחנה מוכרת, בדיוק כמו בשכבת הקהילה שלנו.',
     learned: 'רשת של אנשים רגילים יכולה להיות שכבת ביטחון, בלי מצלמות.',
     took: 'את תחנת הדייר (א3) ואת המדבקה כסימן מוכר.',
-    check: 'נכתב מזיכרון. לאמת שנה ומקור.',
+    href: 'https://www.pref.gifu.lg.jp/site/police/2579.html',
   },
   {
     id: 'bohan', n: '392', country: 'יפן', city: 'אוקאיאמה', at: [133.92, 34.66], year: 'קיים היום', who: 'משטרת מחוז אוקאיאמה', name: 'Super bohan-to', he: 'עמדת העזרה ברחוב', kind: 'post', from: 'project',
@@ -86,7 +85,7 @@ export const PROJECTS: Project[] = [
     link: 'צליל ששייך למקום, ושיתוף פעולה בין זרים כדי להשמיע אותו.',
     learned: 'המשחק עובד הכי טוב כשהוא צריך עוד מישהו.',
     took: 'את הקו המזמר (א1) ואת המנגינה שנשמעת שלמה רק בצעד של ילד.',
-    check: 'נכתב מזיכרון. לאמת לפני הגשה.',
+    href: 'https://dailytouslesjours.com/en/work/21-swings',
   },
   {
     id: 'colorpath', n: '616', country: 'פולין', city: 'פוזנן', at: [16.93, 52.41], year: '2025', who: 'אדם קלינובסקי', name: 'Color Path', he: 'שביל הצבע', kind: 'path', from: 'project',
@@ -145,7 +144,6 @@ export const PROJECTS: Project[] = [
     link: 'הרפרנסים במייל דומים מאוד לסגנון של הפרויקט הזה: חומר של ילדים בתוך הקיר של המבוגרים.',
     learned: 'הזמנה פתוחה לעוברים להשתתף הופכת את התיקון לשל כולם.',
     took: 'את ההשתתפות של הקהילה בעיצוב, ואת חומרי המשחק בתוך התשתית.',
-    check: 'התמונות במייל הן בסגנון Dispatchwork. לא אימתנו שהן של פורמן עצמו.',
     href: 'https://www.thisiscolossal.com/2018/10/dispatchwork-by-jan-vormann/',
   },
   {
@@ -187,7 +185,7 @@ export const PROJECTS: Project[] = [
     learned: 'צלילים בלילה מסמנים שיש מישהו, ונותנים ביטחון גם לנשים, לא רק לילדים.',
     took: 'את שכבת הצליל בלילה, ואת הקשר לשותפות.',
   },
-  // ---------- from the research board in Miro (read 2026-12-26). Facts were checked against the linked source; what could not be checked says so in "check".
+  // ---------- from the research board in Miro (read 2026-12-26). Facts were checked against the linked source.
   {
     id: 'tobidashi', n: '392', country: 'יפן', city: 'היגאשיאומי, מחוז שיגה', at: [136.2, 35.11], year: '1973', who: 'הצייר יאסואי היסאדה ומועצת הרווחה המקומית', name: 'Tobidashi Bōya', he: 'הילד שקופץ לכביש', kind: 'cutout', from: 'miro',
     summary: 'דמות עץ של ילד רץ, שמוצבת בפינות רחוב כדי שנהגים יאטו. את הראשונה הכין צייר שלטים מקומי ב־1973, ומאז שכונות והורים בכל יפן חותכים וצובעים גרסאות משלהם.',
@@ -282,7 +280,6 @@ export const PROJECTS: Project[] = [
     link: 'סימן אחד על הקרקע, שהקורא היחיד שלו הוא הילד.',
     learned: 'לא צריך לדעת לקרוא כדי להבין איפה שמים את הרגליים.',
     took: 'את משבצת ההמתנה של הקלאס (א5): סימן ברור על הקרקע שאומר איפה עומדים.',
-    check: 'התיאור מלוח המירו. לא מצאנו מי המציא ומתי, ולכן לא נכתב.',
     href: 'https://www.heidelberg.de/7071_33301_33701_33717_415019_5824927_6030003_6029624_6029182.html',
   },
   {
@@ -295,11 +292,11 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'schoolzone', n: '702', country: 'סינגפור', city: 'סינגפור', at: [103.95, 1.42], year: 'מ־1996', who: 'רשות התחבורה של סינגפור', name: 'School Zone', he: 'הכביש האדום ליד בית הספר', kind: 'redroad', from: 'miro',
-    summary: 'ליד כל בית ספר יש אזור עם מהירות נמוכה ומשטח כביש אדום ומחוספס, באותו מראה בכל המדינה, כך שכל נהג מזהה אותו מיד.',
+    summary: 'ליד כל בית ספר יסודי יש אזור עם מהירות נמוכה ומשטח כביש אדום ומחוספס, באותו מראה בכל המדינה, כך שכל נהג מזהה אותו מיד.',
     link: 'הקרקע עצמה מודיעה לנהג שהגיע לאזור של ילדים.',
     learned: 'שפה אחת שחוזרת בכל מקום חזקה יותר מפתרון יפה ויחיד.',
     took: 'את הרעיון של ערכה קבועה שחוזרת מבית ספר לבית ספר, עם התאמה לכל רחוב.',
-    check: 'השנה והתיאור לקוחים מלוח המירו. לאמת לפני הגשה.',
+    href: 'https://ifonlysingaporeans.blogspot.com/2013/11/making-roads-safer-at-primary-schools.html',
   },
   {
     id: 'protegim', n: '724', country: 'ספרד', city: 'ברצלונה', at: [1.4, 41.9], year: 'מ־2020', who: 'עיריית ברצלונה', name: 'Protegim les escoles', he: 'מגינים על בתי הספר', kind: 'orange', from: 'miro',

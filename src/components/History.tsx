@@ -1,5 +1,5 @@
-// "איך הגענו לכאן": the project as a walk. The board's path runs down the side of the page and the girl walks it with the reader;
-// beside every square stands one question the project asked, and a scene that answers it (storyScenes.tsx).
+// "איך הגענו לכאן": the project as a walk down the page. A thin line at the side with a dot for every chapter;
+// each chapter is one question the project asked, and a scene that answers it (storyScenes.tsx).
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { City, Crossing, Eyes, Layers, Licence, Six, Stations, Teachers } from './storyScenes'
 import { Person } from './art'
@@ -17,12 +17,6 @@ const CHAPTERS: Chapter[] = [
   { id: 'six', name: 'השכונות', ask: 'ומה קורה בבתי ספר נבחרים ברחבי העיר תל אביב?', scene: <><Six /><ToArnon /></> },
   { id: 'city', name: 'העיר', ask: 'ובכל העיר?', scene: <City /> },
 ]
-const N = CHAPTERS.length
-// the path: a band that sways down the side, a square for every chapter
-const [W, STEP, BAND] = [120, 64, 50]
-const H = N * STEP
-const sway = (y: number) => 62 + Math.sin((y / H) * Math.PI * 3) * 13
-const run = (a: number, b: number, d: number) => Array.from({ length: 9 }, (_, i) => a + ((b - a) * i) / 8).map((y) => `${(sway(y) + d).toFixed(1)},${y.toFixed(1)}`).join(' L')
 
 export function History() {
   const [now, setNow] = useState(0)
@@ -50,23 +44,12 @@ export function History() {
     el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
     el.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true })
   }
-  const y = (now + 0.5) * STEP
   return (
     <section className="st" aria-labelledby="history-title" ref={page}>
-      <nav className="st-path" aria-label="הדרך של הפרויקט">
-        <svg viewBox={`0 0 ${W} ${H + 12}`}>
-          {CHAPTERS.map((c, i) => {
-            const [a, b] = [i * STEP, (i + 1) * STEP]
-            return (
-              <a key={c.id} href="#history" aria-label={c.name} aria-current={i === now ? 'step' : undefined} onClick={(e) => (e.preventDefault(), go(i))}>
-                <path className="st-edge" d={`M${run(a, b, -BAND / 2 - 7)} L${run(b, a, -BAND / 2)} Z`} />
-                <path className={`st-sq${i <= now ? ' is-walked' : ''}`} d={`M${run(a, b, -BAND / 2)} L${run(b, a, BAND / 2)} Z`} />
-                <text x={sway((a + b) / 2)} y={(a + b) / 2 + 5} textAnchor="middle">{i === now ? '' : c.name}</text>
-              </a>
-            )
-          })}
-          <g className="st-girl" style={{ transform: `translate(${sway(y)}px, ${y + 24}px)` }} aria-hidden="true"><Person h={62} /></g>
-        </svg>
+      <nav className="st-path" aria-label="הפרקים">
+        {CHAPTERS.map((c, i) => (
+          <a key={c.id} href="#history" aria-current={i === now ? 'step' : undefined} onClick={(e) => (e.preventDefault(), go(i))}><span>{c.name}</span></a>
+        ))}
       </nav>
       <div className="st-chapters">
         <h2 id="history-title" className="hs-title">איך הגענו לכאן</h2>

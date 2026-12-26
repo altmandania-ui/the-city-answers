@@ -5,7 +5,7 @@
 import type { P2, Plan, PlanPlace, Suggestion, Unplaced } from '../find/api'
 import { CATALOG, type Item } from './catalog'
 import type { CitySchool } from './city'
-import type { Element, LatLon } from './osm'
+import { isBuried, isTunnel, type Element, type LatLon } from './osm'
 
 export const U = 7.4
 export const SQUASH = 0.74
@@ -314,9 +314,9 @@ export function planAround(school: CitySchool, elements: Element[], pulled: stri
   const line = (e: Element) => (e.geometry ?? []).filter((p): p is LatLon => !!p).map(from)
   const streets: Street[] = elements.flatMap((e) => {
     const kind = e.tags?.highway
-    if (e.type !== 'way' || !kind || !e.geometry) return []
+    if (e.type !== 'way' || !kind || !e.geometry || isBuried(e.tags)) return []
     const kmh = parseInt(e.tags!.maxspeed ?? '', 10)
-    return [{ name: nameOf(e.tags), kmh: Number.isFinite(kmh) ? kmh : null, kind, line: line(e) }]
+    return [{ name: isTunnel(e.tags) ? null : nameOf(e.tags), kmh: Number.isFinite(kmh) ? kmh : null, kind, line: line(e) }]
   })
 
   const places: PlanPlace[] = [{ id: 'gate', kind: 'gate', title: 'שער בית הספר', body: null, at: toMap([0, 0]), metres: 0, source: 'osm', fast: false, street: school.street, label: null, known: false }]

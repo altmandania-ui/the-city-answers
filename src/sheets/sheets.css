@@ -6,7 +6,7 @@
 .sheet-tag { margin: 0; display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; font-size: 0.8rem; color: var(--muted); }
 .sheet-tag b { font-weight: 500; color: var(--ink); }
 .sheet-cols { display: grid; grid-template-columns: 23rem minmax(0, 1fr); gap: 1.6rem; align-items: start; }
-.sheet-map-col { display: grid; gap: 0.6rem; min-width: 0; position: sticky; top: 0.6rem; }
+.sheet-map-col { display: grid; gap: 0.6rem; min-width: 0; position: sticky; top: calc(var(--bar) + 0.6rem); }
 .map-svg.sheet-svg { height: calc(100vh - 400px); min-height: 22rem; background: #f7f8fa; }
 /* the frame's own marks keep the frame's own font, so every line sits where it was set */
 .sheet-marks, .sheet-cut { font-family: 'IBM Plex Sans Hebrew', var(--font-map); }

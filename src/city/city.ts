@@ -1,7 +1,7 @@
 // A city as its first page needs it: the schools and the main roads. A saved city is a file beside the site
 // (public/cities, written by scripts/cities); any other city is asked for when it is opened.
 import type { Gis } from './gis'
-import { askCity, type Element, type LatLon } from './osm'
+import { askCity, isTunnel, type Element, type LatLon } from './osm'
 
 export type CitySchool = { id: string; name: string | null; street: string | null; at: LatLon }
 export type City = { id: string; relation: number; name: string; pulled: string; schools: CitySchool[]; roads: [number, number][][]; gis?: Gis }
@@ -54,7 +54,7 @@ export function citySchools(elements: Element[], nearest: (at: LatLon) => string
 
 /** the name of the street nearest to a point */
 export function streetFinder(elements: Element[]) {
-  const named = elements.filter((e) => e.type === 'way' && e.tags?.highway && (e.tags['name:he'] ?? e.tags.name) && e.geometry)
+  const named = elements.filter((e) => e.type === 'way' && e.tags?.highway && !isTunnel(e.tags) && (e.tags['name:he'] ?? e.tags.name) && e.geometry)
   return (at: LatLon): string | null => {
     let best = NEAR_STREET
     let name: string | null = null
@@ -78,7 +78,7 @@ export function cityOf(id: string, relation: number, name: string, elements: Ele
   return {
     id, relation, name, pulled,
     schools: citySchools(elements, streetFinder(elements)),
-    roads: elements.filter((e) => e.type === 'way' && main.test(e.tags?.highway ?? '')).map((e) => thin((e.geometry ?? []).filter((p): p is LatLon => !!p).map((p) => [+p.lon.toFixed(5), +p.lat.toFixed(5)] as [number, number]))),
+    roads: elements.filter((e) => e.type === 'way' && main.test(e.tags?.highway ?? '') && !isTunnel(e.tags)).map((e) => thin((e.geometry ?? []).filter((p): p is LatLon => !!p).map((p) => [+p.lon.toFixed(5), +p.lat.toFixed(5)] as [number, number]))),
   }
 }
 /** a road drawn small does not need its close points */

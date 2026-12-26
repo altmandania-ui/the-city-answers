@@ -3,7 +3,7 @@
 import type { CityThing } from './around'
 import type { Element, LatLon, Tags } from './osm'
 
-const KEPT = ['name', 'name:he', 'highway', 'maxspeed', 'building', 'building:levels', 'amenity', 'leisure', 'access', 'landuse', 'crossing', 'crossing:signals', 'barrier', 'shop', 'natural']
+const KEPT = ['name', 'name:he', 'highway', 'maxspeed', 'building', 'building:levels', 'amenity', 'leisure', 'access', 'landuse', 'crossing', 'crossing:signals', 'barrier', 'shop', 'natural', 'tunnel']
 const STEP = 1e6
 /** [type, id, tags, line] */
 type Row = ['n' | 'w' | 'r', number, Tags, number[]]

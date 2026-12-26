@@ -130,7 +130,7 @@
   .fs-head { order: 0; min-width: 0; }
   .fs-head .sch-schools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline-end: calc(-1 * var(--gutter, 0px)); }
   .fs-head .sch-schools > * { flex: none; white-space: nowrap; }
-  .fs-page .sch-map { order: 1; flex: none; position: sticky; top: 0; z-index: 3; aspect-ratio: auto; height: min(260px, 40vh); min-height: 0; border-radius: 0 0 18px 18px; box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax -8px -100vmax); }
+  .fs-page .sch-map { order: 1; flex: none; position: sticky; top: var(--bar); z-index: 3; aspect-ratio: auto; height: min(260px, 40vh); min-height: 0; border-radius: 0 0 18px 18px; box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax -8px -100vmax); }
   .fs-body { order: 2; min-width: 0; }
   .fs-page.is-search .sch-map { order: 3; position: relative; height: 260px; box-shadow: none; clip-path: none; }
   .fs-zoom { top: 8px; left: 8px; gap: 5px; }

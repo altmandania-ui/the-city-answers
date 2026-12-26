@@ -5,19 +5,33 @@ import { Bird, Bloom, Cat, Cloud, Crown, INK, Notes, Palm, Person, Washing, Chai
 
 export type When = 'today' | 'answers' | 'night' | 'shabbat'
 const G = 372 // where the houses meet the pavement
+// one scale for the whole street: a metre is 62 units. An adult is 1.70, the girl 1.10, a car 4.30 long and 1.45 high, a floor about 2.70
+const M = 62
 const line = { stroke: INK, strokeWidth: 1.5, strokeLinejoin: 'round' as const }
 
 const Window = ({ x, y, w = 30, h = 34, lit }: { x: number; y: number; w?: number; h?: number; lit?: boolean }) => <g><rect x={x} y={y} width={w} height={h} fill={lit ? '#FFE07A' : 'var(--glass)'} {...line} /><path d={`M${x + 3},${y + 3} h${w / 2 - 5} q-1,${h * 0.4} ${-w / 2 + 5},${h * 0.62} Z`} fill="#fff" opacity={0.55} /><path d={`M${x + w * 0.6},${y + h - 5} l${w * 0.26},${-h * 0.6}`} stroke="#fff" strokeWidth={2} opacity={0.6} strokeLinecap="round" /><path d={`M${x + w / 2},${y} v${h} M${x},${y + h * 0.3} h${w}`} {...line} strokeWidth={0.9} fill="none" /></g>
-const Balcony = ({ x, y, w }: { x: number; y: number; w: number }) => <g><rect x={x} y={y} width={w} height={16} rx={1} fill="var(--wall2)" {...line} />{Array.from({ length: Math.floor(w / 13) }, (_, i) => <path key={i} d={`M${x + 8 + i * 13},${y + 3} v10`} stroke={INK} strokeWidth={0.8} />)}</g>
+const Balcony = ({ x, y, w }: { x: number; y: number; w: number }) => <g>{Array.from({ length: Math.floor(w / 13) }, (_, i) => <path key={i} d={`M${x + 8 + i * 13},${y} v50`} stroke={INK} strokeWidth={1.4} />)}<path d={`M${x + 2},${y + 50} V${y} H${x + w - 2} V${y + 50}`} fill="none" {...line} strokeWidth={2.4} /><rect x={x - 6} y={y + 50} width={w + 12} height={12} fill="var(--wall2)" {...line} /></g>
 const Tree = ({ x, h = 120, r = 40 }: { x: number; h?: number; r?: number }) => (
   <g><path d={`M${x},${G} C${x - 3},${G - h * 0.4} ${x + 4},${G - h * 0.6} ${x},${G - h} M${x},${G - h * 0.5} l${r * 0.55},${-r * 0.7} M${x},${G - h * 0.62} l${-r * 0.5},${-r * 0.5}`} fill="none" stroke="var(--trunk)" strokeWidth={6} strokeLinecap="round" />
     <g transform={`translate(${x} ${G - h})`}><Crown r={r * 1.06} tone={['var(--leaf)', 'var(--leaf2)', 'var(--leaf2)']} /></g></g>
 )
-const Car = ({ x, y = 474, c, s = 1 }: { x: number; y?: number; c: string; s?: number }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}><ellipse cx={52} cy={3} rx={58} ry={5} fill="#2F3A4A" opacity={0.14} /><path d="M0,-8 V-22 L10,-27 L28,-29 L42,-46 H74 L90,-29 L104,-25 V-8 Z" fill={c} {...line} /><path d="M34,-29 L45,-42 H57 V-29 Z M61,-29 V-42 H72 L83,-29 Z" fill="var(--glass)" {...line} strokeWidth={1} /><path d="M36,-31 L45,-41 H50 L40,-31 Z M63,-31 V-41 H67 V-31 Z" fill="#fff" opacity={0.7} /><path d="M33,-28 L36,-10 H60 V-29 M60,-29 L61,-10 H76 L82,-28" fill="none" stroke={INK} strokeWidth={0.9} /><path d="M50,-24 h6 M66,-24 h6" stroke={INK} strokeWidth={2} strokeLinecap="round" /><path d="M0,-13 H104" stroke="#2F3A4A" strokeWidth={3} opacity={0.22} /><path d="M0,-22 l7,-3 v7 h-7 Z" fill="#FFE9A0" {...line} strokeWidth={0.9} /><path d="M104,-23 h-6 v7 h6 Z" fill="#C4473A" {...line} strokeWidth={0.9} /><path d="M29,-31 l-5,-1 v-5 l6,1 Z" fill={c} {...line} strokeWidth={0.9} />
-    {[22, 82].map((q) => <g key={q}><circle cx={q} cy={-7} r={9.5} fill="#453F39" /><circle cx={q} cy={-7} r={5.4} fill="#EFEBE3" stroke={INK} strokeWidth={0.8} />{[0, 72, 144, 216, 288].map((a) => <path key={a} d="M0,-1 V-4.600" transform={`translate(${q} -7) rotate(${a})`} stroke={INK} strokeWidth={1.3} />)}</g>)}</g>
+/** a family car from the side, nose to the left, drawn in metres and stood on its wheels at y */
+const Car = ({ x, y = 476, c }: { x: number; y?: number; c: string }) => (
+  <g transform={`translate(${x} ${y}) scale(${M} ${-M})`} strokeLinejoin="round" strokeLinecap="round">
+    <ellipse cx={2.15} cy={0} rx={2.35} ry={0.09} fill="#2F3A4A" opacity={0.16} />
+    <path d="M0.03,0.27 C-0.03,0.5 -0.01,0.7 0.14,0.77 C0.45,0.88 0.8,0.92 1.12,0.95 C1.35,1.15 1.58,1.35 1.78,1.41 C2.2,1.48 2.8,1.47 3.06,1.41 C3.35,1.3 3.6,1.1 3.78,0.98 L4.18,0.93 C4.31,0.85 4.33,0.55 4.27,0.27 Z" fill={c} stroke={INK} strokeWidth={0.026} />
+    <path d="M0.02,0.42 L0.03,0.27 H4.27 L4.29,0.42 Z" fill="#2F3A4A" opacity={0.3} />
+    <path d="M1.3,0.96 C1.5,1.15 1.68,1.29 1.84,1.34 L2.32,1.38 V0.96 Z M2.42,0.96 V1.38 L2.98,1.34 C3.2,1.25 3.4,1.1 3.54,0.96 Z" fill="var(--glass)" stroke={INK} strokeWidth={0.018} />
+    <path d="M1.98,0.97 v0.13 h0.17 v-0.13 M2.86,0.97 v0.13 h0.17 v-0.13" fill={INK} opacity={0.4} />
+    <path d="M1.52,0.99 L1.86,1.31 H2.02 L1.72,0.99 Z M2.54,0.99 L2.72,1.34 H2.86 L2.7,0.99 Z" fill="#fff" opacity={0.6} />
+    <path d="M1.24,0.93 C1.18,0.75 1.2,0.55 1.26,0.42 H2.37 V0.96 M2.37,0.42 H3.02 C3.1,0.62 3.4,0.72 3.52,0.94" fill="none" stroke={INK} strokeWidth={0.015} />
+    <path d="M2.08,0.83 h0.17 M3.04,0.84 h0.17" stroke={INK} strokeWidth={0.04} /><path d="M0.4,0.77 C1.4,0.88 2.6,0.88 3.9,0.85" fill="none" stroke="#fff" strokeWidth={0.03} opacity={0.45} />
+    <path d="M0.04,0.72 C0.12,0.77 0.26,0.8 0.36,0.8 C0.36,0.7 0.24,0.64 0.02,0.62 Z" fill="#FFE9A0" stroke={INK} strokeWidth={0.016} /><path d="M4.27,0.86 H4.04 V0.68 H4.3 Z" fill="#C4473A" stroke={INK} strokeWidth={0.016} />
+    <path d="M1.42,0.97 l-0.13,0.03 v0.11 l0.17,-0.02 Z" fill={c} stroke={INK} strokeWidth={0.018} />
+    {[0.85, 3.42].map((q) => <g key={q}><path d={`M${q - 0.4},0.27 a0.4,0.4 0 0 0 0.8,0 Z`} fill="#453F39" /><circle cx={q} cy={0.32} r={0.32} fill="#453F39" /><circle cx={q} cy={0.32} r={0.2} fill="#EFEBE3" stroke={INK} strokeWidth={0.016} />{[0, 72, 144, 216, 288].map((a) => <path key={a} d="M0,0.04 V0.17" transform={`translate(${q} 0.32) rotate(${a})`} stroke={INK} strokeWidth={0.035} />)}</g>)}
+  </g>
 )
-const Lamp = ({ x, on }: { x: number; on: boolean }) => <g>{on && <path d={`M${x - 26},${G - 176} L${x - 84},${G + 26} H${x + 32} Z`} fill="#FFE84F" opacity={0.2} />}<path d={`M${x},${G + 6} V${G - 184} H${x - 26}`} fill="none" stroke={INK} strokeWidth={4} strokeLinejoin="round" /><rect x={x - 42} y={G - 188} width={26} height={8} rx={3} fill={on ? '#FFE84F' : '#fff'} {...line} /></g>
+const Lamp = ({ x, on }: { x: number; on: boolean }) => <g>{on && <path d={`M${x - 26},${G - 228} L${x - 84},${G + 26} H${x + 32} Z`} fill="#FFE84F" opacity={0.2} />}<path d={`M${x},${G + 6} V${G - 236} H${x - 26}`} fill="none" stroke={INK} strokeWidth={4} strokeLinejoin="round" /><rect x={x - 42} y={G - 240} width={26} height={8} rx={3} fill={on ? '#FFE84F' : '#fff'} {...line} /></g>
 
 /** what only one state of the street holds: it fades, so it must stay mounted */
 const Show = ({ on, children }: { on: boolean; children: ReactNode }) => <g className={`sr-part${on ? ' is-on' : ''}`} aria-hidden={!on}>{children}</g>
@@ -50,32 +64,31 @@ export function Street({ when }: { when: When }) {
       <rect className="sr-sky" width={1440} height={G + 40} />
       <Show on={night}><g><path d="M214,54 a30,30 0 1 0 26,46 a25,25 0 0 1 -26,-46 Z" fill="#FFE84F" />{[[340, 60], [470, 34], [610, 80], [760, 40], [1140, 36], [60, 110], [540, 130]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={2.2} fill="#FDFAEB" />)}</g></Show>
       <Show on={!night}><circle cx={228} cy={74} r={30} fill="#FBE58B" /></Show>
-      <Show on={!night}><g><Cloud x={420} y={96} s={1.1} /><Cloud x={700} y={56} s={0.75} /><Bird x={360} y={150} s={0.9} /><Bird x={396} y={134} s={0.7} /><Bird x={1098} y={92} s={0.8} /></g></Show>
+      <Show on={!night}><g><Cloud x={540} y={92} s={0.9} /><Cloud x={700} y={56} s={0.75} /><Bird x={282} y={168} s={0.9} /><Bird x={308} y={150} s={0.7} /><Bird x={1098} y={92} s={0.8} /></g></Show>
       {/* far roofs */}
       <path d={`M0,${G} V236 H70 V206 H150 V250 H330 V214 H398 V188 H452 V262 H580 V226 H652 V250 H820 V206 H872 V${G} Z M1090,${G} V180 H1160 V${G} Z`} fill="var(--farwall)" />
 
       {/* 1. the door */}
       <g>
-        <rect x={1150} y={66} width={262} height={G - 66} fill="var(--wall)" {...line} /><path d="M1144,66 H1418 V54 H1144 Z" fill="var(--wall2)" {...line} />
-        <rect x={1180} y={30} width={14} height={24} fill="#8EA2B8" {...line} /><rect x={1198} y={36} width={34} height={13} rx={6} fill="#fff" {...line} />
-        {[92, 182].map((y) => <g key={y}><Window x={1172} y={y} /><Window x={1212} y={y} /><rect x={1274} y={y - 6} width={108} height={50} fill="var(--glass)" {...line} /><Balcony x={1262} y={y + 38} w={130} /></g>)}
+        <rect x={1150} y={50} width={262} height={G - 50} fill="var(--wall)" {...line} /><path d="M1144,50 H1418 V38 H1144 Z" fill="var(--wall2)" {...line} />
+        <rect x={1180} y={6} width={18} height={32} fill="#8EA2B8" {...line} /><rect x={1202} y={18} width={52} height={20} rx={9} fill="#fff" {...line} />
+        <Window x={1168} y={92} w={58} h={74} /><rect x={1250} y={74} width={148} height={130} fill="var(--glass)" {...line} /><path d="M1324,74 V204" {...line} strokeWidth={1.2} /><path d="M1258,196 L1290,82 h16 L1274,196 Z" fill="#fff" opacity={0.35} />
         <Window x={1300} y={280} w={46} h={48} lit={night} />
         <path d={`M1194,${G} V256 H1248 V${G} Z`} fill="var(--door)" {...line} /><path d={`M1202,265 H1240 V305 H1202 Z M1202,314 H1240 V362 H1202 Z`} fill="none" stroke={INK} strokeWidth={0.9} /><path d="M1206,269 h13 v32 h-13 Z M1223,269 h13 v32 h-13 Z" fill="var(--glass)" stroke={INK} strokeWidth={0.8} /><path d="M1208,298 l9,-26 M1225,298 l9,-26" stroke="#fff" strokeWidth={1.4} opacity={0.7} /><circle cx={1237} cy={318} r={2.8} fill="#FFE84F" stroke={INK} /><path d="M1184,250 H1260 V242 H1184 Z" fill="var(--wall2)" {...line} />
         <Show on={answers || night}><g><rect x={1294} y={328} width={58} height={9} fill="#FBE58B" {...line} /><path d="M1306,328 q2,-15 10,-15 q8,0 9,15 Z" fill="#C4574F" /><circle cx={1336} cy={321} r={7} fill="#5F9A72" /><clipPath id="sr-win"><rect x={1301} y={281} width={44} height={47} /></clipPath><g clipPath="url(#sr-win)"><Person x={1322} y={388} h={100} who="adult" /></g><rect x={1294} y={328} width={58} height={9} fill="#FBE58B" {...line} /></g></Show>
       </g>
       {/* light and life on the house: shade under the balconies, washing, a bougainvillea */}
-      {[98, 188].map((y) => <rect key={y} x={1274} y={y - 12} width={108} height={12} fill="#2F3A4A" opacity={0.16} />)}<rect x={1150} y={66} width={262} height={9} fill="#2F3A4A" opacity={0.14} />
+      <rect x={1250} y={74} width={148} height={14} fill="#2F3A4A" opacity={0.16} /><rect x={1250} y={216} width={148} height={10} fill="#2F3A4A" opacity={0.14} /><rect x={1150} y={50} width={262} height={9} fill="#2F3A4A" opacity={0.14} />
       <path d={`M1150,${G} h-34 l34,-60 Z`} fill="#2F3A4A" opacity={0.08} />
-      {[1172, 1212].map((x) => [92, 182].map((y) => <g key={`${x}${y}`}><rect x={x - 3} y={y + 34} width={36} height={6} fill="var(--wall2)" {...line} strokeWidth={1} /><path d={`M${x + 1},${y + 34} q4,-10 8,0 q4,-12 9,0 q4,-9 8,0 Z`} fill="var(--leaf)" stroke={INK} strokeWidth={0.8} /></g>))}
-      <Washing a={[1278, 96]} b={[1378, 96]} s={1.7} /><Bloom x={1378} y={222} s={1.35} /><Bloom x={1284} y={132} s={0.9} />
+      <rect x={1162} y={166} width={70} height={8} fill="var(--wall2)" {...line} strokeWidth={1} />{[1168, 1186, 1204].map((x) => <path key={x} d={`M${x},166 q5,-15 11,0 q5,-18 11,0 Z`} fill="var(--leaf)" stroke={INK} strokeWidth={0.8} />)}
+      <Washing a={[1254, 92]} b={[1394, 92]} s={2.4} /><Balcony x={1244} y={154} w={160} /><Bloom x={1386} y={206} s={1.35} /><Bloom x={1262} y={158} s={1} />
       <g><path d="M1166,372 V300 M1160,300 h14 v16 h-14 Z" stroke={INK} strokeWidth={1.4} fill="var(--wall2)" /></g>
-      <Tree x={1112} h={150} r={50} />
+      <Tree x={1112} h={196} r={54} />
 
       {/* 2. the building site */}
       <g>
-        <path d="M876,372 V150 H1068 V372" fill="var(--site)" {...line} />
-        {[150, 214].map((y) => <path key={y} d={`M876,${y + 6} H1068`} {...line} />)}{[908, 956, 1004, 1048].map((x) => <path key={x} d={`M${x},150 V372`} stroke={INK} strokeWidth={0.9} />)}
-        <path d="M968,150 V14 M978,150 V14 M968,24 l10,14 l-10,14 l10,14 l-10,14 l10,14 l-10,14 l10,14 M850,22 H1096 V32 H850 Z M973,0 L870,22 M973,0 L1080,22 M888,32 V92" fill="none" stroke="var(--crane)" strokeWidth={3} strokeLinejoin="round" /><rect x={876} y={92} width={24} height={16} fill="var(--wall2)" {...line} />
+        <path d="M876,372 V204 H1068 V372" fill="var(--site)" {...line} />{[882, 940, 998, 1050].map((x) => <g key={x}><rect x={x} y={134} width={12} height={238} fill="var(--site)" {...line} /><path d={`M${x + 3},134 v-16 M${x + 9},134 v-16`} stroke={INK} strokeWidth={1.2} /></g>)}<rect x={866} y={194} width={212} height={13} fill="var(--wall2)" {...line} />
+        <path d="M968,194 V14 M978,194 V14 M968,24 l10,14 l-10,14 l10,14 l-10,14 l10,14 l-10,14 l10,14 l-10,14 l10,14 M850,22 H1096 V32 H850 Z M973,0 L870,22 M973,0 L1080,22 M888,32 V92" fill="none" stroke="var(--crane)" strokeWidth={3} strokeLinejoin="round" /><rect x={876} y={92} width={24} height={16} fill="var(--wall2)" {...line} />
         {/* the fence that closes the pavement */}
         {Array.from({ length: 8 }, (_, i) => <rect key={i} x={862 + i * 27} y={268} width={27} height={G - 262} fill={answers ? ['#F5D3D6', '#EFA9AE'][i % 2] : 'var(--fence)'} {...line} className="sr-tint" />)}
         <Show on={today}><g><path d="M880,300 h54 M880,310 h38" stroke={INK} strokeWidth={2} opacity={0.4} /><path d="M1010,290 l12,20 h-24 Z" fill="#fff" {...line} /></g></Show>
@@ -88,8 +101,8 @@ export function Street({ when }: { when: When }) {
       </g>
 
       {/* 3. the garden's stone wall */}
-      <Palm x={400} y={G} h={190} r={62} /><path d={`M590,${G} q10,-30 26,-34 q14,-22 34,-8 q20,-20 40,0 q22,-18 42,2 q22,-14 40,8 q20,2 26,32 Z`} fill="var(--leaf2)" {...line} />
-      <Tree x={730} h={176} r={56} /><Tree x={640} h={140} r={44} />
+      <Palm x={400} y={G} h={248} r={74} /><path d={`M590,${G} q10,-30 26,-34 q14,-22 34,-8 q20,-20 40,0 q22,-18 42,2 q22,-14 40,8 q20,2 26,32 Z`} fill="var(--leaf2)" {...line} />
+      <Tree x={730} h={226} r={62} /><Tree x={640} h={176} r={50} />
       <g>
         {Array.from({ length: 24 }, (_, i) => {
           const row = i % 2
@@ -116,7 +129,7 @@ export function Street({ when }: { when: When }) {
 
       {/* 5. the school and its gate */}
       <g>
-        <path d={`M-4,${G} V150 H196 V${G} Z`} fill="var(--wall)" {...line} /><path d="M-4,150 H204 V136 H-4 Z" fill="var(--wall2)" {...line} />{[20, 66, 112, 158].map((x) => <g key={x}><Window x={x - 6} y={172} w={34} h={30} /></g>)}<rect x={0} y={150} width={196} height={8} fill="#2F3A4A" opacity={0.14} /><Bloom x={184} y={164} s={1.2} /><path d="M176,136 V84 M176,86 l-34,10 l34,10" fill="#fff" {...line} />
+        <path d={`M-4,${G} V150 H196 V${G} Z`} fill="var(--wall)" {...line} /><path d="M-4,150 H204 V136 H-4 Z" fill="var(--wall2)" {...line} />{[10, 72, 134].map((x) => <g key={x}><Window x={x} y={166} w={50} h={46} /></g>)}<rect x={0} y={150} width={196} height={8} fill="#2F3A4A" opacity={0.14} /><Bloom x={184} y={164} s={1.2} /><path d="M176,136 V84 M176,86 l-34,10 l34,10" fill="#fff" {...line} />
         <rect x={44} y={222} width={100} height={78} fill={answers || shabbat ? '#fff' : 'var(--fence)'} {...line} className="sr-tint" />
         <Show on={answers || shabbat}><g>{[[60, 240], [82, 262], [104, 236], [124, 270], [70, 282], [96, 284], [116, 252]].map(([x, y], i) => <circle key={x} cx={x} cy={y} r={5.5} fill={i % 3 ? '#FFE84F' : '#C4473A'} {...line} strokeWidth={0.8} />)}<path d="M52,254 Q84,226 100,262 T138,244" fill="none" stroke={INK} strokeWidth={1.4} strokeDasharray="3 4" /></g></Show>
         <path d={`M204,${G} V262 h12 V${G} Z M316,${G} V262 h12 V${G} Z`} fill="var(--wall2)" {...line} />
@@ -125,11 +138,11 @@ export function Street({ when }: { when: When }) {
       </g>
 
       {/* who is in the street */}
-      <Show on={today}><g><Car x={196} c="#96A4B8" /><Car x={82} c="#C9C3B8" /><Car x={-30} c="#B7ABA0" /><Car x={612} c="#96A4B8" /><Car x={742} c="#C9C3B8" /><Car x={1200} c="#B7ABA0" /><Goes x={1096} to={890} y={G + 80} h={104} who="adult" speed={44} lag={36} /><Goes x={1096} to={890} y={G + 84} h={68} speed={44} /></g></Show>
+      <Show on={today}><g><Car x={96} c="#96A4B8" /><Car x={-186} c="#C9C3B8" /><Car x={598} c="#C9C3B8" /><Car x={1160} c="#B7ABA0" /><Goes x={1096} to={890} y={G + 80} h={104} who="adult" speed={44} lag={36} /><Goes x={1096} to={890} y={G + 84} h={68} speed={44} /></g></Show>
       <Show on={answers}><g>
         {Array.from({ length: 15 }, (_, i) => <path key={i} d={`M${1216 - i * 24},${G + 16} h16 l-5,14 h-16 Z`} fill="#FFE84F" {...line} strokeWidth={0.9} />)}<Notes x={1130} y={G - 26} />
         <Person x={1226} y={G + 14} h={106} who="adult" /><Goes x={1190} to={884} y={G + 34} h={70} speed={46} />
-        <Person x={446} y={G + 26} h={70} /><Person x={268} y={G + 38} h={66} pose="stride" look={{ short: true }} /><Car x={700} c="#C9C3B8" />
+        <Person x={446} y={G + 26} h={70} /><Person x={268} y={G + 38} h={66} pose="stride" look={{ short: true }} /><Car x={606} c="#C9C3B8" />
       </g></Show>
       <Show on={night}><g><path d={`M1216,${G + 23} H560`} stroke="#FFE84F" strokeWidth={5} strokeLinecap="round" opacity={0.75} /><Goes x={1180} to={620} y={G + 32} h={106} who="adult" speed={72} />{[16, 28, 40].map((r) => <path key={r} d={`M${904 - r * 0.7},${330 - r * 0.7} A${r},${r} 0 0 0 ${904 - r * 0.7},${330 + r * 0.7}`} fill="none" stroke="#FFE84F" strokeWidth={2} strokeLinecap="round" />)}</g></Show>
       <Show on={shabbat}><g>

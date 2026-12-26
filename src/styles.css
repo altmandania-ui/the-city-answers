@@ -8,6 +8,9 @@
   --font-text: 'Heebo', 'Arial Hebrew', system-ui, sans-serif;
   --tap: 44px;
   --line: 1.6px;
+  /* the height of the menu that stays at the top of the window */
+  --bar: 64px;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.2 0 0 0 0 0.15 1.2 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
 }
 
 *,
@@ -28,7 +31,7 @@ body {
   min-height: 100vh;
   overflow-x: hidden;
   /* paper: faint fibres and specks */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.2 0 0 0 0 0.15 1.2 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+  background-image: var(--grain);
 }
 
 /* hand-drawn borders: uneven corners, as if outlined with a pen */
@@ -3637,3 +3640,25 @@ html, body { overflow-x: hidden; }
 .km.is-phone .km-layerrail { max-height: 100%; overflow-y: auto; }
 .km-under .km-switches .km-filt { min-height: 36px; }
 .km-under .km-switchall button { min-height: 36px; padding: 2px 18px; font-size: 14px; }
+
+/* every scrollbar of the site, in the path's pink on the page's paper */
+html { scroll-padding-top: var(--bar); scrollbar-width: thin; scrollbar-color: #E9A5AD transparent; }
+
+/* clip and not hidden: hidden makes the body a scroll box of its own, and then nothing can stay at the top of the window */
+html, body { overflow-x: clip; }
+/* the menu stays at the top on every page. On a phone the name scrolls away and the links stay */
+.app .top { position: sticky; top: 0; z-index: 30; background: var(--grain) var(--paper); }
+@media (max-width: 760px) {
+  :root { --bar: 72px; }
+  .app .top { top: -52px; }
+}
+@media print { .app .top { position: static; } }
+/* a tablet: the name, the two boards and the links share one row, and nothing covers the links */
+@media (min-width: 761px) and (max-width: 1150px) {
+  .app .top { flex-wrap: nowrap; gap: 14px; }
+  .app .top .title { flex: none; font-size: 25px; }
+  .app .top .board-toggle { position: static; transform: none; order: 1; flex: none; width: auto; }
+  .app .top .board-toggle button { min-width: 0; padding-inline: 13px; font-size: 16px; }
+  .app .top .main-nav { order: 2; flex-wrap: nowrap; gap: 14px; }
+  .app .top .main-nav .history-link { font-size: 15px; white-space: nowrap; }
+}
