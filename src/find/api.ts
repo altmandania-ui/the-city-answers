@@ -15,7 +15,7 @@ export type School = {
   elementary?: boolean
   at?: P2
 }
-export type PlaceKind = 'gate' | 'crossing' | 'site' | 'shop' | 'garden' | 'bench' | 'bollards' | 'lamp' | 'fence' | 'quiet' | 'kinder' | 'turn' | 'walk'
+export type PlaceKind = 'gate' | 'crossing' | 'site' | 'shop' | 'garden' | 'bench' | 'bollards' | 'lamp' | 'fence' | 'quiet' | 'kinder' | 'turn' | 'walk' | 'signal' | 'stop'
 export type PlanPlace = {
   id: string
   kind: PlaceKind
@@ -62,7 +62,7 @@ export type Plan = {
     buildings: { ring: P2[]; floors: number | null; school: boolean }[]
     green: { ring: P2[]; name: string | null }[]
     /** `wide`: in map units, where the plan has no blocks to show the streets between them (src/city) */
-    streets: { name: string | null; kmh: number | null; line: P2[]; wide?: number }[]
+    streets: { name: string | null; kmh: number | null; line: P2[]; wide?: number; /** a main road; and whether one may walk along it (src/city) */ main?: boolean; walk?: boolean }[]
     labels: { name: string; at: P2; rot: number }[]
     trees: P2[]
   }

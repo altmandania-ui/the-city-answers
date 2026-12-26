@@ -7,8 +7,8 @@ import { CATALOG, type Item } from './catalog'
 import type { CitySchool } from './city'
 import type { Element, LatLon } from './osm'
 
-const U = 7.4
-const SQUASH = 0.74
+export const U = 7.4
+export const SQUASH = 0.74
 export const RADIUS = 330
 const REACH = 300
 const SIDE: P2 = [+(U * 2 * RADIUS).toFixed(1), +(U * SQUASH * 2 * RADIUS).toFixed(1)]
@@ -124,6 +124,7 @@ const middleOf = <T extends { p: XY }>(g: T[]): T => {
 /** how wide a street is drawn, in metres, by its kind; the map has no measured width for a city that was not surveyed */
 const WIDTH: Record<string, number> = { motorway: 18, trunk: 16, primary: 15, secondary: 13, tertiary: 10, residential: 8, unclassified: 8, living_street: 7, pedestrian: 7, motorway_link: 8, trunk_link: 8, primary_link: 7, secondary_link: 7, tertiary_link: 7, service: 4, cycleway: 2, track: 2 }
 const DRIVEN = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street)(_link)?$/
+const MAIN = /^(motorway|trunk|primary|secondary|tertiary)(_link)?$/
 type Street = { name: string | null; kmh: number | null; kind: string; line: XY[] }
 
 const nameOf = (t: Record<string, string> | undefined) => t?.['name:he'] ?? t?.name ?? null
@@ -151,13 +152,21 @@ function spots(elements: Element[], from: (p: LatLon) => XY, streets: Street[], 
     const crossed = streets.filter((s) => DRIVEN.test(s.kind)).map((s) => ({ s, d: toLine(x.p, s.line) })).filter((r) => r.d <= 15).sort((a, b) => a.d - b.d)[0]?.s
     const safe = x.lit || signals.some((s) => far(s, x.p) <= 20)
     // a street whose speed nobody wrote says nothing: then it is not known, never "slow"
-    return { ...x, fast: safe ? false : crossed?.kmh ? crossed.kmh >= FAST : null }
+    return { ...x, safe, fast: safe ? false : crossed?.kmh ? crossed.kmh >= FAST : null }
   })
   for (const g of groups(lines, 14)) {
     const hot = g.filter((x) => x.fast)
     const x = middleOf(hot.length ? hot : g)
     const fast = hot.length ? true : g.some((c) => c.fast === null) ? null : false
-    out.push(spot('crossing', 'מעבר חצייה', x.p, { source: x.source, fast, body: fast ? 'רחוב של 50 קמ״ש ומעלה, בלי רמזור.' : null }))
+    out.push(spot('crossing', 'מעבר חצייה', x.p, { source: x.source, fast, body: fast ? 'רחוב של 50 קמ״ש ומעלה, בלי רמזור.' : g.some((c) => c.safe) ? 'עם רמזור.' : null }))
+  }
+  // traffic lights: the poles of one junction are one place
+  for (const g of groups(signals.map((p) => ({ p })), 30)) out.push(spot('signal', 'רמזור', middleOf(g).p))
+  // bus stops: the two sides of a street are two places
+  const stops = nodes((t) => t.highway === 'bus_stop').map((x) => ({ p: x.p, name: nameOf(x.t) }))
+  for (const g of groups(stops, 12)) {
+    const name = g.find((x) => x.name)?.name ?? null
+    out.push(spot('stop', 'תחנת אוטובוס', middleOf(g).p, { body: name, own: name }))
   }
 
   // benches, bollards, lamp posts
@@ -268,9 +277,10 @@ const WHY_NOT: Record<string, string> = {
   gather: 'צריך לדעת איפה יש עץ גדול, ואין נתון כזה פתוח לכל עיר',
   sidewalk: 'צריך מסלול הליכה',
 }
-const FIT: Record<string, string> = {
+export const FIT: Record<string, string> = {
   crossing: 'תוכנן למעבר חצייה.', site: 'תוכנן לגדר של אתר בנייה.', shop: 'תוכנן לחנות בדרך.', garden: 'תוכנן לגינה.', gate: 'תוכנן לשער בית הספר.', lamp: 'תוכנן לעמודי תאורה, ויש כאן כמה ברצף.',
   bollards: 'תוכנן לשורת עמודונים נגד חניה.', bench: 'אפשר לצבוע את הספסל שכבר עומד כאן.', fence: 'תוכנן לגדרות לאורך הדרך.',
+  turn: 'תוכנן לפנייה בדרך.', sidewalk: 'תוכנן למדרכה שהולכים בה לאורך זמן.', front: 'תוכנן לבית שהדיירים שלו רוצים להשתתף. צריך לשאול אותם.', dropoff: 'תוכנן למקום שבו מורידים ילדים מהרכב.', gather: 'תוכנן למקום מוצל שאפשר להתאסף בו.',
 }
 /** fast crossings first, then the nearest; one of a street comes before the second of the same street */
 function pick(places: PlanPlace[]): PlanPlace[] {
@@ -322,7 +332,7 @@ export function planAround(school: CitySchool, elements: Element[], pulled: stri
   const base: Plan['base'] = { blocks: [[[0, 0], [SIDE[0], 0], SIDE, [0, SIDE[1]]]], buildings: [], green: [], streets: [], labels: [], trees: [] }
   for (const s of [...streets].sort((a, b) => (WIDTH[a.kind] ?? 1.6) - (WIDTH[b.kind] ?? 1.6)))
     for (const part of cutLine(s.line)) {
-      base.streets.push({ name: s.name, kmh: s.kmh, line: path(part), wide: Math.round((WIDTH[s.kind] ?? 1.6) * U) })
+      base.streets.push({ name: s.name, kmh: s.kmh, line: path(part), wide: Math.round((WIDTH[s.kind] ?? 1.6) * U), main: MAIN.test(s.kind) || (s.kmh ?? 0) >= FAST, walk: !/^(motorway|trunk)/.test(s.kind) })
       for (let i = 1; s.name && i < part.length; i++) {
         const d = far(part[i], part[i - 1])
         if (d > (longest.get(s.name)?.d ?? 25)) longest.set(s.name, { a: part[i - 1], b: part[i], d })

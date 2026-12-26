@@ -52,3 +52,49 @@
   .fs-page.cy-page .cy-side { order: 2; display: grid; direction: rtl; min-width: 0; }
   .fs-page .cy-map { position: relative; top: auto; height: 300px; box-shadow: none; clip-path: none; border-radius: 18px; }
 }
+
+/* a school: the layers, the stations */
+.cy-step h3 { margin: 6px 0 0; font: 600 14px/1.3 var(--font-text); color: #5B6473; }
+.cy-layers { list-style: none; margin: 0; padding: 0; width: 100%; }
+.cy-layer { display: grid; grid-template-columns: 22px 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 46px; padding: 5px 4px; border-bottom: 1px solid #D9D5CE; cursor: pointer; }
+.cy-layer:hover { background: color-mix(in oklab, #FBE58B 28%, transparent); }
+.cy-layer input { appearance: none; width: 22px; height: 22px; margin: 0; background: #fff; border: 1.5px solid #2F2C2A; border-radius: 6px; cursor: inherit; }
+.cy-layer input:checked { background: #FBE58B url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.500,10.500 L8.500,14.500 L15.500,6' fill='none' stroke='%232b2624' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
+.cy-layer b { display: block; font-size: 16px; font-weight: 500; line-height: 1.25; }
+.cy-layer small { display: block; font-size: 13.5px; line-height: 1.35; color: #5B6473; }
+.cy-layer.is-none { cursor: default; background: none; }
+.cy-layer.is-none > * { opacity: 0.5; }
+.cy-chip { padding-inline: 7px 11px; }
+.cy-chip .fs-sign { width: 18px; height: 17px; }
+.cy-chip[aria-pressed='false'] .fs-sign { opacity: 0.55; }
+/* the button stays in sight however long the list of layers is */
+.cy-ask { position: sticky; bottom: 0; z-index: 1; width: 100%; padding: 10px 0; background: #fdfaeb; }
+.cy-go:disabled { opacity: 0.45; cursor: default; }
+.cy-go.is-quiet { background: #F2EEE7; }
+.cy-side .ft-row { gap: 8px 10px; }
+.cy-pick { display: grid; gap: 8px; width: 100%; }
+.cy-pick ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cy-pick li button { width: 100%; height: 100%; display: grid; grid-template-rows: 64px auto; gap: 4px; padding: 6px; font: 400 13.5px/1.25 var(--font-text); color: #2b2624; background: #F2EEE7; border: 1.3px solid transparent; border-radius: 12px; cursor: pointer; }
+.cy-pick li button:hover { border-color: #2F2C2A; }
+.cy-pick :is(img, .fs-blank) { width: 100%; height: 64px; object-fit: contain; }
+.cy-stands { list-style: none; margin: 0; padding: 0; width: 100%; }
+.cy-stands > li { border-bottom: 1px solid #D9D5CE; }
+.cy-stands > li.is-on { background: color-mix(in oklab, #FBE58B 28%, transparent); }
+.cy-stands .ft-head { padding-inline: 8px; }
+.cy-stands .ft-text { flex: 1; min-width: 0; display: grid; }
+.cy-stands .ft-text .sch-grey { font-size: 13.5px; }
+.cy-open { display: grid; gap: 10px; padding: 0 8px 12px; }
+.cy-open summary { min-height: 34px; padding: 6px 0; cursor: pointer; }
+.cy-tools { margin-top: 12px; }
+.cy-link { overflow-wrap: anywhere; }
+.cy-pin { cursor: grab; outline: none; touch-action: none; }
+.cy-pin:active { cursor: grabbing; }
+.cy-pin:focus-visible path, .cy-pin:focus-visible circle { stroke-width: 3.4px; }
+.cy-pin text { font-family: var(--font-text); pointer-events: none; }
+.cy-main polyline { vector-effect: none; }
+.cy-aim { position: absolute; bottom: 14px; inset-inline: 14px; width: fit-content; max-width: calc(100% - 28px); margin: 0 auto; padding: 9px 18px; font-size: 16px; line-height: 1.3; text-align: center; direction: rtl; color: #2b2624; background: #FFE84F; border: 1.5px solid #2F2C2A; border-radius: 999px; box-sizing: border-box; }
+.cy-aim button { min-height: 28px; padding: 0 4px; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline; text-underline-offset: 0.25em; cursor: pointer; }
+@media (max-width: 760px) {
+  .fs-page.cy-school .fs-map { height: 40svh; min-height: 260px; }
+  .cy-layer { min-height: 52px; }
+}

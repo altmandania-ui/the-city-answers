@@ -28,6 +28,8 @@ import '../walk/walk.css'
 const WalkView = lazy(() => import('../walk/WalkView'))
 
 const KIND_NAME: Record<PlanPlace['kind'], string> = {
+  signal: 'רמזור',
+  stop: 'תחנת אוטובוס',
   gate: 'שער בית הספר',
   crossing: 'מעבר חצייה',
   site: 'אתר בנייה',

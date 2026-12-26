@@ -189,6 +189,16 @@ export function Sign({ kind, fast, unsure }: { kind: SignKind; fast?: boolean | 
           ))}
         </>
       )
+    case 'signal':
+      return (
+        <>
+          <rect x={-4} y={-8.5} width={8} height={17} rx={2} fill={INK} />
+          <circle cy={-4} r={2.3} fill="#E58A80" />
+          <circle cy={4} r={2.3} fill="#9CCB95" />
+        </>
+      )
+    case 'stop':
+      return <path d="M-6,-6 H6 V4 H-6 Z M-6,-1.500 H6 M-3.500,4 V7 M3.500,4 V7" fill="#fff" stroke={INK} strokeWidth={1.3} strokeLinejoin="round" strokeLinecap="round" />
     case 'kinder':
       return <circle r={5} fill="#fff" stroke="#56657D" strokeWidth={1.6} />
     case 'quiet':
@@ -255,6 +265,8 @@ type Props = {
   ground?: React.ReactNode
   /** what it sets over the map, given the size of a screen pixel, and whether the map stood still under the press */
   over?: (s: number, still: () => boolean) => React.ReactNode
+  /** what stands over the marks themselves: the stations a person has placed */
+  pins?: (s: number, still: () => boolean) => React.ReactNode
   /** a ring that is spoken of, in metres */
   ring?: number | null
   /** the school itself is spoken of */
@@ -275,7 +287,7 @@ type Props = {
 const SKY = 1500
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children, ground, over: above, ring, schoolLit }: Props) {
+export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children, ground, over: above, pins, ring, schoolLit }: Props) {
   const frame: Frame = plan?.frame ?? EMPTY_FRAME
   const centre: P2 = plan?.school.at ?? [frame.width / 2, frame.height / 2]
   const box = useRef<HTMLDivElement>(null)
@@ -607,6 +619,7 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
             })}
           </g>
         )}
+        {plan && open >= 3 && pins?.(s, () => !drag.current?.moved)}
       </svg>
       {plan && (
         <>

@@ -47,7 +47,7 @@ async function ask(query: string, signal?: AbortSignal): Promise<Answer> {
 const AREA = 3600000000
 export const cityQuery = (relation: number) => `[out:json][timeout:40];area(${AREA + relation})->.a;(nwr[amenity=school](area.a);way[highway~"^(motorway|trunk|primary|secondary|tertiary)$"](area.a););out geom qt;`
 
-const KINDS = (where: string) => `(way[highway][highway!~"^(proposed|construction|platform|corridor|steps)$"]${where};way[building]${where};nwr[amenity~"^(school|kindergarten)$"]${where};nwr[leisure~"^(park|playground|garden)$"]${where};way[landuse=construction]${where};node[highway~"^(crossing|traffic_signals|street_lamp)$"]${where};node[amenity=bench]${where};node[barrier=bollard]${where};way[barrier~"^(fence|wall)$"]${where};nwr[shop~"^(convenience|supermarket|greengrocer|kiosk|bakery)$"]${where};node[natural=tree]${where};);out geom qt;`
+const KINDS = (where: string) => `(way[highway][highway!~"^(proposed|construction|platform|corridor|steps)$"]${where};way[building]${where};nwr[amenity~"^(school|kindergarten)$"]${where};nwr[leisure~"^(park|playground|garden)$"]${where};way[landuse=construction]${where};node[highway~"^(crossing|traffic_signals|street_lamp|bus_stop)$"]${where};node[amenity=bench]${where};node[barrier=bollard]${where};way[barrier~"^(fence|wall)$"]${where};nwr[shop~"^(convenience|supermarket|greengrocer|kiosk|bakery)$"]${where};node[natural=tree]${where};);out geom qt;`
 /** the whole city at once, for the script that saves it */
 export const wholeQuery = (relation: number) => `[out:json][timeout:170];area(${AREA + relation})->.a;${KINDS('(area.a)')}`
 const aroundQuery = (at: LatLon, metres: number) => {
@@ -55,6 +55,10 @@ const aroundQuery = (at: LatLon, metres: number) => {
   const dx = metres / (111320 * Math.cos((at.lat * Math.PI) / 180))
   return `[out:json][timeout:40];${KINDS(`(${(at.lat - dy).toFixed(5)},${(at.lon - dx).toFixed(5)},${(at.lat + dy).toFixed(5)},${(at.lon + dx).toFixed(5)})`)}`
 }
+
+/** the bus stops of a whole city, for scripts/cities/stops.ts */
+export const stopsQuery = (relation: number) => `[out:json][timeout:60];area(${AREA + relation})->.a;node[highway=bus_stop](area.a);out qt;`
+export const askStops = (relation: number) => ask(stopsQuery(relation))
 
 export const askCity = (relation: number, signal?: AbortSignal) => ask(cityQuery(relation), signal)
 export const askAround = (at: LatLon, metres: number, signal?: AbortSignal) => ask(aroundQuery(at, metres), signal)
