@@ -1,5 +1,5 @@
 // "ממי למדנו?" in two parts: a library of every written source, and a globe of the projects we learned from.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode, type TouchEvent as RTouchEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode, type RefObject, type TouchEvent as RTouchEvent } from 'react'
 import { geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath, type ExtendedFeature } from 'd3-geo'
 import { feature } from 'topojson-client'
 import type { Topology, GeometryCollection } from 'topojson-specification'
@@ -21,7 +21,7 @@ const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >
 function Spine({ b, onOpen, out }: { b: Book; onOpen: (b: Book, el: HTMLElement) => void; out: boolean }) {
   const s = shelfOf(b.shelf)
   const h = hash(b.id)
-  const style = { '--c': s.colour, '--d': s.deep, '--h': `${82 + (h % 18)}%`, '--w': 10 + (h % 4), '--tilt': h % 11 === 0 ? '-4deg' : '0deg' } as CSSProperties
+  const style = { '--c': s.colour, '--d': s.deep, '--h': `${Math.min(100, 82 + (h % 18) + (b.he.length > 18 ? 10 : 0))}%`, '--w': 10 + (h % 4), '--tilt': h % 11 === 0 ? '-4deg' : '0deg', marginLeft: h % 11 === 0 ? 'calc(var(--row) * 0.07)' : undefined } as CSSProperties
   return (
     <button type="button" className={`lb-spine${out ? ' is-out' : ''}`} style={style} onClick={(e) => onOpen(b, e.currentTarget)} aria-label={`${b.he}, ${b.author}, ${b.year}`}>
       <span className="lb-band" aria-hidden="true" />
@@ -29,6 +29,30 @@ function Spine({ b, onOpen, out }: { b: Book; onOpen: (b: Book, el: HTMLElement)
       <span className="lb-tip" aria-hidden="true">{b.he}</span>
     </button>
   )
+}
+
+/** makes the letters of a name smaller, only as much as that book needs, until the whole name stands on its spine */
+function useWholeNames(box: RefObject<HTMLElement | null>, shown: unknown) {
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => {
+      let left = [...el.querySelectorAll<HTMLElement>('.lb-name')]
+      left.forEach((n) => (n.style.fontSize = ''))
+      const sizes = new Map(left.map((n) => [n, parseFloat(getComputedStyle(n).fontSize)]))
+      const room = new Map(left.map((n) => { const c = getComputedStyle(n.parentElement!); return [n, n.parentElement!.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 2] }))
+      while (left.length) {
+        left = left.filter((n) => sizes.get(n)! > 6 && (n.offsetWidth > room.get(n)! || n.scrollHeight > n.clientHeight))
+        left.forEach((n) => { sizes.set(n, sizes.get(n)! - 0.5); n.style.fontSize = `${sizes.get(n)}px` })
+      }
+    }
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(el)
+    let on = true
+    void document.fonts.ready.then(() => on && fit())
+    return () => ((on = false), watch.disconnect())
+  }, [box, shown])
 }
 
 /** true while the query matches; follows the window */
@@ -181,16 +205,18 @@ function Library() {
   const [open, setOpen] = useState<{ b: Book; from: DOMRect } | null>(null)
   const [shown, setShown] = useState<string | null>(null)
   const phone = useMedia('(max-width: 640px)')
+  const shelves = useRef<HTMLDivElement>(null)
   const medium = useMedia('(max-width: 880px)')
   const list = useMemo(() => (shelf === 'all' ? BOOKS : BOOKS.filter((b) => b.shelf === shelf)), [shelf])
   // even shelves, with as many books on each as lets the whole library be seen at once
   const rows = useMemo(() => {
-    const max = phone ? 14 : medium ? 18 : 23
+    const max = phone ? 12 : medium ? 18 : 23
     const per = Math.ceil(list.length / Math.ceil(list.length / max)) || 1
     const out: Book[][] = []
     for (let i = 0; i < list.length; i += per) out.push(list.slice(i, i + per))
     return out
   }, [list, phone, medium])
+  useWholeNames(shelves, rows)
   const close = useCallback(() => (setOpen(null), setShown(null)), [])
   const onBook = useCallback((b: Book) => setShown(b.id), [])
   return (
@@ -203,7 +229,7 @@ function Library() {
         <button type="button" aria-pressed={shelf === 'all'} onClick={() => setShelf('all')}>הכול</button>
         {SHELVES.map((s) => <button key={s.id} type="button" aria-pressed={shelf === s.id} onClick={() => setShelf(s.id)}><i style={{ background: s.colour }} />{s.name}</button>)}
       </div>
-      <div className="lb-case">
+      <div className="lb-case" ref={shelves}>
         {rows.map((r, i) => (
           <div className="lb-shelf" key={i}>
             <div className="lb-row">{r.map((b) => <Spine key={b.id} b={b} out={shown === b.id} onOpen={(bk, el) => setOpen({ b: bk, from: el.getBoundingClientRect() })} />)}</div>

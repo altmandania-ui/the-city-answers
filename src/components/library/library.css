@@ -21,13 +21,13 @@
 .lb-row { display: flex; align-items: flex-end; gap: 3px; height: var(--row); padding: 0 6px; }
 .lb-board { height: 10px; margin: 0 -10px 8px; background: #D9B98E; border: 2px solid #5B5752; border-radius: 4px; }
 
-.lb-spine { position: relative; flex: var(--w) 1 0; min-width: 0; max-width: 64px; height: var(--h); padding: 15px 0 13px; display: grid; place-items: center; background: var(--c); border: 1.6px solid #5B5752; border-radius: 4px 4px 2px 2px; cursor: pointer; transform: rotate(var(--tilt)); transform-origin: bottom center; transition: transform 0.25s cubic-bezier(.3,1.4,.5,1), opacity 0.2s; font: inherit; color: #2b2624; }
+.lb-spine { position: relative; flex: var(--w) 1 0; min-width: 0; max-width: 64px; height: var(--h); padding: 15px 0 13px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--c); border: 1.6px solid #5B5752; border-radius: 4px 4px 2px 2px; cursor: pointer; transform: rotate(var(--tilt)); transform-origin: bottom center; transition: transform 0.25s cubic-bezier(.3,1.4,.5,1), opacity 0.2s; font: inherit; color: #2b2624; }
 .lb-spine:hover, .lb-spine:focus-visible { transform: translateY(-10px) rotate(var(--tilt)); z-index: 2; }
 .lb-spine:focus-visible { outline: 3px solid #ee6aa7; outline-offset: 2px; }
 .lb-spine.is-out { transform: translateY(-16px); opacity: 0.25; }
 .lb-band { position: absolute; inset: 6px 0 auto; height: 5px; background: var(--d); border-block: 1.2px solid #5B5752; }
 .lb-spine::after { content: ''; position: absolute; inset: auto 0 6px; height: 4px; background: var(--d); border-block: 1.2px solid #5B5752; }
-.lb-name { writing-mode: vertical-rl; font: 600 12.5px/1.12 var(--font-text); max-height: 100%; max-width: 100%; overflow: hidden; text-wrap: balance; text-align: center; }
+.lb-name { writing-mode: vertical-rl; font: 600 12.5px/1.12 var(--font-text); max-height: 100%; text-wrap: balance; text-align: center; }
 /* the whole title, above the book that is pointed at */
 .lb-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 3; width: max-content; max-width: 220px; padding: 5px 11px; translate: -50% 0; font: 500 14px/1.3 var(--font-text); color: #2b2624; background: #fdfaeb; border: 1.6px solid #5B5752; border-radius: 10px; opacity: 0; visibility: hidden; pointer-events: none; }
 .lb-spine:focus-visible .lb-tip { opacity: 1; visibility: visible; }
@@ -192,7 +192,6 @@ img.gl-thumb { aspect-ratio: 160 / 110; object-fit: cover; }
   .lb .lb-filter { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
   .lb .lb-filter button { flex: none; }
   .lb-case { --row: clamp(96px, (100svh - 330px) / 4, 150px); }
-  .lb-name { white-space: nowrap; text-overflow: ellipsis; }
 }
 @media (max-width: 520px) {
   .gl-list button { grid-template-columns: 96px 1fr; gap: 10px; }
