@@ -46,7 +46,7 @@ const Ground = memo(function Ground({ plan }: { plan: Plan }) {
         <path key={i} d={d(g.ring)} fill="#E6EDE8" stroke="#B9C8BE" strokeWidth={0.6} />
       ))}
       {plan.base.streets.map((s, i) => (
-        <polyline key={i} points={s.line.map((p) => p.join(',')).join(' ')} fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+        <polyline key={i} className={s.wide ? 'fs-wide' : undefined} points={s.line.map((p) => p.join(',')).join(' ')} fill="none" stroke="#fff" strokeWidth={s.wide ?? 3} strokeLinecap="round" strokeLinejoin="round" />
       ))}
       {plan.base.trees.map((t, i) => (
         <ellipse key={i} cx={t[0]} cy={t[1]} rx={tree} ry={tree * plan.frame.squash} fill="#DCE7DA" fillOpacity={0.7} stroke="#B9C8BE" strokeWidth={0.5} />

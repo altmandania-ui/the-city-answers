@@ -24,6 +24,7 @@ import { NewItemView } from './catalog/NewInstallations'
 import { newItem } from './catalog/newItems'
 import { cameFrom, setFrom } from './find/back'
 import { FindSchool } from './find/FindSchool'
+import { CityPage } from './city/CityPage'
 import { Catalog, PlaceCard } from './components/Place'
 import { cells, data, DIRECTIONS, MODES, type Board as BoardState, type Direction, type Mode } from './data'
 import { applyPalette, day, night, shabbat } from './theme'
@@ -78,7 +79,7 @@ export default function App() {
   const shownMode: Mode = board === 'today' ? 'weekday' : mode
   const [current, setCurrent] = useState(0)
   const [layer, setLayer] = useState<string | null>(null)
-  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find'>(() => viewOf(location.hash))
+  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' | 'city'>(() => viewOf(location.hash))
   // the place whose details are open (a drawing that was clicked)
   // night and Shabbat colour only the board; every other page keeps the day paper
   useEffect(() => applyPalette(view === 'board' && shownMode === 'night' ? night : view === 'board' && shownMode === 'shabbat' ? shabbat : day), [shownMode, view])
@@ -102,6 +103,7 @@ export default function App() {
       : view === 'map' ? (h === '#gate' ? h : '#map')
       : view === 'schools' ? (h.startsWith('#schools') ? h : '#schools')
       : view === 'find' ? (h.startsWith('#find') ? h : '#find')
+      : view === 'city' ? (h.startsWith('#city') ? h : '#city')
       : `#${view}`
     if (h !== want) history.replaceState(null, '', want)
   }, [view, isoOpen, catalogTab])
@@ -302,7 +304,7 @@ export default function App() {
               key={v}
               type="button"
               className="history-link"
-              aria-current={view === v || (v === 'web' && (view === 'schools' || view === 'find')) ? 'page' : undefined}
+              aria-current={view === v || (v === 'web' && (view === 'schools' || view === 'find')) || (v === 'history' && view === 'city') ? 'page' : undefined}
               onClick={() => {
                 if (v === 'map') setMapStart(null)
                 // the knowledge map opens on the school that is open already, else on ארנון
@@ -335,6 +337,8 @@ export default function App() {
         </main>
       ) : view === 'find' ? (
         <FindSchool />
+      ) : view === 'city' ? (
+        <CityPage />
       ) : view === 'schools' ? (
         <SchoolView />
       ) : view === 'hoods' ? (
@@ -502,10 +506,10 @@ function Why({ on, onClick }: { on: boolean; onClick: () => void }) {
   )
 }
 
-/** the page an address opens: #board, #map (#gate), #catalog (#details, #catalog/7), #web (and its own parts), #history */
-function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' {
+/** the page an address opens: #board, #map (#gate), #catalog (#details, #catalog/7), #web (and its own parts), #history, #city (#city/haifa) */
+function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' | 'city' {
   const first = hash.replace(/^#/, '').split('/')[0]
-  return first === 'find' ? 'find' : first === 'web' || first === 'schools' ? 'web' : first === 'hoods' ? 'hoods' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
+  return first === 'find' ? 'find' : first === 'city' ? 'city' : first === 'web' || first === 'schools' ? 'web' : first === 'hoods' ? 'hoods' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
 }
 function schoolOf(hash: string): string | null {
   const [first, second] = hash.replace(/^#/, '').split('/')

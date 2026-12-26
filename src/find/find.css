@@ -3,6 +3,8 @@
 .fs-page .sch-grey { color: #5B6473; }
 .fs-page .sch-map { background: #fdfaeb; }
 .fs-base path, .fs-base polyline, .fs-base ellipse, .fs-ring, .fs-mark *, .fs-svg > g > circle { vector-effect: non-scaling-stroke; }
+/* a street drawn at its own width grows with the map */
+.fs-base .fs-wide { vector-effect: none; }
 .fs-names text, .fs-ringlab { font-family: var(--font-text); pointer-events: none; }
 .fs-ring.is-empty { stroke-dasharray: 4 3; }
 .fs-map.is-empty .fs-svg { cursor: default; }

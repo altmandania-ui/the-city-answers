@@ -1,0 +1,23 @@
+[
+{"item": 1, "name": "קלאס ומשבצת ההמתנה", "img": "catalog/1.svg", "layers": ["safety", "play"], "need": ["crossing"], "code": null, "today": null, "sentence": null},
+{"item": 2, "name": "הקו המזמר", "img": "catalog/2.svg", "layers": ["orientation", "play", "sound"], "need": ["sidewalk"], "code": null, "today": null, "sentence": null},
+{"item": 3, "name": "גדר האתר כספרייה", "img": "catalog/3.svg", "layers": ["explanation", "time", "community"], "need": ["site"], "code": null, "today": null, "sentence": null},
+{"item": 4, "name": "הדמות בפנייה", "img": "catalog/4.svg", "layers": ["orientation"], "need": ["turn"], "code": null, "today": null, "sentence": null},
+{"item": 5, "name": "חלון הדייר", "img": "catalog/5.svg", "layers": ["orientation", "community"], "need": ["front", "quiet"], "code": null, "today": null, "sentence": null},
+{"item": 6, "name": "כיס המתנה בשער", "img": "catalog/6.svg", "layers": ["safety", "time"], "need": ["gate"], "code": null, "today": null, "sentence": null},
+{"item": 7, "name": "מדף ההצצה בגדר", "img": "catalog/7.svg", "layers": ["explanation", "time"], "need": ["site"], "code": null, "today": null, "sentence": null},
+{"item": 8, "name": "לוח הסימון בשער", "img": "catalog/8.svg", "layers": ["voice"], "need": ["gate"], "code": null, "today": null, "sentence": null},
+{"item": 9, "name": "נישת הדייר", "img": "catalog/9.svg", "layers": ["orientation", "community"], "need": ["front", "quiet"], "code": null, "today": null, "sentence": null},
+{"item": 10, "name": "פינת המתנה למלווים", "img": "catalog/10.svg", "layers": ["community", "safety"], "need": ["dropoff"], "code": null, "today": null, "sentence": null},
+{"item": 11, "name": "נקודת שהייה", "img": "catalog/11.svg", "layers": ["community", "safety", "play"], "need": ["gather", "shade"], "code": null, "today": null, "sentence": null},
+{"item": 12, "name": "השער המתקפל", "img": "catalog/12.svg", "layers": ["safety", "time"], "need": ["gate"], "code": null, "today": null, "sentence": null},
+{"item": 104, "name": "מעבר מוגן לאורך הגדר", "img": "illustrations/tama-fence.responsive.svg", "layers": ["safety"], "need": ["site"], "code": null, "today": null, "sentence": null},
+{"item": 107, "name": "חנות שהיא תחנה", "img": "illustrations/shop-station.responsive.svg", "layers": ["community"], "need": ["shop"], "code": null, "today": null, "sentence": null},
+{"item": 108, "name": "האבנים המנגנות", "img": "illustrations/stone-fence.responsive.svg", "layers": ["sound", "play"], "need": ["garden"], "code": null, "today": null, "sentence": null},
+{"item": 109, "name": "דואר הגולות", "img": "illustrations/marble-mail.responsive.svg", "layers": ["community", "voice"], "need": ["garden"], "code": null, "today": null, "sentence": null},
+{"item": 111, "name": "שיר השכונה במעבר", "img": "illustrations/hopscotch-crossing.responsive.svg", "layers": ["sound"], "need": ["crossing"], "code": null, "today": null, "sentence": null},
+{"item": 207, "name": "העמוד שמתופף בחזרה", "img": "catalog/a7.svg", "layers": ["orientation", "play", "community", "voice", "sound"], "need": ["lamp"], "code": "א7", "today": "עמוד תאורה אפור, ועוד אחד", "sentence": "בגובה של ילד, על כל עמוד תאורה, יש טבעת מתכת מחוררת שנראית כמו תוף. הקשה עליה מחזירה צליל. מתחילים קצב, והעמוד משלים אותו. שני ילדים על שני עמודים מנגנים כמו להקה"},
+{"item": 208, "name": "העמודונים שעונים לטפיחה", "img": "catalog/a8.svg", "layers": ["safety", "play", "community", "voice"], "need": ["bollards"], "code": "א8", "today": "עמודונים נגד חניה, בשורה", "sentence": "לראש של כל עמודון יש כובע אור עגול, בגובה היד של ילד, שנראה כמו כפתור. טופחים עליו, והשורה כולה הופכת למשחק: אור שבורח, אור שקופץ, או קו סיום למרוץ"},
+{"item": 209, "name": "הספסל שזוכר", "img": "catalog/a9g.svg", "layers": ["orientation", "play", "community"], "need": ["bench"], "code": "א9ג", "today": "ספסל עץ רגיל, צבוע כהה", "sentence": "ספסל רגיל, צבוע בצבע שמגיב לחום. כל מקום שנגעו בו, ישבו עליו או טיפסו עליו, מתבהר לכמה דקות ואז נעלם. כף יד, ישבן, נעל, פרצוף שמצויר באצבע. הספסל מראה מי היה כאן לפני רגע"},
+{"item": 214, "name": "הפרחים על הגדרות", "img": "catalog/a14b.svg", "layers": ["community", "voice", "time"], "need": ["fence"], "code": "א14ב", "today": "גדרות לאורך הדרך", "sentence": "על הגדרות לאורך הדרך מפוזרים פרחי מתכת קטנים וסגורים. כשילד שהולך ברגל עובר לידם, פרח אחד נפתח בשבילו. בשער הוא רואה כמה הליכות כבר אסף, ואחרי 10, 20, 50 ו־100 הליכות מחכה לו הפתעה"}
+]

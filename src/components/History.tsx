@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { City, Crossing, Eyes, Layers, Licence, Six, Stations, Teachers } from './storyScenes'
 import { Person } from './art'
-import { openWalk } from '../find/back'
+import { ToArnon } from './ToArnon'
 import './history.css'
 
 type Chapter = { id: string; name: string; ask: string; scene: ReactElement; to?: [string, string] }
@@ -77,13 +77,14 @@ export function History() {
             {c.to && <a className="st-act" href={c.to[0]}>{c.to[1]}</a>}
           </article>
         ))}
-        <a className="st-end" href="#find/30015" onClick={(e) => (e.preventDefault(), openWalk('school-arnon'))}>
+        <a className="st-end" href="#city">
           <svg viewBox="0 0 520 210" aria-hidden="true">
             {[0, 1, 2, 3, 4, 5, 6].map((i) => <path key={i} d={`M${20 + i * 68},150 h60 l-16,42 h-60 Z`} fill={i === 0 ? '#FFE84F' : i % 2 ? '#F5D3D6' : '#EBA3AA'} stroke="#5B5752" strokeWidth={1.6} strokeLinejoin="round" />)}
             <Person x={300} y={176} h={150} pose="stride" />
           </svg>
-          עכשיו תורכם ללכת<small>בתלת־ממד</small>
+          עכשיו תורכם<small>לבחור עיר ולנתח את הרחובות סביב בתי הספר שלה</small>
         </a>
+        <ToArnon />
       </div>
     </section>
   )

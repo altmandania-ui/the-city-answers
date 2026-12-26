@@ -361,7 +361,7 @@ function World() {
                   <li key={p.id}>
                     <button type="button" onClick={() => { setOpen(p); if (matchMedia('(max-width: 1199px)').matches) side.current?.scrollIntoView({ block: 'start' }) }}>
                       <Picture p={p} className="gl-thumb" />
-                      <span><b>{p.he}</b><small>{p.city} · {p.year}</small><small>{p.who}</small></span>
+                      <span><b>{p.he}</b>{p.name !== p.he && <small className="gl-en" dir="auto">{p.name}</small>}<small>{p.city} · {p.year}</small><small>{p.who}</small></span>
                     </button>
                   </li>
                 ))}

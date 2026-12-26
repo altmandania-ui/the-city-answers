@@ -1,0 +1,9 @@
+/* the heading and the link into the 3D walk of ארנון */
+.ta { direction: rtl; display: grid; justify-items: center; gap: 16px; text-align: center; margin: 0 0 14vh; }
+.ta h3 { margin: 0; max-width: 24ch; font: 600 clamp(24px, 2.6vw, 34px)/1.2 var(--font-text); color: #2b2624; text-wrap: balance; }
+.ta a { min-height: 46px; display: inline-flex; align-items: center; padding: 4px 22px; font: 500 17px/1.2 var(--font-text); color: #2b2624; text-decoration: none; background: #FBE58B; border-radius: 999px; }
+.ta a:hover { background: #F6EBC4; }
+.ta a:focus-visible { outline: 2.5px solid #2b2624; outline-offset: 3px; }
+.ta.is-small { justify-items: start; text-align: start; gap: 10px; margin: 26px 0 16px; padding-top: 16px; border-top: 1px solid #D9D5CE; }
+.ta.is-small h3 { max-width: none; font-size: 17px; line-height: 1.3; }
+.ta.is-small a { min-height: 44px; font-size: 15px; padding: 4px 18px; }

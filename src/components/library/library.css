@@ -140,6 +140,7 @@
 .gl-list button:hover, .gl-list button:focus-visible { transform: translateY(-3px); background: #FFF6CF; }
 .gl-list b { display: block; font: 700 19px/1.25 var(--font-text); }
 .gl-list small { display: block; margin-top: 3px; font: 400 14px/1.35 var(--font-text); color: #6f6a64; }
+.gl-list small.gl-en { color: #2b2624; text-align: right; }
 .gl-thumb { width: 132px; border-radius: 10px; border: 1.4px solid #5B5752; }
 @keyframes gl-in { from { opacity: 0; transform: translateY(10px); } }
 

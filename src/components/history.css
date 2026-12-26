@@ -176,7 +176,7 @@
 .st-city .st-turn { min-height: 2.7em; }
 .st-osm { font-size: 13px; color: #6f6a64; }
 
-.st-end { justify-self: center; display: grid; justify-items: center; gap: 10px; margin: 6vh 0 14vh; font: 600 clamp(28px, 3.4vw, 46px)/1.15 var(--font-text); color: #2b2624; text-decoration: none; }
+.st-end { justify-self: center; display: grid; justify-items: center; gap: 10px; margin: 6vh 0 9vh; font: 600 clamp(28px, 3.4vw, 46px)/1.15 var(--font-text); color: #2b2624; text-decoration: none; }
 .st-end svg { width: min(520px, 80vw); }
 .st-end .art-person { transition: transform 0.4s; }
 

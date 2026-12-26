@@ -16,6 +16,7 @@ import { FIRST_ON, LayersGround, LayersMarks, layersOfSchool, type Said } from '
 import { LiftedLayers, liftView, stopsOf, type Held as InHand } from './Lifted'
 import { LayerSwitches } from '../components/LayerSwitches'
 import { child } from './child.json'
+import { ToArnon } from '../components/ToArnon'
 import { SchoolHead, Tabs } from '../components/SchoolHead'
 import { TAB_SIGN } from '../components/Things'
 import { FindMap, SignIcon, type Shown, type SignKind } from './FindMap'
@@ -360,6 +361,12 @@ export function FindSchool() {
   const walk = (at: string | null) => (history.pushState({ walk: true }, '', location.hash), setWalking({ at }))
   const walkNow = useRef<boolean | null>(null)
   walkNow.current ??= takeWalk()
+  // the walk can be asked for from this page too, when it is open already
+  useEffect(() => {
+    const go = () => void (takeWalk() && (walkNow.current = true))
+    addEventListener(TAB_EVENT, go)
+    return () => removeEventListener(TAB_EVENT, go)
+  }, [])
   useEffect(() => {
     if (!walkNow.current || !t.answer || !way) return
     walkNow.current = false
@@ -634,7 +641,10 @@ export function FindSchool() {
                 <button type="button" className="pill" onClick={() => setTries((t) => t + 1)}>לנסות שוב</button>
               </div>
             ) : (
-              <Search schools={listed} onPick={pick} onStatus={setStatus} />
+              <>
+                <Search schools={listed} onPick={pick} onStatus={setStatus} />
+                <ToArnon small />
+              </>
             )
           ) : plan && place ? (
             <section className="fs-place" aria-labelledby="fs-place-title">

@@ -61,7 +61,8 @@ export type Plan = {
     blocks: P2[][]
     buildings: { ring: P2[]; floors: number | null; school: boolean }[]
     green: { ring: P2[]; name: string | null }[]
-    streets: { name: string | null; kmh: number | null; line: P2[] }[]
+    /** `wide`: in map units, where the plan has no blocks to show the streets between them (src/city) */
+    streets: { name: string | null; kmh: number | null; line: P2[]; wide?: number }[]
     labels: { name: string; at: P2; rot: number }[]
     trees: P2[]
   }
