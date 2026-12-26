@@ -1,5 +1,6 @@
 // The scenes of "איך הגענו לכאן". Each one is something to do, not a picture to look at: the project's own numbers, drawings and
 // maps answer the reader's hand. The figures are the document's (content/project.md), the schools' (src/sheets) and the city's list.
+import { Learned } from './library/Learned'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { data } from '../data'
 import { layerColours } from '../theme'
@@ -266,7 +267,8 @@ const TEACH: { id: string; name: string; page: [string, string, string]; text: s
       <g>{(() => { const [x, y] = spot([44, -38, 26]); return <Notes x={x - 6} y={y - 34} colour="#FFE84F" /> })()}</g><Tall p={[20, 34, 0]} h={80} /><Kid p={[-6, 44, 0]} h={52} pose="stride" /></>,
   },
 ]
-const Book = ({ t }: { t: (typeof TEACH)[number] }) => (
+// the four pop-up books that stood here before the library; kept for reuse
+export const TeachBook = ({ t }: { t: (typeof TEACH)[number] }) => (
   <svg className="st-book" viewBox="-270 -212 540 372" role="img" aria-label={t.name}>
     <Box x={-154} y={-112} z={-20} w={308} d={224} h={5} t={t.page} />
     {[0, 1, 2].map((i) => <Box key={i} x={-148 + i} y={-108} z={-15 + i * 4} w={296 - i * 2} d={214} h={4} />)}
@@ -276,17 +278,7 @@ const Book = ({ t }: { t: (typeof TEACH)[number] }) => (
   </svg>
 )
 export function Teachers() {
-  const [on, setOn] = useState(0)
-  const t = TEACH[on]
-  return (
-    <div className="st-teach">
-      <div className="st-open" key={t.id}><Book t={t} /></div>
-      <div className="st-side">
-        <Choice label="ממי" now={t.id} onPick={(id) => setOn(TEACH.findIndex((x) => x.id === id))} list={TEACH.map((x) => [x.id, x.name] as const)} />
-        <Said text={t.text} tags={t.tags} />
-      </div>
-    </div>
-  )
+  return <Learned />
 }
 
 // ---------- 5. one street, four times; when it answers, every answer carries its number in the catalog

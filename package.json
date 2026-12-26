@@ -16,17 +16,23 @@
   "dependencies": {
     "@fontsource/heebo": "^5.3.1",
     "@fontsource/ibm-plex-sans-hebrew": "^5.3.1",
+    "d3-geo": "^3.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "roughjs": "^4.6.6",
     "svg-path-properties": "^2.2.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
     "tsx": "^4.23.15",
