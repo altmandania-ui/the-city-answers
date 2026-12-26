@@ -8,6 +8,7 @@ import { BOOKS, SHELVES, type Book, type Shelf } from './books'
 import { FROM, PROJECTS, type Project } from './world'
 import { ProjectArt } from './ProjectArt'
 import { PHOTOS } from './photos'
+import { FILMS, type Film } from './films'
 import { Person } from '../art'
 import './library.css'
 
@@ -417,16 +418,48 @@ function World() {
   )
 }
 
-/** the project's photograph with its credit, or its drawing when there is no photograph we may show */
+/** a still of the film: `small` for the lists, the full size for the card */
+const still = (f: Film, small: boolean) =>
+  f.poster ?? `https://i.ytimg.com/vi/${f.yt}/${small ? (f.still ? `mq${f.still}` : 'mqdefault') : f.wide ? `maxres${f.still ?? 'default'}` : `hq${f.still ?? 'default'}`}.jpg`
+
+/** the project itself: its film or its photograph, with the credit. The drawing stands in only when the picture cannot load */
 function Picture({ p, className, credit }: { p: Project; className: string; credit?: boolean }) {
+  const [broken, setBroken] = useState(false)
+  const film = FILMS[p.id]
   const photo = PHOTOS[p.id]
-  if (!photo) return <ProjectArt kind={p.kind} className={className} />
-  const img = <img src={`${import.meta.env.BASE_URL}library/${p.id}.jpg`} alt={credit ? photo.seen : ''} className={className} loading="lazy" />
+  if (film && credit) return <FilmBox p={p} film={film} />
+  if (broken || (!film && !photo)) return <ProjectArt kind={p.kind} className={className} />
+  const src = film ? still(film, true) : `${import.meta.env.BASE_URL}library/${p.id}.jpg`
+  const img = <img src={src} alt={credit ? photo.seen : ''} className={className} loading="lazy" onError={() => setBroken(true)} />
   if (!credit) return img
   return (
     <figure className="gl-photo">
       {img}
       <figcaption>{photo.seen}. צילום: <a href={photo.href} target="_blank" rel="noreferrer"><bdi>{photo.by}</bdi></a>, <bdi>{photo.licence}</bdi></figcaption>
+      {photo.near && p.href && <a className="gl-itself" href={p.href} target="_blank" rel="noreferrer">לראות את הפרויקט עצמו, באתר המקור</a>}
+    </figure>
+  )
+}
+
+/** the project's own film. The player is loaded only after a press */
+function FilmBox({ p, film }: { p: Project; film: Film }) {
+  const [on, setOn] = useState(false)
+  const [broken, setBroken] = useState(false)
+  const page = film.yt ? `https://www.youtube.com/watch?v=${film.yt}` : `https://vimeo.com/${film.vimeo}`
+  const player = film.yt ? `https://www.youtube-nocookie.com/embed/${film.yt}?autoplay=1&rel=0` : `https://player.vimeo.com/video/${film.vimeo}?autoplay=1&dnt=1`
+  return (
+    <figure className="gl-photo">
+      <div className="gl-film">
+        {on ? (
+          <iframe src={player} title={film.title} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        ) : (
+          <button type="button" onClick={() => setOn(true)} aria-label={`להפעיל את הסרטון: ${film.seen}`}>
+            {broken ? <ProjectArt kind={p.kind} className="gl-still" /> : <img src={still(film, false)} alt="" className="gl-still" onError={() => setBroken(true)} />}
+            <span className="gl-play"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5,3 L17,10 L5,17 Z" /></svg>לצפות בסרטון</span>
+          </button>
+        )}
+      </div>
+      <figcaption>{film.seen}. מתוך <a href={page} target="_blank" rel="noreferrer"><bdi>{film.title}</bdi></a>, <bdi>{film.by}</bdi></figcaption>
     </figure>
   )
 }

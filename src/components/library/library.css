@@ -151,6 +151,16 @@
 .gl-photo .gl-big { display: block; margin: 0; max-height: 400px; object-fit: contain; background: #F2EEE7; }
 .gl-photo figcaption { margin-top: 6px; font: 400 13px/1.45 var(--font-text); color: #6f6a64; }
 .gl-photo a { color: inherit; }
+.gl-itself { display: inline-block; margin-top: 8px; padding: 9px 16px; font: 600 15px/1.2 var(--font-text); color: #2b2624; background: #FBE58B; border-radius: 999px; text-decoration: none; }
+.gl-itself:hover, .gl-itself:focus-visible { background: #F5D3D6; }
+.gl-film { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #2b2624; border: 1.6px solid #5B5752; border-radius: 14px; }
+.gl-film iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.gl-film button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.gl-still { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gl-play { position: absolute; inset: auto 12px 12px auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; font: 600 16px/1 var(--font-text); color: #2b2624; background: #FBE58B; border: 1.6px solid #5B5752; border-radius: 999px; }
+.gl-play svg { width: 16px; height: 16px; fill: currentColor; }
+.gl-film button:hover .gl-play { background: #fff; }
+.gl-film button:focus-visible { outline: 4px solid #ee6aa7; outline-offset: -4px; }
 img.gl-thumb { aspect-ratio: 160 / 110; object-fit: cover; }
 .gl-card h4 { margin: 0; font: 700 clamp(24px, 2.4vw, 30px)/1.15 var(--font-display); color: #2b2624; }
 .gl-who { margin: 4px 0 12px; font: 400 15px/1.4 var(--font-text); color: #6f6a64; }

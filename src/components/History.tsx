@@ -70,6 +70,7 @@ export function History() {
       </nav>
       <div className="st-chapters">
         <h2 id="history-title" className="hs-title">איך הגענו לכאן</h2>
+        <p className="hs-line">למי העיר באמת מתאימה ואיך היא יכולה להתאים גם לילדים?</p>
         {CHAPTERS.map((c, i) => (
           <article key={c.id} className={`st-chapter is-${c.id}${seen.has(i) ? ' is-in' : ''}`} aria-labelledby={`st-${c.id}`}>
             <h3 id={`st-${c.id}`} tabIndex={-1}>{c.ask}</h3>
