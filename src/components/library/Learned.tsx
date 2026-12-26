@@ -1,5 +1,5 @@
 // "ממי למדנו?" in two parts: a library of every written source, and a globe of the projects we learned from.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode, type TouchEvent as RTouchEvent } from 'react'
 import { geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath, type ExtendedFeature } from 'd3-geo'
 import { feature } from 'topojson-client'
 import type { Topology, GeometryCollection } from 'topojson-specification'
@@ -7,6 +7,7 @@ import world from 'world-atlas/countries-110m.json'
 import { BOOKS, SHELVES, type Book, type Shelf } from './books'
 import { FROM, PROJECTS, type Project } from './world'
 import { ProjectArt } from './ProjectArt'
+import { PHOTOS } from './photos'
 import { Person } from '../art'
 import './library.css'
 
@@ -20,103 +21,197 @@ const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >
 function Spine({ b, onOpen, out }: { b: Book; onOpen: (b: Book, el: HTMLElement) => void; out: boolean }) {
   const s = shelfOf(b.shelf)
   const h = hash(b.id)
-  const style = { '--c': s.colour, '--d': s.deep, '--h': `${82 + (h % 18)}%`, '--w': `${40 + (h % 4) * 6}px`, '--tilt': h % 11 === 0 ? '-4deg' : '0deg' } as CSSProperties
+  const style = { '--c': s.colour, '--d': s.deep, '--h': `${82 + (h % 18)}%`, '--w': 10 + (h % 4), '--tilt': h % 11 === 0 ? '-4deg' : '0deg' } as CSSProperties
   return (
     <button type="button" className={`lb-spine${out ? ' is-out' : ''}`} style={style} onClick={(e) => onOpen(b, e.currentTarget)} aria-label={`${b.he}, ${b.author}, ${b.year}`}>
       <span className="lb-band" aria-hidden="true" />
       <span className="lb-name">{b.he}</span>
-      <span className="lb-by">{b.author.split(',')[0].replace(/\(.*\)/, '')}</span>
-      <span className="lb-tag">{b.tag}</span>
+      <span className="lb-tip" aria-hidden="true">{b.he}</span>
     </button>
   )
 }
 
-function OpenBook({ b, from, onClose, onStep }: { b: Book; from: DOMRect | null; onClose: () => void; onStep: (d: 1 | -1) => void }) {
-  const s = shelfOf(b.shelf)
-  const box = useRef<HTMLDivElement>(null)
-  const [stage, setStage] = useState<'fly' | 'open'>(reduce() || !from ? 'open' : 'fly')
+/** true while the query matches; follows the window */
+function useMedia(query: string) {
+  const [on, set] = useState(() => matchMedia(query).matches)
   useEffect(() => {
-    if (stage !== 'fly') return
-    const t = setTimeout(() => setStage('open'), 620)
+    const mq = matchMedia(query)
+    const read = () => set(mq.matches)
+    read()
+    mq.addEventListener('change', read)
+    return () => mq.removeEventListener('change', read)
+  }, [query])
+  return on
+}
+
+// The open book is a Hebrew book: bound on the right, so the cover and every leaf are hinged on their right edge,
+// turn over to the right, and the reading goes from the right page to the left one.
+type Side = 'right' | 'left'
+type At = { b: Book; side: Side } // side: the page in view on a phone, where the book shows one page at a time
+const TURN = 760
+
+function PageText({ b, side }: { b: Book; side: Side }) {
+  const s = shelfOf(b.shelf)
+  if (side === 'right')
+    return (
+      <>
+        <p className="lb-kicker">{s.name} · {b.tag}</p>
+        <h4>{b.he}</h4>
+        <p className="lb-orig" dir="ltr">{b.author} ({b.year}). <i>{b.title}</i></p>
+        <p className="lb-sum">{b.summary}</p>
+        <h5>נקודות עיקריות</h5>
+        <ul className="lb-points">{b.points.map((p) => <li key={p}>{p}</li>)}</ul>
+      </>
+    )
+  return (
+    <>
+      <h5>איך זה מתחבר ומחזק את העבודה שלנו</h5>
+      <p className="lb-link">{b.link}</p>
+      <div className="lb-took"><h5>מה לקחנו</h5><p>{b.took}</p></div>
+      <svg className="lb-doodle" viewBox="0 0 120 80" aria-hidden="true"><path d="M6,70 H114" stroke="#5B5752" strokeWidth={1.4} /><Person x={42} y={70} h={52} pose="stride" /><path d="M70,60 h30 v-30 h-30 Z" fill={s.colour} stroke="#5B5752" strokeWidth={1.3} /><path d="M85,30 v30" stroke="#5B5752" strokeWidth={1} /></svg>
+    </>
+  )
+}
+
+const tint = (b: Book) => ({ '--c': shelfOf(b.shelf).colour, '--d': shelfOf(b.shelf).deep }) as CSSProperties
+
+function Page({ b, side, className = '', hidden, children }: { b: Book; side: Side; className?: string; hidden?: boolean; children?: ReactNode }) {
+  return <section className={`lb-page is-${side} ${className}`} style={tint(b)} aria-hidden={hidden}>{children ?? <PageText b={b} side={side} />}</section>
+}
+
+function OpenBook({ list, first, from, onClose, onBook }: { list: Book[]; first: Book; from: DOMRect | null; onClose: () => void; onBook: (b: Book) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const single = useMedia('(max-width: 640px)')
+  const [at, setAt] = useState<At>({ b: first, side: 'right' })
+  const [turn, setTurn] = useState<{ to: At; d: 1 | -1 } | null>(null)
+  const [stage, setStage] = useState<'fly' | 'open' | 'read' | 'shut'>(reduce() ? 'read' : 'fly')
+
+  useEffect(() => {
+    if (stage === 'read') return
+    const t = setTimeout(() => (stage === 'shut' ? onClose() : setStage(stage === 'fly' ? 'open' : 'read')), stage === 'fly' ? 560 : TURN)
     return () => clearTimeout(t)
-  }, [stage])
+  }, [stage, onClose])
+  useEffect(() => {
+    if (!turn) return
+    const t = setTimeout(() => {
+      setAt(turn.to)
+      setTurn(null)
+    }, TURN)
+    return () => clearTimeout(t)
+  }, [turn])
+  useEffect(() => onBook(at.b), [at.b, onBook])
+
+  const shut = useCallback(() => (reduce() ? onClose() : (setTurn(null), setStage('shut'))), [onClose])
+  const go = useCallback((d: 1 | -1) => {
+    if (turn || stage !== 'read') return
+    const i = list.findIndex((b) => b.id === at.b.id)
+    const other = list[(i + d + list.length) % list.length]
+    // a phone goes page by page; the wide book turns a whole leaf
+    const to: At = single && (d === 1) === (at.side === 'right') ? { b: at.b, side: d === 1 ? 'left' : 'right' } : { b: other, side: single && d === -1 ? 'left' : 'right' }
+    if (reduce()) setAt(to)
+    else setTurn({ to, d })
+  }, [turn, stage, list, at, single])
+
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('.lb-close')?.focus({ preventScroll: true })
+  }, [])
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key === 'ArrowLeft') onStep(1)
-      if (e.key === 'ArrowRight') onStep(-1)
+      if (e.key === 'Escape') shut()
+      if (e.key === 'ArrowLeft') go(1)
+      if (e.key === 'ArrowRight') go(-1)
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [onClose, onStep])
-  const start: Record<string, string> = from ? { '--x0': `${from.left + from.width / 2 - innerWidth / 2}px`, '--y0': `${from.top + from.height / 2 - innerHeight / 2}px`, '--s0': `${from.height / Math.min(innerHeight * 0.78, 640)}` } : {}
+  }, [shut, go])
+  // a finger drags the leaf the way it turns: to the right for the next one
+  const touch = useRef<[number, number] | null>(null)
+  const swipe = {
+    onTouchStart: (e: RTouchEvent) => void (touch.current = [e.touches[0].clientX, e.touches[0].clientY]),
+    onTouchEnd: (e: RTouchEvent) => {
+      if (!touch.current) return
+      const [x, y] = [e.changedTouches[0].clientX - touch.current[0], e.changedTouches[0].clientY - touch.current[1]]
+      if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.6) go(x > 0 ? 1 : -1)
+    },
+  }
+
+  const { b } = at
+  const start: Record<string, string> = from ? { '--x0': `${from.left + from.width / 2 - innerWidth / 2}px`, '--y0': `${from.top + from.height / 2 - innerHeight / 2}px`, '--s0': `${from.height / Math.min(innerHeight * 0.74, 640)}` } : {}
+  const opening = stage !== 'read'
+  // what lies still under the turning leaf
+  const right = turn?.d === -1 ? turn.to.b : b
+  const left = turn?.d === 1 ? turn.to.b : b
+  const cover = <div className="lb-cover" style={tint(b)}><b>{b.he}</b><small dir="ltr">{b.author}</small><span>{b.year}</span></div>
   return (
-    <div className="lb-veil" onClick={(e) => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true" aria-labelledby="lb-title">
-      <div ref={box} className={`lb-book is-${stage}`} style={{ '--c': s.colour, '--d': s.deep, ...start } as CSSProperties}>
-        <div className="lb-cover" aria-hidden="true"><b>{b.he}</b><small dir="ltr">{b.author}</small><span>{b.year}</span></div>
-        <div className="lb-pages">
-          <section className="lb-page is-right">
-            <p className="lb-kicker">{s.name} · {b.tag}</p>
-            <h4 id="lb-title">{b.he}</h4>
-            <p className="lb-orig" dir="ltr">{b.author} ({b.year}). <i>{b.title}</i></p>
-            <p className="lb-sum">{b.summary}</p>
-            <h5>נקודות עיקריות</h5>
-            <ul className="lb-points">{b.points.map((p) => <li key={p}>{p}</li>)}</ul>
-          </section>
-          <section className="lb-page is-left">
-            <h5>איך זה מתחבר ומחזק את העבודה שלנו</h5>
-            <p className="lb-link">{b.link}</p>
-            <div className="lb-took"><h5>מה לקחנו</h5><p>{b.took}</p></div>
-            <svg className="lb-doodle" viewBox="0 0 120 80" aria-hidden="true"><path d="M6,70 H114" stroke="#5B5752" strokeWidth={1.4} /><Person x={42} y={70} h={52} pose="stride" /><path d="M70,60 h30 v-30 h-30 Z" fill={s.colour} stroke="#5B5752" strokeWidth={1.3} /><path d="M85,30 v30" stroke="#5B5752" strokeWidth={1} /></svg>
-            <nav className="lb-nav" aria-label="ספרים">
-              <button type="button" onClick={() => onStep(-1)} aria-label="הספר הקודם">→</button>
-              <button type="button" className="lb-close" onClick={onClose}>להחזיר למדף</button>
-              <button type="button" onClick={() => onStep(1)} aria-label="הספר הבא">←</button>
-            </nav>
-          </section>
-        </div>
+    <div className={`lb-veil is-${stage}`} onClick={(e) => e.target === e.currentTarget && shut()} role="dialog" aria-modal="true" aria-label={b.he} ref={box}>
+      <div className={`lb-book is-${stage}${single ? ' is-single' : ''}`} style={{ ...tint(turn?.to.b ?? b), ...start } as CSSProperties} {...swipe}>
+        {single ? (
+          <>
+            <Page b={turn?.d === 1 ? turn.to.b : b} side={turn?.d === 1 ? turn.to.side : at.side} key={`u${turn?.d === 1 ? turn.to.b.id + turn.to.side : b.id + at.side}`} />
+            {opening && <div className="lb-leaf is-cover" aria-hidden="true">{cover}</div>}
+            {turn && <div className={`lb-leaf ${turn.d === 1 ? 'is-next' : 'is-back'}`} aria-hidden="true">{turn.d === 1 ? <Page b={b} side={at.side} /> : <Page b={turn.to.b} side={turn.to.side} />}</div>}
+          </>
+        ) : (
+          <>
+            {!opening && <Page b={right} side="right" key={`r${right.id}`} />}
+            <Page b={left} side="left" key={`l${left.id}`} />
+            {opening && <div className="lb-leaf is-cover" aria-hidden="true">{cover}<Page b={b} side="right" className="is-back-face" /></div>}
+            {turn?.d === 1 && <div className="lb-leaf is-next" aria-hidden="true"><Page b={b} side="left" /><Page b={turn.to.b} side="right" className="is-back-face" /></div>}
+            {turn?.d === -1 && <div className="lb-leaf is-prev" aria-hidden="true"><Page b={b} side="right" /><Page b={turn.to.b} side="left" className="is-back-face" /></div>}
+            {stage === 'read' && !turn && (
+              <>
+                <button type="button" className="lb-corner is-right" onClick={() => go(-1)} tabIndex={-1} aria-hidden="true" />
+                <button type="button" className="lb-corner is-left" onClick={() => go(1)} tabIndex={-1} aria-hidden="true" />
+              </>
+            )}
+          </>
+        )}
       </div>
+      <nav className="lb-nav" aria-label="דפדוף">
+        <button type="button" onClick={() => go(-1)}>→ {single ? 'הקודם' : 'הספר הקודם'}</button>
+        <button type="button" className="lb-close" onClick={shut}>להחזיר למדף</button>
+        <button type="button" onClick={() => go(1)}>{single ? 'הבא' : 'הספר הבא'} ←</button>
+      </nav>
     </div>
   )
 }
 
 function Library() {
   const [shelf, setShelf] = useState<Shelf | 'all'>('all')
-  const [open, setOpen] = useState<{ b: Book; from: DOMRect | null } | null>(null)
-  const list = shelf === 'all' ? BOOKS : BOOKS.filter((b) => b.shelf === shelf)
+  const [open, setOpen] = useState<{ b: Book; from: DOMRect } | null>(null)
+  const [shown, setShown] = useState<string | null>(null)
+  const phone = useMedia('(max-width: 640px)')
+  const medium = useMedia('(max-width: 880px)')
+  const list = useMemo(() => (shelf === 'all' ? BOOKS : BOOKS.filter((b) => b.shelf === shelf)), [shelf])
+  // even shelves, with as many books on each as lets the whole library be seen at once
   const rows = useMemo(() => {
-    const per = Math.ceil(list.length / Math.ceil(list.length / 15)) || 1 // even shelves, up to 15 books each
+    const max = phone ? 14 : medium ? 18 : 23
+    const per = Math.ceil(list.length / Math.ceil(list.length / max)) || 1
     const out: Book[][] = []
     for (let i = 0; i < list.length; i += per) out.push(list.slice(i, i + per))
     return out
-  }, [list])
-  const step = (d: 1 | -1) => setOpen((o) => {
-    if (!o) return o
-    const i = list.findIndex((b) => b.id === o.b.id)
-    return { b: list[(i + d + list.length) % list.length], from: null }
-  })
+  }, [list, phone, medium])
+  const close = useCallback(() => (setOpen(null), setShown(null)), [])
+  const onBook = useCallback((b: Book) => setShown(b.id), [])
   return (
     <div className="lb">
       <div className="lb-head">
-        <div>
-          <p className="lb-count"><b>{BOOKS.length}</b> מקורות כתובים</p>
-          <p className="lb-hint">לוחצים על ספר והוא יוצא מהמדף ונפתח</p>
-        </div>
-        <div className="st-choice lb-filter" role="group" aria-label="מדף">
-          <button type="button" aria-pressed={shelf === 'all'} onClick={() => setShelf('all')}>הכול</button>
-          {SHELVES.map((s) => <button key={s.id} type="button" aria-pressed={shelf === s.id} onClick={() => setShelf(s.id)}><i style={{ background: s.colour }} />{s.name}</button>)}
-        </div>
+        <h4 className="lb-h">הספרייה</h4>
+        <p className="lb-count"><b>{BOOKS.length}</b> מקורות כתובים. לוחצים על ספר והוא יוצא מהמדף ונפתח</p>
+      </div>
+      <div className="st-choice lb-filter" role="group" aria-label="מדף">
+        <button type="button" aria-pressed={shelf === 'all'} onClick={() => setShelf('all')}>הכול</button>
+        {SHELVES.map((s) => <button key={s.id} type="button" aria-pressed={shelf === s.id} onClick={() => setShelf(s.id)}><i style={{ background: s.colour }} />{s.name}</button>)}
       </div>
       <div className="lb-case">
         {rows.map((r, i) => (
           <div className="lb-shelf" key={i}>
-            <div className="lb-row">{r.map((b) => <Spine key={b.id} b={b} out={open?.b.id === b.id} onOpen={(bk, el) => setOpen({ b: bk, from: el.getBoundingClientRect() })} />)}</div>
+            <div className="lb-row">{r.map((b) => <Spine key={b.id} b={b} out={shown === b.id} onOpen={(bk, el) => setOpen({ b: bk, from: el.getBoundingClientRect() })} />)}</div>
             <div className="lb-board" aria-hidden="true" />
           </div>
         ))}
       </div>
-      {open && <OpenBook key={open.b.id} b={open.b} from={open.from} onClose={() => setOpen(null)} onStep={step} />}
+      {open && <OpenBook list={list} first={open.b} from={open.from} onClose={close} onBook={onBook} />}
     </div>
   )
 }
@@ -127,7 +222,7 @@ const topo = world as unknown as Topology<{ countries: GeometryCollection<{ name
 const COUNTRIES = (feature(topo, topo.objects.countries) as unknown as { features: Country[] }).features
 const MARKED = new Set(PROJECTS.map((p) => p.n))
 const BYCOUNTRY = PROJECTS.reduce<Record<string, Project[]>>((m, p) => ((m[p.n] ||= []).push(p), m), {})
-const ORDER = [...new Set(PROJECTS.map((p) => p.n))]
+const ORDER = [...new Set(PROJECTS.map((p) => p.n))].sort((a, b) => BYCOUNTRY[a][0].country.localeCompare(BYCOUNTRY[b][0].country, 'he'))
 const TINT = ['#F5B9C9', '#FFE84F', '#A9CFE8', '#BFDC94', '#F7A98E', '#D8CDEB']
 const tintOf = (n: string) => TINT[ORDER.indexOf(n) % TINT.length]
 const centre = (n: string): [number, number] => {
@@ -247,7 +342,7 @@ function World() {
                 {list.map((p) => (
                   <li key={p.id}>
                     <button type="button" onClick={() => { setOpen(p); if (matchMedia('(max-width: 880px)').matches) side.current?.scrollIntoView({ block: 'start' }) }}>
-                      <ProjectArt kind={p.kind} className="gl-thumb" />
+                      <Picture p={p} className="gl-thumb" />
                       <span><b>{p.he}</b><small>{p.city} · {p.year}</small><small>{p.who}</small></span>
                     </button>
                   </li>
@@ -258,7 +353,7 @@ function World() {
           {on && open && (
             <article className="gl-card" key={open.id}>
               {list.length > 1 && <button type="button" className="gl-back" onClick={() => setOpen(null)}>→ כל הפרויקטים ב{open.country}</button>}
-              <ProjectArt kind={open.kind} className="gl-big" />
+              <Picture p={open} className="gl-big" credit />
               <p className="lb-kicker">{open.city}, {open.country} · {open.year} · {FROM[open.from]}</p>
               <h4>{open.he}</h4>
               <p className="gl-who"><span dir="ltr">{open.name}</span> · {open.who}</p>
@@ -278,10 +373,23 @@ function World() {
   )
 }
 
+/** the project's photograph with its credit, or its drawing when there is no photograph we may show */
+function Picture({ p, className, credit }: { p: Project; className: string; credit?: boolean }) {
+  const photo = PHOTOS[p.id]
+  if (!photo) return <ProjectArt kind={p.kind} className={className} />
+  const img = <img src={`${import.meta.env.BASE_URL}library/${p.id}.jpg`} alt={credit ? photo.seen : ''} className={className} loading="lazy" />
+  if (!credit) return img
+  return (
+    <figure className="gl-photo">
+      {img}
+      <figcaption>{photo.seen}. צילום: <a href={photo.href} target="_blank" rel="noreferrer"><bdi>{photo.by}</bdi></a>, <bdi>{photo.licence}</bdi></figcaption>
+    </figure>
+  )
+}
+
 export function Learned() {
   return (
     <div className="st-learned">
-      <h4 className="lb-h">הספרייה</h4>
       <Library />
       <World />
     </div>
