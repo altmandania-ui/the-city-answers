@@ -4,6 +4,8 @@
 .ta a { min-height: 46px; display: inline-flex; align-items: center; padding: 4px 22px; font: 500 17px/1.2 var(--font-text); color: #2b2624; text-decoration: none; background: #FBE58B; border-radius: 999px; }
 .ta a:hover { background: #F6EBC4; }
 .ta a:focus-visible { outline: 2.5px solid #2b2624; outline-offset: 3px; }
+.st-chapter .ta { margin: 5vh 0 0; }
+.st-chapter .ta h3 { justify-self: center; font: 600 clamp(24px, 2.6vw, 34px)/1.2 var(--font-text); }
 .ta.is-small { justify-items: start; text-align: start; gap: 10px; margin: 26px 0 16px; padding-top: 16px; border-top: 1px solid #D9D5CE; }
 .ta.is-small h3 { max-width: none; font-size: 17px; line-height: 1.3; }
 .ta.is-small a { min-height: 44px; font-size: 15px; padding: 4px 18px; }

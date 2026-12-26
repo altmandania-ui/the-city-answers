@@ -14,7 +14,7 @@ const CHAPTERS: Chapter[] = [
   { id: 'teachers', name: 'המורים', ask: 'ממי למדנו?', scene: <Teachers /> },
   { id: 'stations', name: 'הרחוב', ask: 'ואם הרחוב יענה?', scene: <Stations />, to: ['#catalog', 'לפרטים'] },
   { id: 'layers', name: 'השכבות', ask: 'מה העיר עושה?', scene: <Layers /> },
-  { id: 'six', name: 'השכונות', ask: 'וזה נכון גם במקום אחר?', scene: <Six /> },
+  { id: 'six', name: 'השכונות', ask: 'ומה קורה בבתי ספר נבחרים ברחבי העיר תל אביב?', scene: <><Six /><ToArnon /></> },
   { id: 'city', name: 'העיר', ask: 'ובכל העיר?', scene: <City /> },
 ]
 const N = CHAPTERS.length
@@ -84,7 +84,6 @@ export function History() {
           </svg>
           עכשיו תורכם<small>לבחור עיר ולנתח את הרחובות סביב בתי הספר שלה</small>
         </a>
-        <ToArnon />
       </div>
     </section>
   )

@@ -17,7 +17,7 @@
 .st-chapter { min-height: 82vh; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; gap: 22px; padding: 5vh 0; scroll-margin-top: 0; }
 .st-chapter:first-of-type { min-height: 74vh; padding-top: 1vh; }
 .st-chapter > * { width: 100%; }
-.st-chapter h3 { margin: 0; font: 600 clamp(32px, 4.4vw, 60px)/1.08 var(--font-text); letter-spacing: -0.01em; outline: none; }
+.st-chapter h3 { margin: 0; font: 600 clamp(32px, 4.4vw, 60px)/1.08 var(--font-text); letter-spacing: -0.01em; outline: none; text-wrap: balance; }
 .st p { margin: 0; }
 .st b { font-weight: 600; }
 .st-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; }
