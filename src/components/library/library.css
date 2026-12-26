@@ -14,7 +14,7 @@
 .lb-head .lb-count b { font-size: 22px; }
 .lb-filter { gap: 6px; }
 .lb-filter button { min-height: 36px; padding: 2px 12px; font-size: 14px; gap: 7px; }
-.lb-filter i, .gl-chips i { width: 12px; height: 12px; border-radius: 50%; border: 1.4px solid #5B5752; flex: none; }
+.lb-filter i, .gl-names i { width: 12px; height: 12px; border-radius: 50%; border: 1.4px solid #5B5752; flex: none; }
 
 .lb-case { --row: clamp(100px, (100svh - 396px) / 3, 172px); padding: 12px 18px 6px; background: #F4E9D6; border: 2px solid #5B5752; border-radius: 16px 16px 8px 8px; display: grid; gap: 2px; }
 .lb-shelf { display: grid; }
@@ -105,8 +105,10 @@
 /* ---------- the globe */
 .gl { display: grid; gap: 16px; padding-top: 10px; border-top: 2px dashed #CFC6B8; }
 .gl-head { display: grid; gap: 2px; padding-top: 18px; }
-.gl-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: start; }
-.gl-ball { display: grid; gap: 14px; justify-items: center; }
+.gl-body { display: grid; grid-template-columns: minmax(0, 1.12fr) max-content minmax(0, 1fr); gap: 22px; align-items: start; }
+.gl-ball { display: grid; justify-items: center; }
+/* the globe and the whole list of countries stay side by side while a long project is read */
+.gl-ball, .gl-names { position: sticky; top: 16px; }
 .gl-svg { width: 100%; max-width: 560px; touch-action: none; cursor: grab; user-select: none; }
 .gl-svg:active { cursor: grabbing; }
 .gl-rim { fill: #F2EEE7; stroke: #5B5752; stroke-width: 2; }
@@ -120,13 +122,11 @@
 .gl-pin path { stroke: #5B5752; stroke-width: 1.5; }
 .gl-pin circle { fill: #fdfaeb; stroke: #5B5752; stroke-width: 1.2; }
 .gl-pin.is-on path { stroke-width: 2.4; }
-.gl-chips { justify-content: center; }
-.gl-chips button { min-height: 44px; padding: 4px 14px; font-size: 15px; gap: 7px; }
-@media (min-width: 881px) and (pointer: fine) {
-  .gl .gl-chips { gap: 5px; }
-  .gl .gl-chips button { min-height: 32px; padding: 2px 10px; font-size: 14px; gap: 5px; }
-}
-.gl-chips small { font: 600 12px/1 var(--font-text); padding: 3px 7px; background: #fdfaeb; border-radius: 999px; }
+.gl-names { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); column-gap: 2px; }
+.gl-names button { min-height: 24px; display: flex; align-items: center; gap: 5px; padding: 1px 7px; font: 500 14px/1.2 var(--font-text); color: #2b2624; white-space: nowrap; text-align: start; background: none; border: 0; border-radius: 999px; cursor: pointer; }
+.gl-names button:hover { background: #F6EBC4; }
+.gl-names button[aria-pressed='true'] { background: #FBE58B; }
+.gl-names small { font: 600 12px/1 var(--font-text); color: #6f6a64; }
 
 .gl-side { min-height: 520px; }
 .gl-empty { display: grid; justify-items: center; gap: 10px; padding: 40px 10px; text-align: center; }
@@ -164,11 +164,25 @@ img.gl-thumb { aspect-ratio: 160 / 110; object-fit: cover; }
 .gl-check { margin: 12px 0 0; padding: 8px 14px; font: 500 14px/1.4 var(--font-text); color: #2b2624; border: 1.6px dashed #E07B5C; border-radius: 12px; }
 .gl-src { display: inline-block; margin-top: 12px; font: 500 15px/1 var(--font-text); color: #2b2624; text-decoration-color: #ee6aa7; text-underline-offset: 4px; }
 
+@media (min-width: 1200px) {
+  .gl-list button { grid-template-columns: 104px 1fr; gap: 12px; }
+  .gl-thumb { width: 104px; }
+  .gl-list b { font-size: 17px; }
+  .gl-card { padding: 16px 18px 20px; }
+}
+@media (max-width: 1199px) {
+  .gl-body { grid-template-columns: minmax(0, 1fr) max-content; gap: 20px; }
+  .gl-ball, .gl-names { position: static; }
+  .gl-side { grid-column: 1 / -1; min-height: 0; }
+}
+@media (max-width: 760px) {
+  .gl-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .gl-names { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+  .gl-names button { flex: none; min-height: 44px; padding: 4px 14px; font-size: 15px; background: #F2EEE7; }
+}
 @media (max-width: 1320px), (max-height: 760px) { .lb-name { font-size: 11.5px; } }
 @media (max-width: 880px) {
   .lb-book { height: min(66svh, 480px); }
-  .gl-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .gl-side { min-height: 0; }
   .lb-page { padding: 24px 22px; }
   .lb-page h4 { font-size: 22px; }
   .lb-sum, .lb-link, .lb-took p { font-size: 15.5px; line-height: 1.5; }
@@ -180,8 +194,6 @@ img.gl-thumb { aspect-ratio: 160 / 110; object-fit: cover; }
   .lb-name { white-space: nowrap; text-overflow: ellipsis; }
 }
 @media (max-width: 520px) {
-  .gl .gl-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; width: 100%; padding-bottom: 6px; scrollbar-width: thin; }
-  .gl-chips button { flex: none; }
   .gl-list button { grid-template-columns: 96px 1fr; gap: 10px; }
   .gl-thumb { width: 96px; }
 }

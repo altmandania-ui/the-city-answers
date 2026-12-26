@@ -275,26 +275,44 @@ function Globe({ on, onPick }: { on: string | null; onPick: (n: string) => void 
     const d = drag.current
     if (!d) return
     const dx = e.clientX - d.x, dy = e.clientY - d.y
-    if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true
+    if (Math.abs(dx) + Math.abs(dy) > 6) d.moved = true
+    if (!d.moved) return
     setRot([d.r[0] + dx * 0.32, Math.max(-70, Math.min(70, d.r[1] - dy * 0.32))])
   }
-  const up = () => { setTimeout(() => (drag.current = null), 0) }
-  const pick = (n: string) => { if (!drag.current?.moved) onPick(n) }
   const view: [number, number] = [-rot[0], -rot[1]]
+  const shown = (p: Project) => geoDistance(p.at, view) <= Math.PI / 2 - 0.05
+  // a press that did not drag picks what is seen under it. The globe holds the pointer while it is dragged, so the shapes
+  // themselves never get a click: the pressed point is looked up instead. A press just beside a pin takes the closest one,
+  // because the smallest countries are only a few pixels wide.
+  const pressed = (e: RPointerEvent<SVGSVGElement>) => {
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<SVGElement>('.gl-pin, .gl-land')
+    if (hit) return hit.dataset.n ?? null
+    const box = e.currentTarget.getBoundingClientRect()
+    const k = (2 * R + 20) / box.width
+    const x = (e.clientX - box.left) * k, y = (e.clientY - box.top) * k
+    const pins = PROJECTS.filter(shown).map((p) => { const [px, py] = proj(p.at)!; return { n: p.n, far: Math.hypot(px - x, py - 16 - y) } }).sort((a, b) => a.far - b.far)
+    return pins[0]?.far < 26 ? pins[0].n : null
+  }
+  const up = (e: RPointerEvent<SVGSVGElement>) => {
+    const n = drag.current && !drag.current.moved ? pressed(e) : null
+    drag.current = null
+    if (n) onPick(n)
+  }
   return (
-    <svg className="gl-svg" viewBox={`0 0 ${2 * R + 20} ${2 * R + 20}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} role="group" aria-label="גלובוס: גוררים כדי לסובב, לוחצים על מדינה צבועה">
+    <svg className="gl-svg" viewBox={`0 0 ${2 * R + 20} ${2 * R + 20}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => (drag.current = null)} role="group" aria-label="גלובוס: גוררים כדי לסובב, לוחצים על מדינה צבועה">
       <circle cx={R + 10} cy={R + 10} r={R + 6} className="gl-rim" />
       <circle cx={R + 10} cy={R + 10} r={R} className="gl-sea" />
       <path d={path(geoGraticule10()) ?? ''} className="gl-grid" />
       {COUNTRIES.map((c) => {
         const m = MARKED.has(c.id)
-        return <path key={c.id ?? c.properties.name} d={path(c) ?? ''} className={`gl-land${m ? ' is-marked' : ''}${on === c.id ? ' is-on' : ''}`} style={m ? ({ '--t': tintOf(c.id) } as CSSProperties) : undefined} onClick={m ? () => pick(c.id) : undefined} />
+        return <path key={c.id ?? c.properties.name} data-n={m ? c.id : undefined} d={path(c) ?? ''} className={`gl-land${m ? ' is-marked' : ''}${on === c.id ? ' is-on' : ''}`} style={m ? ({ '--t': tintOf(c.id) } as CSSProperties) : undefined}><title>{m ? BYCOUNTRY[c.id][0].country : undefined}</title></path>
       })}
       {PROJECTS.map((p) => {
-        if (geoDistance(p.at, view) > Math.PI / 2 - 0.05) return null
+        if (!shown(p)) return null
         const [x, y] = proj(p.at)!
         return (
-          <g key={p.id} className={`gl-pin${on === p.n ? ' is-on' : ''}`} transform={`translate(${x} ${y})`} onClick={() => pick(p.n)}>
+          <g key={p.id} data-n={p.n} className={`gl-pin${on === p.n ? ' is-on' : ''}`} transform={`translate(${x} ${y})`}>
+            <title>{p.country}</title>
             <path d="M0,0 C-7,-9 -9,-14 -9,-18 a9,9 0 0 1 18,0 c0,4 -2,9 -9,18 Z" style={{ fill: tintOf(p.n) }} />
             <circle cy={-18} r={3.2} />
           </g>
@@ -312,21 +330,21 @@ function World() {
   const pickCountry = (n: string) => {
     setOn(n)
     setOpen(BYCOUNTRY[n].length === 1 ? BYCOUNTRY[n][0] : null)
-    // on a phone the list sits under the globe, so bring it into view
-    if (matchMedia('(max-width: 880px)').matches) requestAnimationFrame(() => side.current?.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' }))
+    // on a narrower screen the projects sit under the globe, so bring them into view
+    if (matchMedia('(max-width: 1199px)').matches) requestAnimationFrame(() => side.current?.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' }))
   }
   return (
     <div className="gl">
       <div className="gl-head">
         <h4 className="lb-h">מקרים ופרויקטים מהעולם</h4>
-        <p className="lb-hint"><b>{PROJECTS.length}</b> פרויקטים ב־<b>{ORDER.length}</b> מדינות. גוררים את הגלובוס ולוחצים על מדינה צבועה.</p>
+        <p className="lb-hint"><b>{PROJECTS.length}</b> פרויקטים ב־<b>{ORDER.length}</b> מדינות. גוררים את הגלובוס ולוחצים על מדינה צבועה, או בוחרים אותה מהרשימה.</p>
       </div>
       <div className="gl-body">
         <div className="gl-ball">
           <Globe on={on} onPick={pickCountry} />
-          <div className="st-choice gl-chips" role="group" aria-label="מדינות">
-            {ORDER.map((n) => <button key={n} type="button" aria-pressed={on === n} onClick={() => pickCountry(n)}><i style={{ background: tintOf(n) }} />{BYCOUNTRY[n][0].country}<small>{BYCOUNTRY[n].length}</small></button>)}
-          </div>
+        </div>
+        <div className="gl-names" role="group" aria-label="מדינות" style={{ '--rows': Math.ceil(ORDER.length / 3) } as CSSProperties}>
+          {ORDER.map((n) => <button key={n} type="button" aria-pressed={on === n} onClick={() => pickCountry(n)}><i style={{ background: tintOf(n) }} />{BYCOUNTRY[n][0].country}{BYCOUNTRY[n].length > 1 && <small>{BYCOUNTRY[n].length}</small>}</button>)}
         </div>
         <div className="gl-side" aria-live="polite" ref={side}>
           {!on && (
@@ -341,7 +359,7 @@ function World() {
               <ul>
                 {list.map((p) => (
                   <li key={p.id}>
-                    <button type="button" onClick={() => { setOpen(p); if (matchMedia('(max-width: 880px)').matches) side.current?.scrollIntoView({ block: 'start' }) }}>
+                    <button type="button" onClick={() => { setOpen(p); if (matchMedia('(max-width: 1199px)').matches) side.current?.scrollIntoView({ block: 'start' }) }}>
                       <Picture p={p} className="gl-thumb" />
                       <span><b>{p.he}</b><small>{p.city} · {p.year}</small><small>{p.who}</small></span>
                     </button>
