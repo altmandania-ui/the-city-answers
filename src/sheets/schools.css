@@ -237,3 +237,25 @@
 .sch-askplaces button:focus-visible { outline: 2px solid #2f2c2a; outline-offset: 2px; }
 .sch-askplaces button.is-fast { border-color: #c4473a; color: #a8352a; }
 .km-under .sch-askplaces button { min-height: 40px; }
+
+/* few words: a sign and one word for each switch; a drawing, a figure and one word for each tile */
+.km-signs { margin-top: 18px; }
+.km-signs ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.km-signs li button { display: grid; justify-items: center; align-content: center; gap: 5px; width: 100%; min-height: 66px; padding: 6px 2px; font: inherit; font-size: 13.5px; line-height: 1.15; color: #2b2624; background: #F2EEE7; border: 0; border-radius: 12px; cursor: pointer; }
+.km-signs li button:hover { background: #F6EBC4; }
+.km-signs li button[aria-pressed='true'] { background: #FBE58B; font-weight: 600; }
+.km-signs li :is(svg, img) { width: 36px; height: 26px; }
+.km-signs p { display: flex; gap: 14px; margin: 8px 0 0; }
+.km-signs p button { min-height: 32px; padding: 2px 0; font: inherit; font-size: 13.5px; color: #2b2624; text-decoration: underline; text-underline-offset: 4px; background: none; border: 0; cursor: pointer; }
+.km-signs p button:disabled { opacity: 0.35; cursor: default; }
+.km-signs button:focus-visible { outline: 2px solid #2b2624; outline-offset: 2px; }
+.sch-tiles.is-figures { gap: 16px 10px; }
+.is-figures .km-tile { justify-content: end; padding: 6px 2px; gap: 0; }
+.is-figures .km-tilepic { width: 100%; height: 66px; border-radius: 10px; overflow: visible; background: none; }
+.is-figures .km-tilepic > :is(svg, img) { width: 100%; height: 66px; }
+.is-figures .km-tilepic > img { width: 66px; }
+.is-figures .km-tile .sch-big { font-size: 20px; line-height: 1.2; }
+.is-figures .km-tile .sch-word { font-size: 14px; color: #2b2624; }
+.km-how { margin-top: 6px; font-size: 13px; }
+.km-how summary { width: fit-content; padding: 4px 0; color: #6f6a64; cursor: pointer; }
+@media (max-width: 760px) { .km-signs p button { min-height: 44px; } }

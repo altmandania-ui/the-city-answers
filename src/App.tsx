@@ -1,3 +1,6 @@
+import { SchoolHead, Tabs } from './components/SchoolHead'
+import { ID_OF, openTab, type Tab } from './find/back'
+import { canThink } from './find/api'
 import { catalogItems } from './catalog/catalogData'
 import { ItemView } from './catalog/ItemView'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -14,7 +17,7 @@ import { History } from './components/History'
 import { MapView } from './maps/MapView'
 import { KnowledgeMap, setWorld } from './web/KnowledgeMap'
 import { SheetView } from './sheets/SheetView'
-import { SchoolFacts, SchoolPills, SchoolView, schools } from './sheets/SchoolView'
+import { SchoolFacts, SchoolView, schools } from './sheets/SchoolView'
 import { worldOf } from './sheets/worlds'
 import { IsoCatalog } from './catalog/IsoCatalog'
 import { NewItemView } from './catalog/NewInstallations'
@@ -292,7 +295,6 @@ export default function App() {
               ['map', 'מפה'],
               ['catalog', 'פרטים'],
               ['web', 'מפת הידע'],
-              ['find', 'חיפוש בית ספר'],
               ['history', 'איך הגענו לכאן'],
             ] as const
           ).map(([v, label]) => (
@@ -300,11 +302,11 @@ export default function App() {
               key={v}
               type="button"
               className="history-link"
-              aria-current={view === v || (v === 'web' && view === 'schools') ? 'page' : undefined}
+              aria-current={view === v || (v === 'web' && (view === 'schools' || view === 'find')) ? 'page' : undefined}
               onClick={() => {
                 if (v === 'map') setMapStart(null)
-                // the search is its own address, so a school that is open closes too
-                if (v === 'find') return void (location.hash = '#find')
+                // the knowledge map opens on the school that is open already, else on ארנון
+                if (v === 'web') return openTab(schools.find((s) => location.hash.startsWith(`#find/${ID_OF[s.slug]}`))?.slug ?? mapSchool ?? 'school-arnon', 'layers')
                 setView(v)
               }}
             >
@@ -327,7 +329,7 @@ export default function App() {
       {view === 'web' ? (
         <main className="stage stage-web is-full">
           {/* the knowledge map of each school: ארנון is the first, the others open in the same section */}
-          <KnowledgeMap schools={<SchoolPills current={mapSchool ?? 'web'} />} world={mapSchool ? worldOf(schools.find((x) => x.slug === mapSchool)!) : null}
+          <KnowledgeMap schools={<MapHead slug={mapSchool} />} world={mapSchool ? worldOf(schools.find((x) => x.slug === mapSchool)!) : null}
             extra={mapSchool ? (api) => <SchoolFacts school={schools.find((x) => x.slug === mapSchool)!} {...api} /> : undefined}
           />
         </main>
@@ -469,6 +471,23 @@ export default function App() {
           />
         </div>
       </main>
+      )}
+    </div>
+  )
+}
+
+/** the knowledge map's head: the search page's own, on the square of the layers. ארנון has two maps, its walk and its neighbourhood */
+function MapHead({ slug }: { slug: string | null }) {
+  const now = slug ?? 'school-arnon'
+  return (
+    <div className="km-head">
+      <SchoolHead current={now} name={schools.find((x) => x.slug === now)!.title} onSchool={(s) => openTab(s, 'layers')} />
+      <Tabs has={['layers', 'think', 'data', 'around', 'all'].filter((t) => t !== 'think' || canThink) as Tab[]} tab="layers" onTab={(t) => openTab(now, t)} />
+      {now === 'school-arnon' && (
+        <div className="km-two" role="group" aria-label="איזו מפה">
+          <button type="button" aria-pressed={!slug} onClick={() => (location.hash = '#web')}>הדרך</button>
+          <button type="button" aria-pressed={!!slug} onClick={() => (location.hash = '#web/school-arnon')}>השכונה</button>
+        </div>
       )}
     </div>
   )

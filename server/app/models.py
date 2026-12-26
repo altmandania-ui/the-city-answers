@@ -233,6 +233,7 @@ class Shop(BaseModel):
 class Number(BaseModel):
     at: XY
     n: int
+    street: str | None = None  # the name the city itself writes in the address
 
 
 class Height(BaseModel):

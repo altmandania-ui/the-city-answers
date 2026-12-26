@@ -91,3 +91,14 @@
 @media print { .fa-row { break-inside: avoid; } }
 .fs-cars { vector-effect: non-scaling-stroke; pointer-events: none; }
 .fa-cell.is-cars { gap: 1px 0; }
+
+/* few words: what to put is shown as the catalog shows it, a drawing and its name; the reasons open with a press */
+.ft-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 10px; }
+.ft-picks > li, .ft-picks > li:last-child { border: 0; border-radius: 12px; }
+.ft-picks > li.is-on { grid-column: 1 / -1; box-shadow: none; }
+.ft-picks > li:not(.is-on) .ft-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding: 8px; }
+.ft-picks > li:not(.is-on) .ft-head > img, .ft-picks > li:not(.is-on) .ft-head > .fs-blank { order: -1; grid-column: 1 / -1; width: 100%; height: 96px; }
+.is-on > .ft-head { padding-inline: 10px; }
+.ft-count span { min-width: 1.4em; font-size: 17px; }
+.ft-note summary, .fs-notes summary { width: fit-content; padding: 4px 0; font-size: 13px; color: var(--muted); cursor: pointer; }
+.fs-tomap { justify-self: start; color: var(--ink); font-size: 14px; text-underline-offset: 0.25em; }

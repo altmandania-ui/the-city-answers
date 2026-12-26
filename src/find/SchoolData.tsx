@@ -7,7 +7,9 @@ import { WalkCompare, WalkKey, WalkRibbon } from '../sheets/WalkRibbon'
 import type { Card, School, Stat } from '../sheets/schoolTypes'
 import { NEED, itemImg, itemName } from '../web/places'
 import { AyaIcon, SIGN_OF, asksOf } from './aya'
-import { Answer, Answers, Ask, Counts, Fold, GateDot, Notes, Track, pointed, type Board, type Count } from './Facts'
+import { Answer, Answers, Ask, Counts, Fold, Notes, Track, pointed, type Board, type Count } from './Facts'
+import { Thing } from '../components/Things'
+import { ClassesPic, HoursPic, KIDS_EACH, KidsPic, METRES_EACH, PairPic, PathPic, RoomPic, SharePic, StairsPic, WayPic } from '../components/Pictos'
 
 const ORANGE = '#C96A35'
 const metresIn = (s: string) => Number(s.replace(/[^\d.]/g, ''))
@@ -34,53 +36,6 @@ const Ticks = ({ arnon }: { arnon: boolean }) => (
     {arnon && <span><i className="is-arnon" />ארנון</span>}
   </span>
 )
-
-/** the hours of the accidents, small: grey is every accident, red is one that hit a person on foot */
-function HoursSmall({ card }: { card: Card }) {
-  const top = Math.max(1, ...(card.hours ?? []).map((h) => h.all))
-  return (
-    <svg className="fq-hours" viewBox="0 0 240 40" preserveAspectRatio="none">
-      {card.school?.map(([a, b]) => <rect key={a} x={240 - b * 10} y={0} width={(b - a) * 10} height={40} fill={card.colors?.school} />)}
-      {card.hours?.map((h) => (
-        <g key={h.h}>
-          <rect x={241 - (h.h + 1) * 10} y={39 - (h.all / top) * 36} width={8} height={(h.all / top) * 36} fill={card.colors?.all} />
-          {h.ped > 0 && <rect x={241 - (h.h + 1) * 10} y={39 - (h.ped / top) * 36} width={8} height={(h.ped / top) * 36} fill={card.colors?.ped} />}
-        </g>
-      ))}
-      <rect y={39} width={240} height={1} fill="#8A847A" />
-    </svg>
-  )
-}
-
-/** the walks of half of the homes and of nine in ten, on one line to the gate */
-function Distance({ stats }: { stats: Stat[] }) {
-  const [half, most] = [metresIn(stats[1].value), metresIn(stats[2].value)]
-  const at = (m: number) => `${6 + (m / most) * 88}%`
-  return (
-    <span className="fq-way">
-      <GateDot />
-      <i className="is-thin" style={{ left: '6%', width: `${88}%` }} />
-      <i style={{ left: '6%', width: `calc(${at(half)} - 6%)` }} />
-      <em style={{ left: at(half) }}>חצי</em>
-      <em style={{ left: at(most) }}>90%</em>
-    </span>
-  )
-}
-
-/** the walk pulled straight: teal beside a business, broken where there is none */
-function Stretch({ slug }: { slug: string }) {
-  const w = OURS[slug].walk
-  return (
-    <span className="fq-way is-stretch">
-      <GateDot />
-      <svg viewBox={`0 0 ${w.metres} 10`} preserveAspectRatio="none">
-        <rect width={w.metres} height="10" fill="#1F7A7A" />
-        {w.noDoor.map(([a, b]) => <rect key={a} x={w.metres - b} width={b - a} height="10" fill="#fdfaeb" />)}
-      </svg>
-      {w.noDoor.map(([a, b]) => <u key={a} style={{ left: `calc(14px + (100% - 14px) * ${(w.metres - b) / w.metres})`, width: `calc((100% - 14px) * ${(b - a) / w.metres})` }} />)}
-    </span>
-  )
-}
 
 const ASK_NAME = { crossing: 'מעבר חצייה', site: 'אתר בנייה', shop: 'חנות', gap: 'קטע בלי עסק' } as const
 const ASK_NEED = { crossing: 'crossing', site: 'site', shop: 'shop', gap: 'quiet' } as const
@@ -116,8 +71,8 @@ function WalkPlaces({ school, b }: { school: School; b: Board }) {
 }
 
 /** her counts within 330 m, and the kind of mark each one is on the map */
-const NEAR: [RegExp, string][] = [[/מעברי חצייה/, 'crossing'], [/רמזור/, 'light'], [/אתרי בנייה/, 'site'], [/אוטובוס/, 'bus'], [/משחקים/, 'playground'], [/גני ילדים/, 'kinder']]
-const STREET: [RegExp, string][] = [[/עמודי תאורה/, 'lights'], [/מצלמות/, 'cameras'], [/דפיברילטור/, 'defib'], [/ברזיות/, 'fountains'], [/מקלטים/, 'shelters'], [/קורקינטים/, 'scooters'], [/תל־אופן/, 'bikeshare'], [/אופניים/, 'bike'], [/תחבורה/, 'transit']]
+const NEAR: [RegExp, string, string][] = [[/מעברי חצייה/, 'crossing', 'מעברים'], [/רמזור/, 'light', 'רמזורים'], [/אתרי בנייה/, 'site', 'בנייה'], [/אוטובוס/, 'bus', 'אוטובוס'], [/משחקים/, 'playground', 'גינות'], [/גני ילדים/, 'kinder', 'גנים']]
+const STREET: [RegExp, string, string][] = [[/עמודי תאורה/, 'lights', 'פנסים'], [/מצלמות/, 'cameras', 'מצלמות'], [/דפיברילטור/, 'defib', 'דפיברילטור'], [/ברזיות/, 'fountains', 'ברזיות'], [/מקלטים/, 'shelters', 'מקלטים'], [/קורקינטים/, 'scooters', 'קורקינט'], [/תל־אופן/, 'bikeshare', 'תל־אופן'], [/אופניים/, 'bike', 'שביל אופניים'], [/תחבורה/, 'transit', 'נת״צ']]
 
 export function SchoolData({ school, b, onSchool }: { school: School; b: Board; onSchool: (slug: string) => void }) {
   const [who, back, way, near, width] = school.board.sections
@@ -129,37 +84,31 @@ export function SchoolData({ school, b, onSchool }: { school: School; b: Board; 
   const legend = cards.find((c) => c.kind === 'legend')
   const sign = (n: number) => <img className="fq-sign" src={fileOf(school, `sign-${n}.svg`)} alt="" />
   const pupils = who.stats![0]
-  const [boys, girls] = (pupils.sub ?? '').split('\n')[0].split(' · ')
   const decile = back.deciles!
   const ours = OURS[school.slug]
   const growth = school.extra?.panels.find((p) => p.years)
-  const years = growth?.years ?? []
-  const most = Math.max(1, ...years.map((y) => Number(y.pupils)))
   const photo = school.board.photo
+  const sub = pupils.sub ?? ''
+  const [boys, girls, room] = [/(\d+) בנים/, /(\d+) בנות/, /ממוצע ([\d.]+)/].map((re) => re.exec(sub)?.[1])
   const hasArnon = school.slug !== 'school-arnon'
   const onMap = (kind: string, value: string): string | null => (Number(value) > 0 && OBJECTS[school.slug].list.some((o) => o.kind === kind) ? `k:${kind}` : null)
-  const counts: Count[] = NEAR.flatMap(([re, kind]) => {
+  const counts: Count[] = NEAR.flatMap(([re, kind, word]) => {
     const s = near.stats!.find((x) => re.test(x.label))
-    return s ? [{ k: onMap(kind, s.value), sign: <AyaIcon kind={kind} />, n: s.value, name: s.label }] : []
+    return s ? [{ k: onMap(kind, s.value), sign: <Thing kind={kind === 'playground' ? 'garden' : kind} />, n: s.value, name: word, full: s.label }] : []
   })
-  const things = STREET.flatMap(([re, layer]) => {
+  const things = STREET.flatMap(([re, layer, word]) => {
     const s = street.stats!.find((x) => re.test(x.label))
-    return s ? [{ k: metresIn(s.value) > 0 && school.layers.some((l) => l.key === layer) ? `street/${layer}` : null, sign: sign(SIGN_OF[layer]), n: s.value, name: s.label }] : []
+    return s ? [{ k: metresIn(s.value) > 0 && school.layers.some((l) => l.key === layer) ? layer : null, sign: <Thing kind={layer === 'lights' ? 'lamp' : layer} />, n: s.value, name: word, full: s.label }] : []
   })
   const others = street.stats!.filter((s) => !STREET.some(([re]) => re.test(s.label)))
-  const measure = (c: Card): ReactNode => <Track frac={c.bars![0].frac} color={c.bars![0].color ?? ORANGE} others={c.bars![0].others} arnon={c.bars![0].arnon} />
+  const way5 = (c: Card, thing: 'house' | 'car' | 'shelter'): ReactNode => <PathPic frac={c.bars![0].frac} colour={c.bars![0].color ?? ORANGE} thing={thing} />
   const [, , ped, severe, rush, pedRush] = [0, 0, ...(accidents.pairs ?? [])] as Stat[]
 
   return (
     <div className="fq-board">
-      <Ask title="מי לומד כאן">
-        <Answers>
-          <Answer b={b} k="pupils" n={pupils.value} words={pupils.label} draw={
-            <span className="fq-split">
-              <i style={{ flexGrow: metresIn(boys ?? ''), background: ORANGE }} /><i style={{ flexGrow: metresIn(girls ?? ''), background: '#E3A07A' }} />
-              <em>{boys}</em><em>{girls}</em>
-            </span>
-          }>
+      <Ask title="הילדים">
+        <Answers look="tiles">
+          <Answer b={b} k="pupils" n={pupils.value} words="תלמידים" draw={<KidsPic pupils={metresIn(pupils.value)} />}>
             <p className="fq-strong">{who.head}</p>
             <figure className="sch-photo" style={{ aspectRatio: `${photo.ratio[0]} / ${photo.ratio[1]}` }}>
               <img src={fileOf(school, 'gate.webp')} alt={photo.texts[0]} />
@@ -169,6 +118,7 @@ export function SchoolData({ school, b, onSchool }: { school: School; b: Board; 
             </figure>
             {only(who.notes.filter((n) => n.b)).map((n) => <p key={n} className="fq-strong">{n}</p>)}
             <p>{(pupils.sub ?? '').split('\n').join(' · ')}</p>
+            <p className="fq-note">בציור: ילד אחד לכל {KIDS_EACH} תלמידים</p>
             <ul className="fq-classes">
               {who.rows!.map((r) => (
                 <li key={r.label}>
@@ -178,37 +128,46 @@ export function SchoolData({ school, b, onSchool }: { school: School; b: Board; 
                 </li>
               ))}
             </ul>
+            {growth && <><p className="fq-strong">{growth.title}</p><PanelBody panel={growth} /></>}
             <Notes notes={only(who.notes.filter((n) => !n.b))} />
           </Answer>
-          {growth && (
-            <Answer b={b} k="growth" n={years[0].pupils} words={`תלמידים ב־${years[0].year}`} draw={<span className="fq-years">{years.map((y, i) => <i key={y.year} style={{ height: `${(Number(y.pupils) / most) * 100}%` }}>{i === years.length - 1 ? <em>{y.year}</em> : i === 0 ? <em>{y.year}</em> : null}</i>)}</span>}>
-              <p className="fq-strong">{growth.title}</p>
-              <PanelBody panel={growth} />
-            </Answer>
-          )}
-          <Answer b={b} k="decile" n={decile.cells.find((c) => c.on)?.s ?? ''} words="עשירון במדד הטיפוח" draw={<span className="fq-ten">{decile.cells.map((c) => <i key={c.s} className={c.on ? 'is-on' : undefined}>{c.s}</i>)}</span>}>
+          <Answer b={b} k="decile" n={decile.cells.find((c) => c.on)?.s ?? ''} words="עשירון טיפוח" draw={<StairsPic on={metresIn(decile.cells.find((c) => c.on)?.s ?? '0')} />}>
             <p className="fq-strong">{back.head}</p>
             <p>{decile.title}</p>
             <p>{decile.note}</p>
           </Answer>
-          <Answer b={b} k="newcomers" n={back.share!.value} words={back.share!.label} draw={<Track frac={back.share!.frac * 100} color={back.share!.color ?? '#4E7FA0'} />}>
+          <Answer b={b} k="newcomers" n={back.share!.value} words="עולים" draw={<SharePic frac={back.share!.frac * 100} />}>
             <p className="fq-strong">{back.head}</p>
             {only(back.notes.filter((n) => n.b)).map((n) => <p key={n}>{n}</p>)}
             <Notes notes={[back.share!.note, ...only(back.notes.filter((n) => !n.b))]} />
           </Answer>
+          {boys && girls && (
+            <Answer b={b} k="pair" n={`${boys} · ${girls}`} words="בנים · בנות" draw={<PairPic frac={Number(boys) / (Number(boys) + Number(girls))} />}>
+              <p>{sub.split('\n')[0]}</p>
+            </Answer>
+          )}
+          {room && (
+            <Answer b={b} k="room" n={room} words="בכיתה" draw={<RoomPic pupils={Number(room)} />}>
+              <p>{sub.split('\n')[1]}</p>
+            </Answer>
+          )}
+          <Answer b={b} k="classes" n={String(who.rows!.flatMap((r) => r.squares).length)} words="כיתות א׳–ב׳" draw={<ClassesPic rows={who.rows!} />}>
+            {who.rows!.map((r) => <p key={r.label}><b>{r.label}</b> · {r.note}</p>)}
+          </Answer>
         </Answers>
       </Ask>
 
-      <Ask title="איך מגיעים">
-        <Answers>
-          <Answer b={b} k="distance" n={way.stats![1].value} words={way.stats![1].label} draw={<Distance stats={way.stats!} />}>
+      <Ask title="הדרך">
+        <Answers look="tiles">
+          <Answer b={b} k="distance" n={way.stats![1].value} words="הליכה" draw={<WayPic metres={metresIn(way.stats![1].value)} />}>
             <p className="fq-strong">{way.head}</p>
             <ul className="fq-pairs">{way.stats!.map((s) => <li key={s.label}><b>{s.value}</b><span>{s.label}</span></li>)}</ul>
             {only(way.notes.filter((n) => n.b)).map((n) => <p key={n}>{n}</p>)}
+            <p className="fq-note">בציור: משבצת לכל {METRES_EACH} מ׳</p>
             <Notes notes={only(way.notes.filter((n) => !n.b))} />
           </Answer>
           {ours && (
-            <Answer b={b} k="walk" n={`${ours.walk.doorShare}%`} words="מהדרך ליד עסק או מוסד" draw={<Stretch slug={school.slug} />}>
+            <Answer b={b} k="walk" n={`${ours.walk.doorShare}%`} words="ליד עסקים" draw={<PathPic frac={ours.walk.doorShare} colour="#5FA3A0" thing="shop" />}>
               <p className="fq-strong">הדרך לשער · {ours.walk.metres} מ׳</p>
               <WalkRibbon slug={school.slug} />
               <WalkKey slug={school.slug} />
@@ -220,30 +179,31 @@ export function SchoolData({ school, b, onSchool }: { school: School; b: Board; 
               <p className="fq-note">עסקים ומהירות מותרת: GIS עיריית תל אביב־יפו, נמשך {OURS_PULLED}.</p>
             </Answer>
           )}
-        </Answers>
-      </Ask>
-
-      <Ask title="מה פוגשים בדרך" aside={<Ticks arnon={hasArnon} />}>
-        <Answers>
-          <Answer b={b} k="shade" n={shade.big} words="מהדרך בצל, בבוקר" draw={measure(shade)}>
+          <Answer b={b} k="shade" n={shade.big} words="בצל" draw={way5(shade, 'house')}>
             <p className="fq-strong">{shade.title}</p>
             <p>{shade.big} {shade.desc}</p>
+            <Ticks arnon={hasArnon} />
             <Bars card={shade} />
+            {others.map((s) => (
+              <ul key={s.label} className="fq-bars"><li><span>{s.label}</span><b>{s.value}</b>{/%/.test(s.value) && <Track frac={metresIn(s.value)} color="#56657D" />}</li></ul>
+            ))}
             <Notes notes={[...(shade.notes ?? []), school.strip.lead]} />
           </Answer>
-          <Answer b={b} k="noise" n={noise.big} words="מהדרך ברעש תנועה" draw={measure(noise)}>
+          <Answer b={b} k="noise" n={noise.big} words="ברעש" draw={way5(noise, 'car')}>
             <p className="fq-strong">{noise.title}</p>
             <p>{noise.big} {noise.desc}</p>
+            <Ticks arnon={hasArnon} />
             <Bars card={noise} />
             <Notes notes={[...(noise.notes ?? []), school.strip.lead]} />
           </Answer>
-          <Answer b={b} k="shelter" n={shelter.big} words="מהדרך קרוב למקלט" draw={measure(shelter)}>
+          <Answer b={b} k="shelter" n={shelter.big} words="ליד מקלט" draw={way5(shelter, 'shelter')}>
             <p className="fq-strong">{shelter.title}</p>
             <p>{shelter.big} {shelter.desc}</p>
+            <Ticks arnon={hasArnon} />
             <Bars card={shelter} />
             <Notes notes={[...(shelter.notes ?? []), school.strip.lead]} />
           </Answer>
-          <Answer b={b} k="accidents" n={accidents.big} words="תאונות סביב השער" draw={<HoursSmall card={hours} />}>
+          <Answer b={b} k="accidents" n={accidents.big} words="תאונות" draw={<HoursPic hours={hours.hours ?? []} school={hours.school} />}>
             <p className="fq-strong">{accidents.title}</p>
             <p>{accidents.big} {accidents.desc}</p>
             <Counts b={b} parent="accidents" list={[
@@ -257,27 +217,24 @@ export function SchoolData({ school, b, onSchool }: { school: School; b: Board; 
             <Hours card={hours} />
             <Notes notes={hours.notes ?? []} />
           </Answer>
-          <Answer b={b} k="width" n={<small>לא נמדד</small>} words="רוחב המדרכה" draw={<span className="fq-points">{width.points!.map(([code]) => <i key={code}>{code}</i>)}</span>}>
-            <p className="fq-strong">{width.head}</p>
-            <Notes notes={only(width.notes)} />
-            <ul className="fq-measures">{width.points!.map(([code, name, blank]) => <li key={code}><i>{code}</i><b>{name}</b><small>{blank}</small></li>)}</ul>
-          </Answer>
         </Answers>
       </Ask>
 
-      <Ask title="מה יש סביב השער" aside={<span className="fq-aside">עד 330 מ׳</span>}>
-        <Counts b={b} list={counts} />
-        <Answers>
-          <Fold b={b} k="street" name="מה יש ברחוב">
-            <p className="fq-strong">{street.title}</p>
-            <Counts b={b} list={things} parent="street" />
-            {others.map((s) => (
-              <ul key={s.label} className="fq-bars"><li><span>{s.label}</span><b>{s.value}</b>{/%/.test(s.value) && <Track frac={metresIn(s.value)} color="#56657D" />}</li></ul>
-            ))}
-            <Notes notes={street.notes ?? []} />
+      <Ask title="סביב השער" aside={<span className="fq-aside">330 מ׳</span>}>
+        <div className="fq-things"><Counts b={b} list={counts} /></div>
+      </Ask>
+
+      <Ask title="ברחוב" aside={<span className="fq-aside">בתחום המפה</span>}>
+        <div className="fq-things"><Counts b={b} list={things} /></div>
+        <Notes notes={street.notes ?? []} />
+        <Answers look="names">
+          {near.notes.length > 0 && <Fold b={b} k="gardens" name="גינות"><p className="fq-strong">{near.head}</p>{only(near.notes).map((n) => <p key={n}>{n}</p>)}</Fold>}
+          {school.extra?.panels.filter((p) => !p.years).map((p) => <Fold key={p.title} b={b} k={p.rows ? 'compare' : 'numbers'} name={p.rows ? 'השוואה' : 'מספרים'}><p className="fq-strong">{p.title}</p><PanelBody panel={p} /></Fold>)}
+          <Fold b={b} k="width" name="מדרכה">
+            <p className="fq-strong">{width.head}</p>
+            <Notes notes={only(width.notes)} />
+            <ul className="fq-measures">{width.points!.map(([code, name, blank]) => <li key={code}><i>{code}</i><b>{name}</b><small>{blank}</small></li>)}</ul>
           </Fold>
-          {near.notes.length > 0 && <Fold b={b} k="gardens" name="גינות המשחקים"><p className="fq-strong">{near.head}</p>{only(near.notes).map((n) => <p key={n}>{n}</p>)}</Fold>}
-          {school.extra?.panels.filter((p) => !p.years).map((p) => <Fold key={p.title} b={b} k={p.rows ? 'compare' : 'numbers'} name={p.title}><PanelBody panel={p} /></Fold>)}
           <Fold b={b} k="legend" name="מקרא">
             <ul className="fq-legend">
               {(['risk', 'danger'] as const).filter((k) => OBJECTS[school.slug].list.some((o) => o.kind === k)).map((k) => (

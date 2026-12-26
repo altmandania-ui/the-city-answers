@@ -11,7 +11,7 @@ import type { P2 } from './api'
 import type { Key } from './Facts'
 import { Sign } from './FindMap'
 
-const MOVED: Record<string, P2> = {
+export const MOVED: Record<string, P2> = {
   'school-arnon': [3.2, -139.1],
   'school-kochav-hatzafon': [-270.6, -154.0],
   'school-shapira': [287.7, -131.4],
@@ -34,6 +34,9 @@ const LIGHTS: Record<string, Lights> = {
   decile: { school: true },
   newcomers: { school: true },
   growth: { school: true },
+  pair: { school: true },
+  room: { school: true },
+  classes: { school: true },
   numbers: { school: true },
   distance: { routes: true },
   walk: { walk: true },

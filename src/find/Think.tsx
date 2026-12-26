@@ -148,7 +148,7 @@ export function ThinkPanel({ id, t, aim, setAim, gateKnown, open, setOpen, onHov
           {LAYERS.map((l) => (
             <button key={l} type="button" className="ft-chip" aria-pressed={ask.care.includes(l)} onClick={() => change({ care: ask.care.includes(l) ? ask.care.filter((x) => x !== l) : [...ask.care, l] })}>
               <i style={{ background: `var(--${layerOf(l).colour})` }} />
-              {layerOf(l).name}
+              {l === 'explanation' ? 'הסבר' : layerOf(l).name}
             </button>
           ))}
         </div>
@@ -156,16 +156,16 @@ export function ThinkPanel({ id, t, aim, setAim, gateKnown, open, setOpen, onHov
       <div className="ft-tools">
         <div className="ft-count" role="group" aria-label="כמה מתקנים">
           <button type="button" aria-label="מתקן אחד פחות" disabled={ask.count <= 1} onClick={() => change({ count: ask.count - 1 })}>−</button>
-          <span aria-live="polite">{ask.count === 1 ? 'מתקן אחד' : `${ask.count} מתקנים`}</span>
+          <span aria-live="polite" aria-label={ask.count === 1 ? 'מתקן אחד' : `${ask.count} מתקנים`}>{ask.count}</span>
           <button type="button" aria-label="עוד מתקן" disabled={ask.count >= MOST} onClick={() => change({ count: ask.count + 1 })}>+</button>
         </div>
         <button type="button" className="ft-tool" aria-pressed={aim === 'home'} onClick={() => setAim(aim === 'home' ? null : 'home')}>
           <svg width={22} height={20} viewBox="-11 -10 22 20" aria-hidden="true"><HomeSign /></svg>
-          {ask.home ? 'בית אחר' : 'הדרך מהבית שלי'}
+          {ask.home ? 'בית אחר' : 'מהבית שלי'}
         </button>
-        <button type="button" className="ft-tool" aria-pressed={aim === 'gate'} onClick={() => setAim(aim === 'gate' ? null : 'gate')}>
+        <button type="button" className="ft-tool" title="להזיז את השער" aria-pressed={aim === 'gate'} onClick={() => setAim(aim === 'gate' ? null : 'gate')}>
           <SignIcon kind="gate" unsure={!gateKnown && !ask.gate} />
-          {ask.gate || gateKnown ? 'להזיז את השער' : 'לסמן את השער'}
+          {ask.gate || gateKnown ? 'השער' : 'לסמן את השער'}
         </button>
       </div>
       {aim && <p className="ft-aimline" role="status">{aim === 'gate' ? 'לחצו על המפה במקום של השער.' : 'לחצו על הבית שלכם במפה. הוא לא נשמר.'} <button type="button" className="fs-link" onClick={() => setAim(null)}>ביטול</button></p>}
@@ -199,8 +199,7 @@ export function ThinkPanel({ id, t, aim, setAim, gateKnown, open, setOpen, onHov
                       <span className="ft-n">{i + 1}</span>
                       <span className="ft-text">
                         <b>{p.name}</b>
-                        <span className="sch-grey">{[p.place.title, p.place.kind !== 'gate' && labelOf(p.place)].filter(Boolean).join(' · ')}</span>
-                        {!on && <span className="ft-why">{(p.why.find((w) => w.startsWith('חוצים')) ?? p.why[0])}</span>}
+                        {on && <span className="sch-grey">{[p.place.title, p.place.kind !== 'gate' && labelOf(p.place)].filter(Boolean).join(' · ')}</span>}
                       </span>
                       {!on && drawing(p)}
                     </button>
@@ -249,7 +248,7 @@ export function ThinkPanel({ id, t, aim, setAim, gateKnown, open, setOpen, onHov
             {changed && <button type="button" className="fs-link" onClick={() => (setOpen(null), setAim(null), change(START, 'התחלנו מחדש.'))}>להתחיל מחדש</button>}
           </div>
           {copied === 'no' && <p className="sch-grey" dir="ltr">{linkOf(id, ask)}</p>}
-          <p className="sch-grey ft-note">הדרכים על המפה מחושבות, לא נספרו: הדרך הקצרה לשער מכל בית {answer.assigned ? 'ששייך לבית הספר לפי העירייה, ' : ''}עד 600 מ׳. קו עבה: יותר בתים הולכים בו.</p>
+          <details className="ft-note"><summary>איך חישבנו</summary><p className="sch-grey">הדרכים על המפה מחושבות, לא נספרו: הדרך הקצרה לשער מכל בית {answer.assigned ? 'ששייך לבית הספר לפי העירייה, ' : ''}עד 600 מ׳. קו עבה: יותר בתים הולכים בו.</p></details>
         </>
       )}
     </div>

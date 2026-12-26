@@ -48,9 +48,9 @@ def test_a_wide_crown_is_several_trees_and_a_listed_tree_keeps_its_own():
 
 def test_heights_and_numbers():
     s = street_of(layers(BUILDINGS=[square(1000, 1000, 5, gova_simplex_2019=17.65), square(1050, 1000, 5, gova_simplex_2019=None)],
-                         NUMBERS=[spot(1000, 1000, ms_bayit=7), spot(1000, 1000, ms_bayit=7), spot(1000, 1000, ms_bayit=None)]), EMPTY, OSM, F)
+                         NUMBERS=[spot(1000, 1000, ms_bayit=7, t_rechov="דיזנגוף"), spot(1000, 1000, ms_bayit=7, t_rechov="דיזנגוף"), spot(1000, 1000, ms_bayit=None)]), EMPTY, OSM, F)
     assert [h.metres for h in s.heights] == [17.6] or [h.metres for h in s.heights] == [17.7]
-    assert [n.n for n in s.numbers] == [7]
+    assert [(n.n, n.street) for n in s.numbers] == [(7, "דיזנגוף")]
 
 
 def test_through_the_api(api, sources):

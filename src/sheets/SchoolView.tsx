@@ -836,10 +836,9 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
     )
   return (
     <div className="sch-facts" dir="rtl">
-      <p className="km-lead sch-leadline">{school.board.sections[0]?.notes?.find((n) => !n.b && /·/.test(n.s))?.s}</p>
-      {school.tag[0] ? <p className="sch-grey sch-tag">{school.tag[0]}</p> : null}
+      {/* her figures, her legend and her sources are on the square "נתונים" (find/SchoolData.tsx) */}
       <div className="sch-doors">
-        {([['try', 'נסו'], ['data', 'נתונים'], ['legend', 'מקרא'], ['src', 'מקורות'], ...(OURS[school.slug] ? ([['ours', 'לאורך הדרך']] as const) : [])] as const).map(([id, name]) => (
+        {([...(OURS[school.slug] ? ([['ours', 'לאורך הדרך']] as const) : []), ['try', 'נסו']] as const).map(([id, name]) => (
           <button key={id} type="button" onClick={() => setOpen(id)}>
             {name}
           </button>
@@ -855,8 +854,8 @@ export function SchoolFacts({ school, tiles: tryTiles, switches }: { school: Sch
 export function SchoolPills({ current, onSchool }: { current: string; /** the search page keeps the reader on it: a school opens there */ onSchool?: (slug: string) => void }) {
   if (onSchool)
     return (
-      <nav className="sch-schools" aria-label="בתי הספר" dir="rtl">
-        <button type="button" aria-pressed={current === 'find'} onClick={() => (location.hash = '#find')}>חיפוש בית ספר</button>
+      <nav className="sch-schools is-line" aria-label="בתי הספר" dir="rtl">
+        <button type="button" aria-label="חיפוש בית ספר" title="חיפוש בית ספר" aria-pressed={current === 'find'} onClick={() => (location.hash = '#find')}><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500" fill="none" stroke="currentColor" strokeWidth="1.800" /><path d="M12.700,12.700 L17,17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
         {[...schools].sort((a, b) => Number(b.slug === 'school-arnon') - Number(a.slug === 'school-arnon')).map((s) => (
           <button key={s.slug} type="button" aria-pressed={s.slug === current} onClick={() => onSchool(s.slug)}>{s.title}</button>
         ))}

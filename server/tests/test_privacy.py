@@ -42,7 +42,7 @@ ALLOWED = {
     685: {"n_hood"},
     592: {"t_sug"},
     916: {"address"},
-    527: {"ms_bayit"},
+    527: {"ms_bayit", "t_rechov"},
     577: {"width", "direction", "bitzua", "miflas"},
     # what each plot of land is for
     837: {"t_yeud_rashi", "t_yeud_karka"},

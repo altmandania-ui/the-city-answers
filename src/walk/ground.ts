@@ -5,21 +5,24 @@ import type { P2, Plan } from '../find/api'
 export type Street = { line: P2[]; half: number; name?: string | null }
 export const metresIn = (f: Plan['frame']) => (p: P2): P2 => [(p[0] - f.width / 2) / f.unitsPerMetre, (p[1] - f.height / 2) / (f.unitsPerMetre * f.squash)]
 
-const sub = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]]
 export const far = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 export function onLine(p: P2, line: P2[]): { d: number; at: P2; dir: P2 } {
-  let best = { d: Infinity, at: p, dir: [1, 0] as P2 }
+  // asked for very often: nothing is made until the nearest piece is known
+  let [best, bx, by, dx, dy] = [Infinity, p[0], p[1], 1, 0]
   for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1], line[i]]
-    const v = sub(b, a)
-    const n = Math.hypot(v[0], v[1])
-    if (n < 0.01) continue
-    const t = Math.min(1, Math.max(0, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / (n * n)))
-    const at: P2 = [a[0] + v[0] * t, a[1] + v[1] * t]
-    const d = far(p, at)
-    if (d < best.d) best = { d, at, dir: [v[0] / n, v[1] / n] }
+    const a = line[i - 1]
+    const [vx, vy] = [line[i][0] - a[0], line[i][1] - a[1]]
+    const nn = vx * vx + vy * vy
+    if (nn < 0.0001) continue
+    let t = ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / nn
+    t = t < 0 ? 0 : t > 1 ? 1 : t
+    const x = a[0] + vx * t
+    const y = a[1] + vy * t
+    const d = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y)
+    if (d < best) (best = d), (bx = x), (by = y), (dx = vx), (dy = vy)
   }
-  return best
+  const n = Math.sqrt(dx * dx + dy * dy)
+  return { d: Math.sqrt(best), at: [bx, by], dir: [dx / n, dy / n] }
 }
 export function inside(p: P2, ring: P2[]) {
   let on = false
@@ -164,10 +167,48 @@ export class Floor {
 }
 
 const COST: Record<number, number> = { [OTHER]: 13, [PAVED]: 1, [ROAD]: 24, [GARDEN]: 2.4, [SCHOOL]: 40, [HOUSE]: Infinity, [LANE]: 2.6, [ZEBRA]: 1.1 }
+/** what a step on each square costs somebody whose way on the map is `trip`: kept, for one trip is asked about from many doors */
+const kept = new WeakMap<Floor, WeakMap<P2[], (i: number) => number>>()
+function worth(floor: Floor, trip: P2[]) {
+  let own = kept.get(floor)
+  if (!own) kept.set(floor, (own = new WeakMap()))
+  const had = own.get(trip)
+  if (had) return had
+  const { n, kind } = floor
+  const near = new Float32Array(n * n).fill(99 * 99)
+  for (const p of even(trip, 2)) {
+    const c = floor.cell(p)
+    if (c < 0) continue
+    const [cx, cz] = [c % n, Math.floor(c / n)]
+    for (let z = Math.max(0, cz - 60); z <= Math.min(n - 1, cz + 60); z++) for (let x = Math.max(0, cx - 60), i = z * n + x; x <= Math.min(n - 1, cx + 60); x++, i++) {
+      const d = ((x - cx) * (x - cx) + (z - cz) * (z - cz)) * Floor.CELL * Floor.CELL
+      if (d < near[i]) near[i] = d
+    }
+  }
+  const hard = (x: number, z: number) => {
+    const k = x < 0 || z < 0 || x >= n || z >= n ? HOUSE : kind[z * n + x]
+    return !(k === PAVED || k === LANE || k === ZEBRA || k === GARDEN)
+  }
+  const worthOf = (i: number) => {
+    const k = kind[i]
+    let c = COST[k]
+    const d = Math.sqrt(near[i])
+    // a path through a park or between houses, where the map has one
+    if ((k === OTHER || k === GARDEN) && d < 1.6) c = 1.3
+    if (k === PAVED || k === GARDEN) {
+      const [x, z] = [i % n, Math.floor(i / n)]
+      for (let r = 1; r <= 2; r++) c += (+hard(x + r, z) + +hard(x - r, z) + +hard(x, z + r) + +hard(x, z - r)) * (r === 1 ? 0.5 : 0.25)
+    }
+    return c * (1 + Math.max(0, d - 14) * 0.02)
+  }
+  own.set(trip, worthOf)
+  return worthOf
+}
+
 /** The way a child is taught to walk: on the pavement, over the road at a crossing even when it is some way off, straight across only
  *  where there is none within reach, and never through a house or a garden, unless the map's own path runs there. `trip` is the way on the map. */
 export function wayThrough(floor: Floor, trip: P2[], start: P2, end: P2): P2[] {
-  const [cell, n] = [Floor.CELL, floor.n]
+  const n = floor.n
   const room = 80
   const xs = [...trip, start, end]
   const lo = floor.cell([Math.max(-1e9, Math.min(...xs.map((p) => p[0])) - room), 0]) < 0 ? 0 : (floor.cell([Math.min(...xs.map((p) => p[0])) - room, 0]) % n)
@@ -178,72 +219,54 @@ export function wayThrough(floor: Floor, trip: P2[], start: P2, end: P2): P2[] {
   const lowCell = floor.cell([0, Math.max(...xs.map((p) => p[1])) + room])
   const low = lowCell < 0 ? n - 1 : Math.floor(lowCell / n)
   const [w, h] = [hi - lo + 1, low - top + 1]
-  // how far each square is from the end of the pavement, in squares (up to three)
-  const kind = (x: number, z: number) => (x < 0 || z < 0 || x >= w || z >= h ? HOUSE : floor.kind[(z + top) * n + x + lo])
-  const soft = (k: number) => k === PAVED || k === LANE || k === ZEBRA || k === GARDEN
-  const price = new Float32Array(w * h)
-  const line = even(trip, 2)
-  const near = new Float32Array(w * h).fill(99)
-  for (const p of line) {
-    const c = floor.cell(p)
-    if (c < 0) continue
-    const [cx, cz] = [(c % n) - lo, Math.floor(c / n) - top]
-    for (let z = Math.max(0, cz - 60); z <= Math.min(h - 1, cz + 60); z++) for (let x = Math.max(0, cx - 60); x <= Math.min(w - 1, cx + 60); x++) {
-      const d = Math.hypot(x - cx, z - cz) * cell
-      if (d < near[z * w + x]) near[z * w + x] = d
-    }
-  }
-  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
-    const [i, k] = [z * w + x, kind(x, z)]
-    let c = COST[k]
-    // a path through a park or between houses, where the map has one
-    if ((k === OTHER || k === GARDEN) && near[i] < 1.6) c = 1.3
-    if (k === PAVED || k === GARDEN) {
-      let tight = 0
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let r = 1; r <= 2; r++) if (!soft(kind(x + dx * r, z + dz * r))) tight += r === 1 ? 0.5 : 0.25
-      c += tight
-    }
-    price[i] = c * (1 + Math.max(0, near[i] - 14) * 0.02)
-  }
+  const all = worth(floor, trip)
+  // the squares of the window, reckoned when they are first asked for
+  const own = new Float32Array(w * h)
+  const price = (i: number) => own[i] || (own[i] = all((Math.floor(i / w) + top) * n + (i % w) + lo))
   const spot = (p: P2) => {
     const c = floor.cell(p)
     return Math.min(h - 1, Math.max(0, Math.floor(c / n) - top)) * w + Math.min(w - 1, Math.max(0, (c % n) - lo))
   }
   const [from, to] = [spot(start), spot(end)]
-  price[from] = price[to] = 1
+  own[from] = own[to] = 1
   const cost = new Float32Array(w * h).fill(Infinity)
   const back = new Int32Array(w * h).fill(-1)
-  const heap: number[] = [from]
   cost[from] = 0
   const [tx, tz] = [to % w, Math.floor(to / w)]
-  const hope = new Float32Array(w * h)
-  const guess = (i: number) => hope[i] || (hope[i] = Math.hypot((i % w) - tx, Math.floor(i / w) - tz) + 1e-6)
-  const rank = (i: number) => cost[i] + guess(i)
-  const up = (i: number) => {
+  // a heap of squares, with what each was worth when it was put there
+  const heap: number[] = []
+  const rank: number[] = []
+  const push = (v: number, r: number) => {
+    let i = heap.length
     while (i) {
       const p = (i - 1) >> 1
-      if (rank(heap[p]) <= rank(heap[i])) break
-      ;[heap[p], heap[i]] = [heap[i], heap[p]]
+      if (rank[p] <= r) break
+      heap[i] = heap[p]
+      rank[i] = rank[p]
       i = p
     }
+    heap[i] = v
+    rank[i] = r
   }
   const pop = () => {
     const t = heap[0]
-    const l = heap.pop()!
-    if (heap.length) {
-      heap[0] = l
-      for (let i = 0; ; ) {
-        const [a, b] = [2 * i + 1, 2 * i + 2]
-        let m = i
-        if (a < heap.length && rank(heap[a]) < rank(heap[m])) m = a
-        if (b < heap.length && rank(heap[b]) < rank(heap[m])) m = b
-        if (m === i) break
-        ;[heap[m], heap[i]] = [heap[i], heap[m]]
-        i = m
+    const [v, r] = [heap.pop()!, rank.pop()!]
+    const m = heap.length
+    if (m) {
+      let i = 0
+      for (let c = 1; c < m; c = 2 * i + 1) {
+        if (c + 1 < m && rank[c + 1] < rank[c]) c++
+        if (rank[c] >= r) break
+        heap[i] = heap[c]
+        rank[i] = rank[c]
+        i = c
       }
+      heap[i] = v
+      rank[i] = r
     }
     return t
   }
+  push(from, 0)
   const done = new Uint8Array(w * h)
   while (heap.length) {
     const i = pop()
@@ -251,16 +274,18 @@ export function wayThrough(floor: Floor, trip: P2[], start: P2, end: P2): P2[] {
     done[i] = 1
     if (i === to) break
     const [x, z] = [i % w, Math.floor(i / w)]
+    const pi = price(i)
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       if ((!dx && !dz) || x + dx < 0 || x + dx >= w || z + dz < 0 || z + dz >= h) continue
       const j = i + dz * w + dx
-      if (done[j] || price[j] === Infinity) continue
-      const c = cost[i] + ((price[i] + price[j]) / 2) * (dx && dz ? 1.4142 : 1)
+      if (done[j]) continue
+      const pj = price(j)
+      if (pj === Infinity) continue
+      const c = cost[i] + ((pi + pj) / 2) * (dx && dz ? 1.4142 : 1)
       if (c < cost[j]) {
         cost[j] = c
         back[j] = i
-        heap.push(j)
-        up(heap.length - 1)
+        push(j, c + Math.hypot(x + dx - tx, z + dz - tz))
       }
     }
   }
@@ -274,7 +299,7 @@ export function wayThrough(floor: Floor, trip: P2[], start: P2, end: P2): P2[] {
     const [x0, z0, x1, z1] = [a % w, Math.floor(a / w), b % w, Math.floor(b / w)]
     const m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) * 2))
     let sum = 0
-    for (let k = 0; k <= m; k++) sum += price[Math.round(z0 + ((z1 - z0) * k) / m) * w + Math.round(x0 + ((x1 - x0) * k) / m)]
+    for (let k = 0; k <= m; k++) sum += price(Math.round(z0 + ((z1 - z0) * k) / m) * w + Math.round(x0 + ((x1 - x0) * k) / m))
     return (sum / (m + 1)) * Math.hypot(x1 - x0, z1 - z0)
   }
   const out: P2[] = [at(cells[0])]
@@ -288,4 +313,16 @@ export function wayThrough(floor: Floor, trip: P2[], start: P2, end: P2): P2[] {
     i = j
   }
   return smooth(even(out, 1), 2)
+}
+
+/** Which way a line heads at `s`, with its corners taken in a bow: whoever walks it turns, and never flips. */
+export function heads(line: P2[], s: number, bow = 1.4): P2 {
+  const at = (v: number): P2 => {
+    const t = Math.min(line.length - 1.001, Math.max(0, v))
+    const [i, k] = [Math.floor(t), t % 1]
+    return [line[i][0] + (line[i + 1][0] - line[i][0]) * k, line[i][1] + (line[i + 1][1] - line[i][1]) * k]
+  }
+  const [a, b] = [at(s - bow), at(s + bow)]
+  const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+  return [(b[0] - a[0]) / n, (b[1] - a[1]) / n]
 }

@@ -1,3 +1,5 @@
+import { takeLift } from '../find/back'
+import { LayerSwitches } from '../components/LayerSwitches'
 import type { ReactElement } from 'react'
 // מפת הידע: the whole project in one drawing, in one space.
 // Two positions of the same drawing, and a continuous motion between them:
@@ -527,7 +529,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
     })
   const F = useFrames()
   const caps = useMemo(() => capsFor(F), [F])
-  const [mode, setMode] = useState<Mode>(() => readLink(location.hash).mode)
+  const [mode, setMode] = useState<Mode>(() => (takeLift() ? 'lifted' : readLink(location.hash).mode))
   const [t, setT] = useState(0)
   const [sel, setSel] = useState<Sel>(() => readLink(location.hash).sel)
   // the address follows what is open; a pasted address opens it
@@ -1835,7 +1837,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
             {sel.kind === 'intro' && schools}
             <Explain
               extra={extra}
-              switches={<Switches on={over} toggle={flipOver} set={setAllOver} />}
+              switches={<LayerSwitches all={SCHOOL?.switches ?? []} on={over} toggle={flipOver} set={setAllOver} />}
               sel={sel}
               mode={mode}
               onSel={choose}
@@ -1903,8 +1905,7 @@ function Matrix({ sel, onSel }: { sel: Sel; onSel: (s: Sel) => void }) {
   const colX = (j: number) => (n - 1 - j) * c + c / 2
   return (
     <div className="km-matrix">
-      <h3>מה מקשר בין השכבות</h3>
-      <p className="km-small">כל שכבה פוגשת שכבה אחרת בתחנות של הדרך. לחצו על עיגול: המפה תראה איפה הן נפגשות.</p>
+      <h3>השכבות נפגשות</h3>
       <svg className="km-mkey" width={n * c + lab} height={30} aria-hidden="true">
         <circle cx={n * c + lab - 10} cy={15} r={4.5} fill="#E7E1D7" stroke={INK} strokeWidth={0.8} />
         <text x={n * c + lab - 20} y={19} direction="rtl" textAnchor="start" className="km-mlab">תחנה אחת</text>
@@ -1962,6 +1963,11 @@ function Matrix({ sel, onSel }: { sel: Sel; onSel: (s: Sel) => void }) {
         ))}
         </g>
       </svg>
+      <details className="km-how">
+        <summary>איך קוראים</summary>
+        <p className="km-small">כל שכבה פוגשת שכבה אחרת בתחנות של הדרך. לחצו על עיגול: המפה תראה איפה הן נפגשות.</p>
+        <p className="km-small">גדר האבן לא מופיעה: אין לה נקודה במפה ואין לה פריט בקטלוג.</p>
+      </details>
     </div>
   )
 }
@@ -2094,10 +2100,9 @@ function LayerTable({ onSel }: { onSel: (s: Sel) => void }) {
 type TryIt = Record<'station' | 'layer' | 'place' | 'walk' | 'zoom' | 'spread' | 'trees', () => void>
 function Tile({ onClick, title, hint, children }: { onClick: () => void; title: string; hint: string; children: React.ReactNode }) {
   return (
-    <button type="button" className="km-tile" onClick={onClick}>
+    <button type="button" className="km-tile" title={hint} onClick={onClick}>
       <span className="km-tilepic">{children}</span>
       <b>{title}</b>
-      <span>{hint}</span>
     </button>
   )
 }
@@ -2176,15 +2181,11 @@ function Explain({ sel, mode, onSel, tryIt, extra, switches }: { sel: Sel; mode:
   if (sel.kind === 'intro')
     return (
       <div className="km-text">
-        <h2>מפת הידע{SCHOOL ? ` · ${SCHOOL.title}` : ''}</h2>
         {/* another school opens quiet: its name, and doors to the rest (the tiles to try are behind one of them) */}
         {SCHOOL && extra?.({ tiles: <Tiles tryIt={tryIt} />, switches: switches! })}
-        {!SCHOOL && <p className="km-lead">הדרך, התחנות, השכבות והקטלוג, על מפה אחת.</p>}
-        {!SCHOOL && <h3>נסו</h3>}
         {!SCHOOL && <Tiles tryIt={tryIt} />}
         {/* the board's squares are ארנון's: no layer meets another at a station of a school that has no board yet */}
         {!SCHOOL && <Matrix sel={sel} onSel={onSel} />}
-        {!SCHOOL && <p className="km-gap">גדר האבן לא מופיעה: אין לה נקודה במפה ואין לה פריט בקטלוג.</p>}
       </div>
     )
   if (sel.kind === 'pair') {

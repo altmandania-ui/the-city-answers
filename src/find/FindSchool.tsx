@@ -2,16 +2,21 @@
 // items have a place there, and where. The rule is the catalog's own (a kind of place for every item); the places come
 // from the city's GIS and OpenStreetMap, through the server in server/.
 // Address: #find, #find/<school id>, #find/<school id>/<place id>, #find/<school id>/plan?<what was asked> (a plan someone sent).
+import { Raising } from './Raising'
 import { Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SchoolPills, schools as knownSchools } from '../sheets/SchoolView'
+import { schools as knownSchools } from '../sheets/SchoolView'
 import { Around, ROAD } from './Around'
 import { AyaGround, AyaKey, AyaMarks, lightsOf } from './aya'
 import { rootOf, type Board, type Key } from './Facts'
 import { SchoolData } from './SchoolData'
 import { ThinkPanel, useThinking } from './Think'
 import { allSchools, canThink, parkingOf, streetOf, type Parking, type Street, heldPlan, planOf, search, typedWords, type Plan, type PlanPlace, type School, type Suggestion } from './api'
-import { setFrom as leaveFor } from './back'
+import { TAB_EVENT, openLifted, setFrom as leaveFor, takeTab, takeWalk, type Tab } from './back'
+import { FIRST_ON, LayersGround, LayersMarks, layersOfSchool, type Said } from './Layers'
+import { LayerSwitches } from '../components/LayerSwitches'
 import { child } from './child.json'
+import { SchoolHead, Tabs } from '../components/SchoolHead'
+import { TAB_SIGN } from '../components/Things'
 import { FindMap, SignIcon, type Shown, type SignKind } from './FindMap'
 import './find.css'
 import './think.css'
@@ -212,9 +217,13 @@ function Building({ again }: { again?: () => void }) {
   useEffect(() => void (box.current?.open || box.current?.showModal()), [])
   return (
     <dialog className="wk-wait" ref={box} aria-label="הליכה לבית הספר" onCancel={(e) => (e.preventDefault(), history.back())}>
-      <p role="status">{again ? 'הרחוב לא נטען' : 'בונים את הרחוב'}</p>
-      {again && <button type="button" className="pill" onClick={again}>לנסות שוב</button>}
-      <button type="button" className="pill" onClick={() => history.back()}>למפה</button>
+      {again ? (
+        <>
+          <p role="status">הרחוב לא נטען</p>
+          <button type="button" className="pill" onClick={again}>לנסות שוב</button>
+          <button type="button" className="pill" onClick={() => history.back()}>למפה</button>
+        </>
+      ) : <Raising><button type="button" className="pill" onClick={() => history.back()}>למפה</button></Raising>}
     </dialog>
   )
 }
@@ -287,14 +296,30 @@ export function FindSchool() {
   const placeUnit = place ? (units.find((u) => held.id === id && u.key === held.row && u.places.includes(place)) ?? units.find((u) => u.places.includes(place)) ?? units.find((u) => u.kind === place.kind)) : undefined
 
   // the two ways to read a school: what is worth putting (the server thinks), and everything that could stand here
-  const [mode, setMode] = useState<'think' | 'data' | 'around' | 'all'>(canThink ? 'think' : 'all')
+  const [mode, setMode] = useState<Tab>(() => {
+    const w = takeTab()
+    return w && (w !== 'think' || canThink) ? w : canThink ? 'think' : 'all'
+  })
+  useEffect(() => {
+    const go = () => {
+      const w = takeTab()
+      if (w && (w !== 'think' || canThink)) setMode(w)
+    }
+    addEventListener(TAB_EVENT, go)
+    return () => removeEventListener(TAB_EVENT, go)
+  }, [])
+  const [laid, setLaid] = useState<Set<string>>(() => new Set(FIRST_ON))
+  const [said, setSaid] = useState<Said | null>(null)
+  useEffect(() => setSaid(null), [id, mode, laid])
   const thinking = mode === 'think' && !!plan && !place
-  const t = useThinking(id, thinking, link)
+  // the walk is offered on every square, so its way is asked for whenever the map is open
+  const t = useThinking(id, canThink && !!plan && !place, link)
   const [aim, setAim] = useState<'gate' | 'home' | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   // "הנתונים" and "הסביבה": the pressed answer, and the one under the pointer; the map lights what they speak of
   const [pin, setPin] = useState<Key | null>(held.id === id ? held.pin : null)
   const [over, setOver] = useState<Key | null>(null)
+  const [reach, setReach] = useState(300)
   const [allOf, setAllOf] = useState(false) // the open answer names all its places
   const lit = over ?? pin
   const point = useCallback((key: Key | null) => setOver(narrowNow() ? null : key), [])
@@ -322,6 +347,13 @@ export function FindSchool() {
     return () => removeEventListener('popstate', back)
   }, [])
   const walk = (at: string | null) => (history.pushState({ walk: true }, '', location.hash), setWalking({ at }))
+  const walkNow = useRef<boolean | null>(null)
+  walkNow.current ??= takeWalk()
+  useEffect(() => {
+    if (!walkNow.current || !t.answer || !way) return
+    walkNow.current = false
+    walk(null)
+  }, [t.answer, way]) // eslint-disable-line react-hooks/exhaustive-deps
   const page = useRef<HTMLElement>(null)
   const side = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -505,12 +537,18 @@ export function FindSchool() {
     return () => void (gone = true)
   }, [id, willWalk, again])
   const known = school?.known ? knownSchools.find((k) => k.slug === school.known) : undefined
+  // the layers are Aya's: a school she has not mapped opens on the plan
+  useEffect(() => {
+    if (mode === 'layers' && plan && !known) setMode(canThink ? 'think' : 'all')
+  }, [mode, plan, known])
+  const layered = mode === 'layers' && !!plan && !place && known ? known : null
   const about = (mode === 'around' || mode === 'data') && !!plan && !place
   const aya = about && mode === 'data' && known ? known : null
   // "הסביבה": every place stands in its sign. The kind, the ring or the one place that is spoken of is lit, the rest step back
   const stands = useMemo<Shown[]>(() => {
     const [root, part] = lit?.split(/\/(.*)/) ?? []
     return (plan?.places ?? [])
+      .filter((p) => mode !== 'around' || p.metres <= reach || p.kind === 'gate' || p.id === part)
       .filter((p) => (aya ? p.kind === 'gate' : root !== 'cars' && root !== 'speed' ? true : p.kind === 'gate' || p.kind === 'crossing'))
       .map((p) => {
         const gate = p.kind === 'gate'
@@ -519,7 +557,7 @@ export function FindSchool() {
         return { place: p, sign: p.kind, lit: !gate && on && (one || !part || root === 'ring'), open: one, small: !gate && !on, faint: !gate && !!root && !on, unsure: gate && !p.known }
       })
       .sort((a, b) => Number(a.lit) + Number(a.open) - Number(b.lit) - Number(b.open))
-  }, [plan, lit, aya])
+  }, [plan, lit, aya, mode, reach])
   const speed = about && !aya && lit && rootOf(lit) === 'speed' ? Number(lit.split('/')[1] ?? 0) : null
   const focus = useMemo(() => {
     if (!plan) return null
@@ -542,7 +580,6 @@ export function FindSchool() {
   const openKnown = (slug: string) => {
     const s = listed?.find((x) => x.known === slug)
     if (!s) return
-    setMode('data')
     if (s.id !== id || placeId) pick(s)
   }
   const note = (key: string) => plan?.notes.find((n) => n.key === key)?.text
@@ -551,9 +588,10 @@ export function FindSchool() {
 
   return (
     <main className={`stage sch-page fs-page${id ? '' : ' is-search'}`} ref={page}>
-      <FindMap plan={plan} name={school?.name ?? ''} marks={thinking ? thought : about ? stands : marks} schoolLit={!!aya && !!lightsOf(lit).school} ring={about && lit?.startsWith('ring/') ? Number(lit.slice(5)) : null} ground={aya ? <AyaGround school={aya} lit={lit} /> : speed !== null && plan ? <Speeds plan={plan} only={speed} /> : undefined} over={aya ? (s, still) => <AyaMarks school={aya} lit={lit} s={s} narrow={narrow} still={still} onKey={find} /> : undefined} cars={(about && !aya && lit === 'cars') || (thinking && picked) ? cars?.cars : null} walks={thinking ? t.answer?.walks : undefined} trip={thinking ? t.answer?.trip?.line : null} home={thinking ? t.ask.home : null} aim={thinking ? aim : null} onAim={aimed} dim={thinking || about || !!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => thinking ? setPicked((was) => { const k = t.answer?.picks.find((p) => p.place.id === pid)?.key ?? null; return k === was ? null : k }) : about ? aya || !plan ? undefined : find(`${plan.places.find((p) => p.id === pid)!.kind}/${pid}`) : openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => about ? !aya && point(pid && plan ? `${plan.places.find((p) => p.id === pid)!.kind}/${pid}` : null) : !narrow && setHover(pid ? { place: pid } : null)}>
+      <FindMap plan={plan} name={school?.name ?? ''} marks={thinking ? thought : layered ? marks.filter((m) => m.place.kind === 'gate').map((m) => ({ ...m, small: false })) : about ? stands : marks} schoolLit={!!aya && !!lightsOf(lit).school} ring={about && lit?.startsWith('ring/') ? Number(lit.slice(5)) : null} ground={layered ? <LayersGround school={layered} on={laid} /> : aya ? <AyaGround school={aya} lit={lit} /> : speed !== null && plan ? <Speeds plan={plan} only={speed} /> : undefined} over={layered ? (s, still) => <LayersMarks school={layered} on={laid} s={s} narrow={narrow} still={still} said={said} onSay={setSaid} /> : aya ? (s, still) => <AyaMarks school={aya} lit={lit} s={s} narrow={narrow} still={still} onKey={find} /> : undefined} cars={(about && !aya && lit === 'cars') || (thinking && picked) ? cars?.cars : null} walks={thinking ? t.answer?.walks : undefined} trip={thinking ? t.answer?.trip?.line : null} home={thinking ? t.ask.home : null} aim={thinking ? aim : null} onAim={aimed} dim={thinking || !!layered || about || !!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => layered ? undefined : thinking ? setPicked((was) => { const k = t.answer?.picks.find((p) => p.place.id === pid)?.key ?? null; return k === was ? null : k }) : about ? aya || !plan ? undefined : find(`${plan.places.find((p) => p.id === pid)!.kind}/${pid}`) : openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => about ? !aya && point(pid && plan ? `${plan.places.find((p) => p.id === pid)!.kind}/${pid}` : null) : !narrow && setHover(pid ? { place: pid } : null)}>
         {aya && <AyaKey school={aya} lit={lit} />}
-        {thinking && way && way.metres > 40 && !aim && (
+        {layered && said && <p className="fs-said" role="status"><b>{said.title}</b>{said.body && ` · ${said.body}`}</p>}
+        {plan && !place && way && way.metres > 40 && !aim && (
           <button type="button" className="wk-go" onClick={() => walk(null)}>
             <svg viewBox="1100 742 44 138" aria-hidden="true" dangerouslySetInnerHTML={{ __html: child.svg }} />
             {t.ask.home ? 'ללכת מהבית שלי' : 'ללכת לבית הספר'}
@@ -562,22 +600,12 @@ export function FindSchool() {
       </FindMap>
       {walking && plan && t.answer && way && (
         <Suspense fallback={<Building />}>
-          {real?.id !== id ? <Building /> : !real.found ? <Building again={() => (setReal(null), setAgain((n) => n + 1))} /> : <WalkView plan={plan} answer={t.answer} trip={way} parking={cars} street={real.found} start={walking.at} onClose={() => history.back()} drawing={(it) => <Drawing key={it.item} item={it} />} inCatalog={inCatalog} toSheet={toSheet} />}
+          {real?.id !== id ? <Building /> : !real.found ? <Building again={() => (setReal(null), setAgain((n) => n + 1))} /> : <WalkView plan={plan} answer={t.answer} trip={way} parking={cars} street={real.found} start={walking.at} onClose={() => history.back()} drawing={(it) => <Drawing key={it.item} item={it} />} />}
         </Suspense>
       )}
       <div className="sch-side fs-side" ref={side}>
         <p className="fs-live" role="status">{status}</p>
-        <div className="fs-head">
-          <SchoolPills current={id ? (school?.known ?? 'found') : 'find'} onSchool={openKnown} />
-          <h1 className="page-title fs-title" tabIndex={-1} ref={heading}>{id ? (school?.name ?? 'בית ספר') : 'מה מתאים ליד בית הספר'}</h1>
-          {id && school && <p className="sch-grey fs-where">{[address(school), school.stage].filter(Boolean).join(' · ')}</p>}
-          {plan && !place && (
-            <p className="sch-grey fs-scope">
-              {mode === 'think' || mode === 'data' ? (known ? 'יש לבית הספר הזה גם מפת ידע.' : 'לפי הדרכים מהבתים לשער, עד 300 מ׳ מבית הספר.') : known ? (note('known-route') ?? note('known') ?? 'לבית הספר הזה יש מפת ידע מלאה, עם הדרך.') : 'לפי סוג מקום, עד 300 מ׳. לא לפי מסלול הליכה.'}
-              {known && <> <a href={`#web/${known.slug}`}>למפת הידע</a></>}
-            </p>
-          )}
-        </div>
+        <SchoolHead current={id ? (school?.known ?? 'found') : 'find'} name={id ? (school?.name ?? 'בית ספר') : 'איזה בית ספר?'} where={id && school ? [address(school), school.stage].filter(Boolean).join(' · ') : undefined} onSchool={openKnown} heading={heading} />
         <div className={`fs-body${plan && fresh === id ? ' is-new' : ''}`} ref={body}>
           {!id ? (
             schools === 'down' ? (
@@ -622,21 +650,28 @@ export function FindSchool() {
           ) : plan ? (
             <>
               {plan.school.elementary === false && <p className="sch-grey">הקטלוג נכתב לדרך של ילדים בבית ספר יסודי.</p>}
-              <div className="map-tabs ft-tabs" role="group" aria-label="איך לקרוא את הסביבה">
-                  {canThink && <button type="button" aria-pressed={mode === 'think'} onClick={() => setMode('think')}>מה כדאי לשים</button>}
-                  {known && <button type="button" aria-pressed={mode === 'data'} onClick={() => setMode('data')}>הנתונים</button>}
-                  <button type="button" aria-pressed={mode === 'around' || (mode === 'data' && !known)} onClick={() => setMode('around')}>הסביבה</button>
-                  <button type="button" aria-pressed={mode === 'all'} onClick={() => setMode('all')}>כל האפשרויות</button>
-                </div>
-              {mode === 'data' && known ? (
+              <Tabs has={['think', 'around', 'all', ...(known ? (['layers', 'data'] as const) : [])].filter((x) => x !== 'think' || canThink) as Tab[]} tab={mode === 'data' && !known ? 'around' : mode} onTab={setMode} />
+              {layered ? (
+                <>
+                  <LayerSwitches all={layersOfSchool(layered)} on={laid} set={setLaid} toggle={(k) => setLaid((was) => {
+                    const now = new Set(was)
+                    if (!now.delete(k)) now.add(k)
+                    return now
+                  })} />
+                  <button type="button" className="fs-lift" onClick={() => openLifted(layered.slug)}>
+                    <svg viewBox="-24 -14 48 32" aria-hidden="true">{TAB_SIGN.layers}</svg>
+                    שכבות מורמות
+                  </button>
+                </>
+              ) : mode === 'data' && known ? (
                 <SchoolData key={known.slug} school={known} b={board} onSchool={openKnown} />
               ) : mode === 'around' || mode === 'data' ? (
-                <Around plan={plan} parking={cars} b={board} labelOf={labelOf} fits={(p) => units.some((u) => u.kind === p.kind)} onOpen={(pid) => openPlace(pid, null)} all={allOf} onAll={() => setAllOf(true)} />
+                <Around reach={reach} setReach={setReach} plan={plan} parking={cars} b={board} labelOf={labelOf} fits={(p) => units.some((u) => u.kind === p.kind)} onOpen={(pid) => openPlace(pid, null)} all={allOf} onAll={() => setAllOf(true)} />
               ) : mode === 'think' ? (
                 <ThinkPanel id={plan.school.id} t={t} aim={aim} setAim={setAim} gateKnown={!!plan.places.find((p) => p.kind === 'gate')?.known} open={picked} setOpen={setPicked} onHover={(pid) => setHover(pid ? { place: pid } : null)} drawing={(it) => <Drawing key={it.item} item={it} />} labelOf={labelOf} inCatalog={inCatalog} toSheet={toSheet} stand={way ? walk : undefined} />
               ) : (
               <>
-              <h2 className="fs-h fs-listhead">מה אפשר להציב כאן, ואיפה</h2>
+              <h2 className="visually-hidden">מה אפשר להציב כאן, ואיפה</h2>
               {units.length ? (
                 <ul className="fs-units">
                   {units.map((u, i) => {
@@ -707,19 +742,20 @@ export function FindSchool() {
               )}
               </>
               )}
+              {/* the credit OpenStreetMap's licence (ODbL) asks for always shows; how things were worked out is one press away */}
               <div className="fs-notes">
-                {/* the plan's notes speak of the plan's places, which "הנתונים" does not show */}
-                {mode !== 'data' && plan.notes.filter((n) => !placed.includes(n.key)).map((n) => (
-                  <p key={n.key} className="sch-grey">{n.text}</p>
-                ))}
-                {plan.sources.length > 0 && (
+                <details key={mode}>
+                  <summary>על הנתונים</summary>
                   <p className="sch-grey">
-                    {plan.sources.filter((s) => !s.name.startsWith('OpenStreetMap')).map((s) => `${s.name} · `)}
-                    {/* the credit OpenStreetMap's licence (ODbL) asks for, with its link */}
-                    {plan.sources.some((s) => s.name.startsWith('OpenStreetMap')) && <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" dir="ltr" lang="en">© OpenStreetMap contributors</a> · </>}
-                    {plan.sources[0].pulled.slice(0, 10).split('-').reverse().join('.')}
+                    {mode === 'think' || mode === 'data' ? 'לפי הדרכים מהבתים לשער, עד 300 מ׳ מבית הספר.' : known ? (note('known-route') ?? note('known') ?? 'לבית הספר הזה יש מפת ידע מלאה, עם הדרך.') : 'לפי סוג מקום, עד 300 מ׳. לא לפי מסלול הליכה.'}
                   </p>
-                )}
+                  {/* the plan's notes speak of the plan's places, which "הנתונים" does not show */}
+                  {mode !== 'data' && plan.notes.filter((n) => !placed.includes(n.key)).map((n) => (
+                    <p key={n.key} className="sch-grey">{n.text}</p>
+                  ))}
+                  {plan.sources.length > 0 && <p className="sch-grey">{[...plan.sources.filter((s) => !s.name.startsWith('OpenStreetMap')).map((s) => s.name), plan.sources[0].pulled.slice(0, 10).split('-').reverse().join('.')].join(' · ')}</p>}
+                </details>
+                {plan.sources.some((s) => s.name.startsWith('OpenStreetMap')) && <a className="sch-grey" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" dir="ltr" lang="en">© OpenStreetMap contributors</a>}
               </div>
             </>
           ) : load.state === 'error' ? (

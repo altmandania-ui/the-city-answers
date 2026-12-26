@@ -43,7 +43,7 @@ export function Ask({ title, aside, children }: { title: string; aside?: ReactNo
     </section>
   )
 }
-export const Answers = ({ children }: { children: ReactNode }) => <ul className="fq-list">{children}</ul>
+export const Answers = ({ children, look = 'rows' }: { children: ReactNode; /** tiles: a drawing over its number, two in a row. rows: a line as wide as the panel. things: three in a row. names: what is kept folded */ look?: 'rows' | 'tiles' | 'things' | 'names' }) => <ul className={`fq-list is-${look}`}>{children}</ul>
 
 const Arrow = () => (
   <svg className="fq-arrow" width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
@@ -86,11 +86,11 @@ export function Fold({ b, k, name, children }: { b: Board; k: Key; name: string;
 }
 
 /** counts of the same sort, three in a row: a sign, a number, a name. One that is on the map can be pressed. */
-export type Count = { k: Key | null; sign?: ReactNode; n: string; name: string }
+export type Count = { k: Key | null; sign?: ReactNode; n: string; name: string; /** the name in full, when the panel shows one word */ full?: string }
 export function Counts({ b, list, parent = null }: { b: Board; list: Count[]; parent?: Key | null }) {
   return (
     <ul className="fq-counts">
-      {list.map(({ k, sign, n, name }) => {
+      {list.map(({ k, sign, n, name, full }) => {
         const inner = (
           <>
             <span className="fq-count"><b>{n}</b>{sign}</span>
@@ -100,9 +100,9 @@ export function Counts({ b, list, parent = null }: { b: Board; list: Count[]; pa
         return (
           <li key={name} data-fig={k ?? undefined}>
             {k ? (
-              <button type="button" aria-pressed={b.pin === k} className={b.lit === k ? 'is-lit' : undefined} onClick={(e) => b.press(k, e.currentTarget)} {...pointed(b, k, parent && b.pin && holds(b.pin, parent) ? null : parent)}>{inner}</button>
+              <button type="button" title={full} aria-pressed={b.pin === k} className={b.lit === k ? 'is-lit' : undefined} onClick={(e) => b.press(k, e.currentTarget)} {...pointed(b, k, parent && b.pin && holds(b.pin, parent) ? null : parent)}>{inner}</button>
             ) : (
-              <div>{inner}</div>
+              <div title={full}>{inner}</div>
             )}
           </li>
         )

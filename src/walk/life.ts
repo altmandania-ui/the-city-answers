@@ -1,17 +1,25 @@
 // What moves: cars that keep to their side, stop at a red light and let the child cross, buses at their real stops, people,
-// dogs, cyclists on the real cycle ways, cats where the city feeds them, birds. Nobody counted these: they are drawn, not measured.
+// cyclists on the real cycle ways, street cats, birds. Nobody counted these: they are drawn, not measured.
 import * as THREE from 'three'
 import type { P2, Street } from '../find/api'
 import type { Land } from './city'
 import type { Dressed } from './dress'
-import { LANE, PAVED, ZEBRA, even, far, nearestStreet, onLine } from './ground'
-import { overs, type Lights, type Over } from './traffic'
+import { heads, LANE, PAVED, ZEBRA, even, far, nearestStreet, onLine } from './ground'
+import { overs, type Crossing, type Lights, type Over } from './traffic'
 import { C, figure, walks } from './kit'
-import { COATS, bus, carParts, carSkins, cat, cycle, dog } from './models'
-import { placed, roll } from './stagehand'
+import { LINE } from './carlight'
+import { Traffic } from './cars'
+import { cycle } from './models'
+import { Cats } from './cats'
+import { roll } from './stagehand'
 
-type Road = { line: P2[]; half: number; lanes: 1 | 2; zebras: { s: number; id: number }[]; lights: { j: number; group: number; stop: { 1: number; '-1': number } }[]; halts: { s: number; dir: 1 | -1 }[] }
-type Car = { road: Road; s: number; dir: 1 | -1; v: number; long: number; bus: boolean; wait: number; halted: number; rest: number; go: number; at: P2; head: P2; top: number }
+type Road = { line: P2[]; half: number; lanes: 1 | 2; /** the way it is driven where there is one lane */ way: 1 | -1; zebras: { s: number; id: number }[]; lights: { j: number; group: number; stop: { 1: number; '-1': number } }[]; halts: { s: number; dir: 1 | -1 }[] }
+type Car = { road: Road; s: number; dir: 1 | -1; v: number; long: number; bus: boolean; wait: number; halted: number; rest: number; go: number; at: P2; head: P2; top: number; /** metres since it set out, for its wheels */ gone: number; brake: number; /** how far its body still is from the line it turned into, and how it still stands */ slip: P2; skew: number; turn: number }
+
+/** the shortest way from one direction to another */
+const bend1 = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+/** the same crossings, met from the other end */
+const back = (over: Over[], n: number): Over[] => over.map((o) => ({ ...o, a: n - 1 - o.b, b: n - 1 - o.a })).reverse()
 
 const OFF = new THREE.Color('#4d4844')
 const ON = { red: new THREE.Color('#FF5A4E'), amber: new THREE.Color('#FFC04A'), green: new THREE.Color('#5FE08A') }
@@ -19,11 +27,10 @@ const ON = { red: new THREE.Color('#FF5A4E'), amber: new THREE.Color('#FFC04A'),
 export class Life {
   private roads: Road[] = []
   private cars: Car[] = []
-  private parts: THREE.InstancedMesh[] = []
-  private buses: THREE.Group[] = []
-  private riders: { g: THREE.Group; f: ReturnType<typeof figure>; line: P2[]; s: number; v: number }[] = []
-  private people: { f: ReturnType<typeof figure>; line: P2[]; s: number; v: number; aside: number; dog: THREE.Object3D | null; over: Over[]; met: Over | null }[] = []
-  private cats: THREE.Object3D[] = []
+  private traffic: Traffic
+  private riders: { g: THREE.Group; f: ReturnType<typeof figure>; line: P2[]; s: number; v: number; turn: number }[] = []
+  private people: { f: ReturnType<typeof figure>; line: P2[]; s: number; go: number; v: number; aside: number; over: Over[]; met: Over | null; turn: number }[] = []
+  readonly cats: Cats
   private birds: { m: THREE.InstancedMesh; n: number }
   private group = new THREE.Group()
   private dressed: Dressed
@@ -48,7 +55,7 @@ export class Life {
       }
       const zebras = land.crossings.filter((c) => c.street === st).map((c) => ({ s: spot(c.at, 6), id: c.id, lit: c.lit })).filter((z) => z.s >= 0)
       this.roads.push({
-        line, half: st.half, lanes: st.half >= 4.4 ? 2 : 1,
+        line, half: st.half, lanes: st.half >= 4.4 ? 2 : 1, way: 1,
         zebras,
         lights: law.junctions.flatMap((o, j) => {
           const i = spot(o.at, 14)
@@ -73,39 +80,24 @@ export class Life {
     const total = this.roads.reduce((n, r) => n + r.line.length * r.lanes, 0)
     const want = Math.min(small ? 14 : 30, Math.round(total / 55))
     let k = 0
+    let buses = 0
     for (const r of this.roads) {
       const n = Math.max(r.line.length > 90 ? 1 : 0, Math.round((want * r.line.length * r.lanes) / (total || 1)))
-      const one = roll(k + 3) > 0.5 ? 1 : -1
+      const one = (r.way = roll(k + 3) > 0.5 ? 1 : -1)
       for (let i = 0; i < n; i++, k++) {
         const dir = (r.lanes === 2 ? (i % 2 ? 1 : -1) : one) as 1 | -1
-        this.cars.push({ road: r, s: ((i + roll(k)) / n) * (r.line.length - 1), dir, v: 5, long: 4.2, bus: false, wait: 0, halted: -1, rest: 0, go: 0, at: [0, 0], head: [1, 0], top: r.lanes === 2 ? 9.5 : 6.5 })
+        this.cars.push({ road: r, s: ((i + roll(k)) / n) * (r.line.length - 1), dir, v: 5, long: 4.2, bus: false, wait: 0, halted: -1, rest: 0, go: 0, at: [0, 0], head: [1, 0], top: r.lanes === 2 ? 9.5 : 6.5, gone: 0, brake: 0, slip: [0, 0], skew: 0, turn: 0 })
       }
-      if (r.halts.length && r.half > 3.6 && this.buses.length < (small ? 1 : 3)) {
-        this.cars.push({ road: r, s: roll(k + 9) * r.line.length, dir: r.halts[0].dir, v: 5, long: 11.4, bus: true, wait: 0, halted: -1, rest: 0, go: 0, at: [0, 0], head: [1, 0], top: 8 })
-        const g = new THREE.Group()
-        const b = bus()
-        g.add(new THREE.Mesh(b.body, new THREE.MeshLambertMaterial({ vertexColors: true })), ink(b.ink))
-        this.buses.push(g)
-        this.group.add(g)
+      if (r.halts.length && r.half > 3.6 && buses < (small ? 1 : 3)) {
+        this.cars.push({ road: r, s: roll(k + 9) * r.line.length, dir: r.halts[0].dir, v: 5, long: 11.4, bus: true, wait: 0, halted: -1, rest: 0, go: 0, at: [0, 0], head: [1, 0], top: 8, gone: 0, brake: 0, slip: [0, 0], skew: 0, turn: 0 })
+        buses++
       }
     }
-    const small4 = this.cars.filter((c) => !c.bus)
-    if (small4.length) {
-      const p = carParts()
-      const shade = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(2.45, 1, 0.62).translate(0, 0.012, 0)
-      const skins = carSkins()
-      for (const [g, part] of [[p.body, 'body'], [p.glass, 'glass'], [p.wheels, 'wheels'], [p.hubs, 'hubs'], [p.lights, 'lights'], [p.tails, 'tails'], [shade, null]] as const) {
-        const m = new THREE.InstancedMesh(g, !part ? new THREE.MeshBasicMaterial({ color: C.dark, transparent: true, opacity: 0.22, depthWrite: false }) : skins[part], small4.length)
-        if (part === 'body') small4.forEach((_, i) => m.setColorAt(i, COATS[Math.floor(roll(i + 131) * COATS.length)]))
-        m.frustumCulled = false
-        this.parts.push(m)
-        this.group.add(m)
-      }
-    }
+    this.traffic = new Traffic(this.group, this.cars.map((c) => c.bus))
+    this.cars.forEach((c, i) => (c.long = this.traffic.long(i)))
 
-    // ---- people on the pavements, some with a dog
+    // ---- people on the pavements
     const COLOURS = [C.adult, '#A9B5C6', '#C7A6A0', '#A8BDA9', '#CDB58F', '#B3A9BD']
-    const pup = dog()
     const ways = land.streets.filter((s) => s.line.length > 1).flatMap((s) => [1, -1].map((side) => {
       const l = even(s.line, 1)
       return l.map((p, i): P2 => {
@@ -125,16 +117,11 @@ export class Life {
       const w = ways[(i * 7) % ways.length]
       const line = i % 2 ? [...w].reverse() : w
       const f = walks(figure(COLOURS[i % COLOURS.length], 1.62 + roll(i) * 0.2, false, i))
-      let d: THREE.Object3D | null = null
-      if (i % 5 === 2) {
-        d = new THREE.Mesh(pup.body, new THREE.MeshLambertMaterial({ vertexColors: true }))
-        this.group.add(d)
-      }
       this.group.add(f.group)
       const over = overs(line, land.floor, land.crossings)
       let s = roll(i + 40) * (line.length - 3)
       if (over.some((o) => s > o.a - 1 && s < o.b)) s = 0
-      this.people.push({ f, line, s, v: 1 + roll(i + 8) * 0.5, aside: (roll(i + 5) - 0.5) * 1.1, dog: d, over, met: null })
+      this.people.push({ f, line, s, go: 1, v: 1 + roll(i + 8) * 0.5, aside: (roll(i + 5) - 0.5) * 1.1, over, met: null, turn: NaN })
     }
 
     // ---- cyclists
@@ -149,19 +136,12 @@ export class Life {
       f.wave(0.2)
       g.add(b, f.group)
       this.group.add(g)
-      this.riders.push({ g, f, line: i % 2 ? [...l].reverse() : l, s: roll(i + 60) * (l.length - 3), v: 3.6 + roll(i) })
+      this.riders.push({ g, f, line: i % 2 ? [...l].reverse() : l, s: roll(i + 60) * (l.length - 3), v: 3.6 + roll(i), turn: NaN })
     })
 
-    // ---- cats, at the feeding places of the city's list
-    const c = cat()
-    for (const p of dressed.cats.flatMap((q) => [q, q, q])) {
-      const m = new THREE.Mesh(c.body, new THREE.MeshLambertMaterial({ vertexColors: true }))
-      const a = roll(this.cats.length + p[0]) * 6.3
-      m.position.set(p[0] + Math.cos(a) * 1.1, 0, p[1] + Math.sin(a) * 1.1)
-      m.rotation.y = a + 2
-      this.cats.push(m)
-      this.group.add(m)
-    }
+    // ---- cats, on the walls and beside the bins and the cars, and where the city's list feeds them
+    this.cats = new Cats(scene, land, path, dressed.cats, small, this.group)
+    this.group.add(this.cats.group)
 
     // ---- birds
     const wing = new THREE.BufferGeometry()
@@ -193,6 +173,7 @@ export class Life {
         return Math.max(to, s)
       }
       if (s > o.a || to <= o.a) continue
+      if (c && this.shut.has(c.id)) return s
       const mid = line[Math.round((o.a + o.b) / 2)]
       if (c?.lit ? this.law.walk(c, clock).go : (c && this.claim(c.id), this.clear(mid, (o.b - o.a) / 2))) {
         if (c) this.claim(c.id)
@@ -202,12 +183,77 @@ export class Life {
     }
     return to
   }
+  /** crossings where a light of ours stands on red */
+  shut = new Set<number>()
+  /** which ways the road of a crossing is really driven, seen along the crossing's own `dir`, and in how many lanes */
+  /** what drives by just now, for the ear */
+  get passing() {
+    return this.cars.map((c) => ({ at: c.at, speed: c.v, bus: c.bus }))
+  }
+  /** who walks and who rides, for the ear: the same objects every time */
+  readonly afoot: { at: P2; child: boolean }[] = []
+  readonly wheels: P2[] = []
+  driven(c: Crossing): { ways: (1 | -1)[]; lanes: 1 | 2 } {
+    const road = this.roads.find((r) => r.zebras.some((z) => z.id === c.id))
+    if (!road) return { ways: [1, -1], lanes: 2 }
+    const at = Math.round(road.zebras.find((o) => o.id === c.id)!.s)
+    const [a, b] = [road.line[Math.max(0, at - 1)], road.line[Math.min(road.line.length - 1, at + 1)]]
+    const same = (b[0] - a[0]) * c.dir[0] + (b[1] - a[1]) * c.dir[1] > 0 ? 1 : -1
+    const ways = [...new Set(this.cars.filter((o) => o.road === road).map((o) => (o.dir * same) as 1 | -1))]
+    return { ways: ways.length ? ways : [1, -1], lanes: road.lanes }
+  }
   claim(id: number) {
     this.law.claims.set(id, 1)
   }
 
+  /** where a car is on its line, and which way it looks */
+  private stand(c: Car) {
+    const { line } = c.road
+    const L = line.length - 1
+    const at = Math.min(L - 1, Math.max(0, Math.floor(c.s)))
+    const [q0, q1] = [line[Math.max(0, at - 1)], line[Math.min(L, at + 2)]]
+    const n = far(q0, q1) || 1
+    c.head = [((q1[0] - q0[0]) / n) * c.dir, ((q1[1] - q0[1]) / n) * c.dir]
+    const f = c.s - at
+    const off = c.road.lanes === 2 ? (c.bus ? c.road.half * 0.36 : 1.5) : 0
+    c.at = [line[at][0] + (line[at + 1][0] - line[at][0]) * f - c.head[1] * off, line[at][1] + (line[at + 1][1] - line[at][1]) * f + c.head[0] * off]
+  }
+  /** nobody looks there now: behind the watcher, or too far to be made out */
+  unseen(x: number, z: number, camera: THREE.Camera) {
+    const [dx, dz] = [x - camera.position.x, z - camera.position.z]
+    const d = Math.hypot(dx, dz)
+    if (camera.position.y > 14) return d > 260
+    if (d > 115) return true
+    const e = camera.matrixWorld.elements
+    const n = Math.hypot(e[8], e[10]) || 1
+    return d > 7 && (-dx * e[8] - dz * e[10]) / (d * n) < 0.3
+  }
+  /** at the end of its street a car goes on into one that meets it there, to the side on which more of it is left */
+  private onward(c: Car): boolean {
+    const end = c.road.line[c.dir > 0 ? c.road.line.length - 1 : 0]
+    let best: { road: Road; s: number; dir: 1 | -1; left: number } | null = null
+    for (const r of this.roads) {
+      if (r === c.road || (c.bus && r.half < 3.6)) continue
+      const near = r.line.reduce((b, q, i) => (far(q, end) < b.d ? { d: far(q, end), i } : b), { d: 16, i: -1 })
+      if (near.i < 0) continue
+      const ways: (1 | -1)[] = r.lanes === 2 ? [1, -1] : [r.way]
+      for (const dir of ways) {
+        const left = dir > 0 ? r.line.length - 1 - near.i : near.i
+        const [a, b] = [r.line[near.i], r.line[Math.max(0, Math.min(r.line.length - 1, near.i + dir * 5))]]
+        // it does not turn back on itself
+        const on = ((b[0] - a[0]) * c.head[0] + (b[1] - a[1]) * c.head[1]) / (far(a, b) || 1)
+        if (left < 35 || on < -0.45) continue
+        if (this.cars.some((o) => o !== c && o.road === r && o.dir === dir && Math.abs(o.s - near.i) < (o.long + c.long) / 2 + 5)) continue
+        if (!best || left + on * 60 > best.left) best = { road: r, s: near.i, dir, left: left + on * 60 }
+      }
+    }
+    if (!best) return false
+    Object.assign(c, { road: best.road, s: best.s + best.dir * 4, dir: best.dir, halted: -1, v: Math.min(c.v, 4) })
+    return true
+  }
   /** `here` is where the child is, `on` whether the city has finished rising */
-  tick(dt: number, clock: number, here: P2, eye: THREE.Vector3, on: boolean, calm: boolean) {
+  tick(dt: number, clock: number, here: P2, camera: THREE.Camera, on: boolean, calm: boolean) {
+    const eye = camera.position
     this.group.visible = on
     if (!on) return
     const step = calm ? 0 : dt
@@ -237,8 +283,8 @@ export class Life {
 
     // ---- cars and buses
     const v3 = new THREE.Vector3()
-    let [i, b] = [0, 0]
-    for (const c of this.cars) {
+    this.traffic.begin()
+    for (const [i, c] of this.cars.entries()) {
       const { line } = c.road
       const L = line.length - 1
       const ahead = (s: number) => (s - c.s) * c.dir
@@ -253,7 +299,13 @@ export class Life {
         if (now !== 'go' && d > -1 && (now === 'stop' || brake(d) < 3.4)) stopAt(d)
       }
       // whoever is at the crossing, or on the road ahead, goes first
-      for (const z of c.road.zebras) if (law.claims.get(z.id)) {
+      for (const z of c.road.zebras) {
+        const now = law.ours.get(z.id)
+        if (!now || now === 'go') continue
+        const d = ahead(z.s) - nose - LINE - 0.3
+        if (d > -1 && (now === 'stop' ? brake(d) < 9 : brake(d) < 3.4)) stopAt(d)
+      }
+      for (const z of c.road.zebras) if (law.claims.get(z.id) && !law.ours.has(z.id)) {
         const d = ahead(z.s) - nose - 2.4
         if (d > -1 && brake(d) < 6) stopAt(d)
       }
@@ -272,38 +324,41 @@ export class Life {
         }
       }
       const want = room < 0.4 ? 0 : Math.min(c.top, Math.sqrt(2 * 2.6 * Math.max(0, room)))
+      const was = c.v
       c.v += Math.max(-7 * step, Math.min(2.4 * step, want - c.v))
+      // the red lamps behind: while it slows down, and while it waits
+      c.brake += ((c.v < was - 0.25 * step || c.v < 0.2 ? 1 : 0) - c.brake) * Math.min(1, step * 9)
+      c.gone += c.v * step
       // whoever has waited gets a clear turn, long enough to pass
       c.wait = c.v < 0.3 ? c.wait + step : 0
       c.go = Math.max(0, c.go - step)
       if (c.wait > 2.5 + ((c.road.line.length + c.dir) % 5) * 0.4) (c.wait = 0), (c.go = 4)
       c.s += c.v * step * c.dir
+      const was1 = c.at
+      const stood = c.turn
+      let moved = false
       if (c.s < 0 || c.s > L) {
-        c.s = c.dir > 0 ? 0 : L
-        c.halted = -1
+        const [from, to] = c.dir > 0 ? [0, L] : [L, 0]
+        moved = this.onward(c)
+        if (!moved) {
+          // nothing goes on from here: it waits at the corner until nobody looks, and only then comes in again at the other end
+          c.s = to
+          if (this.unseen(c.at[0], c.at[1], camera) && this.unseen(line[from][0], line[from][1], camera) && !this.cars.some((o) => o !== c && o.road === c.road && o.dir === c.dir && Math.abs(o.s - from) < 16)) (c.s = from), (c.halted = -1), (c.slip = [0, 0]), (c.skew = 0)
+          else c.v = 0
+        }
       }
-      const at = Math.min(L - 1, Math.max(0, Math.floor(c.s)))
-      const [q0, q1] = [line[Math.max(0, at - 1)], line[Math.min(L, at + 2)]]
-      const n = far(q0, q1) || 1
-      c.head = [((q1[0] - q0[0]) / n) * c.dir, ((q1[1] - q0[1]) / n) * c.dir]
-      const f = c.s - at
-      const off = c.road.lanes === 2 ? (c.bus ? c.road.half * 0.36 : 1.5) : 0
-      c.at = [line[at][0] + (line[at + 1][0] - line[at][0]) * f - c.head[1] * off, line[at][1] + (line[at + 1][1] - line[at][1]) * f + c.head[0] * off]
-      const edge = Math.min(1, Math.min(c.s, L - c.s) / 7)
-      const turn = Math.atan2(-c.head[1], c.head[0])
-      if (c.bus) {
-        const g = this.buses[b++]
-        g.position.set(c.at[0], 0.02, c.at[1])
-        g.rotation.y = turn
-        g.scale.setScalar(Math.max(0.001, edge))
-        continue
-      }
-      const size = v3.set(c.at[0], 0, c.at[1]).distanceTo(eye) < 2.6 ? 0.0001 : Math.max(0.0001, edge)
-      const m = placed(c.at[0], 0.02, c.at[1], turn, size, size * (1 + roll(i + 21) * 0.12), size * 1.78)
-      for (const part of this.parts) part.setMatrixAt(i, m)
-      i++
+      this.stand(c)
+      if (moved) (c.slip = [was1[0] - c.at[0], was1[1] - c.at[1]]), (c.skew = bend1(stood - Math.atan2(-c.head[1], c.head[0])))
+      // round a corner the body follows, metre by metre
+      const ease = Math.exp((-c.v * step) / 3.6)
+      c.slip = [c.slip[0] * ease, c.slip[1] * ease]
+      c.skew *= ease
+      c.at = [c.at[0] + c.slip[0], c.at[1] + c.slip[1]]
+      c.turn = Math.atan2(-c.head[1], c.head[0]) + c.skew
+      const away = v3.set(c.at[0], 0, c.at[1]).distanceTo(eye)
+      this.traffic.set(i, c.at[0], c.at[1], c.turn, !c.bus && away < 2.6 ? 0.0001 : 1, c.gone, c.brake, away)
     }
-    for (const part of this.parts) part.instanceMatrix.needsUpdate = true
+    this.traffic.end()
 
     law.claims.clear()
 
@@ -311,42 +366,45 @@ export class Life {
     const walk = (line: P2[], s: number, aside: number) => {
       const j = Math.min(line.length - 2, Math.floor(s))
       const [a, z] = [line[j], line[j + 1]]
-      const n = far(a, z) || 1
-      const h: P2 = [(z[0] - a[0]) / n, (z[1] - a[1]) / n]
+      const h = heads(line, s)
       return { x: a[0] + (z[0] - a[0]) * (s - j) - h[1] * aside, z: a[1] + (z[1] - a[1]) * (s - j) + h[0] * aside, h }
     }
-    for (const p of this.people) {
+    for (const [k, p] of this.people.entries()) {
       const was = p.s
-      p.s = this.cross(p.line, p.s, p.v * step, p.over, clock) % (p.line.length - 2)
+      p.s = this.cross(p.line, p.s, p.v * p.go * step, p.over, clock)
+      // at the end of the way they turn round and walk back
+      const turned = p.s >= p.line.length - 2
+      if (turned) (p.line = [...p.line].reverse()), (p.over = back(p.over, p.line.length)), (p.aside = -p.aside), (p.s = 1)
+      // nobody starts at full speed
+      p.go = p.s === was ? 0.12 : Math.min(1, p.go + step * 2.4)
       const still = p.s === was
       const o = walk(p.line, p.s, p.aside)
       const d = Math.hypot(o.x - eye.x, o.z - eye.z)
-      const size = Math.min(1, Math.max(0, (Math.min(p.s, p.line.length - 2 - p.s) - 0.3) * 4))
-      const show = d < this.far + eye.y && d > 1.5 && size > 0.05
+      const ear = (this.afoot[k] ??= { at: [0, 0], child: false })
+      ;[ear.at[0], ear.at[1]] = [o.x, o.z]
+      const show = d < this.far + eye.y && d > 1.5
       p.f.group.visible = show
-      if (p.dog) p.dog.visible = show
       if (!show) continue
       const turn = Math.atan2(o.h[0], o.h[1])
+      p.turn = Number.isNaN(p.turn) ? turn : p.turn + bend1(turn - p.turn) * Math.min(1, step * 4)
       p.f.group.position.set(o.x, 0.02, o.z)
-      p.f.group.rotation.y = turn
+      p.f.group.rotation.y = p.turn
       p.f.stride(p.s * 2.7, still ? 0 : 0.5)
-      if (p.dog) {
-        const e = walk(p.line, Math.min(p.line.length - 2.01, p.s + 0.7), p.aside + 0.55)
-        p.dog.position.set(e.x, 0.02 + Math.abs(Math.sin(p.s * 6)) * 0.02, e.z)
-        p.dog.rotation.y = turn + Math.sin(clock + p.v * 9) * 0.2
-      }
     }
-    for (const r of this.riders) {
-      r.s = (r.s + r.v * step) % (r.line.length - 2)
+    for (const [k, r] of this.riders.entries()) {
+      r.s += r.v * step
+      if (r.s >= r.line.length - 2) (r.line = [...r.line].reverse()), (r.s = 1)
       const o = walk(r.line, r.s, 0)
-      const size = Math.min(1, r.s / 3, (r.line.length - 2 - r.s) / 3)
-      r.g.visible = size > 0.05 && Math.hypot(o.x - eye.x, o.z - eye.z) > 2
+      const ear = (this.wheels[k] ??= [0, 0])
+      ;[ear[0], ear[1]] = [o.x, o.z]
+      r.g.visible = Math.hypot(o.x - eye.x, o.z - eye.z) > 2
       r.g.position.set(o.x, 0.02, o.z)
-      r.g.rotation.y = Math.atan2(-o.h[1], o.h[0])
-      r.g.scale.setScalar(Math.max(0.05, size))
+      const turn = Math.atan2(-o.h[1], o.h[0])
+      r.turn = Number.isNaN(r.turn) ? turn : r.turn + bend1(turn - r.turn) * Math.min(1, step * 2.6)
+      r.g.rotation.y = r.turn
       r.f.pose('ride', r.s * 1.6)
     }
-    this.cats.forEach((c, j) => (c.rotation.z = Math.sin(clock * 0.9 + j) * 0.03))
+    this.cats.tick(step, clock, here, eye, calm)
 
     // ---- a flock that circles over the roofs near her
     this.birds.m.visible = eye.y < 14
@@ -363,10 +421,4 @@ export class Life {
     }
     this.birds.m.instanceMatrix.needsUpdate = true
   }
-}
-const inkLine = new THREE.LineBasicMaterial({ color: C.ink, transparent: true, opacity: 0.3 })
-function ink(points: number[]) {
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-  return new THREE.LineSegments(g, inkLine)
 }

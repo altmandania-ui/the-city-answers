@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { matter, tileOf, type Matter } from './matter'
 import { Person, type Cast, type Pose } from './people'
+import { prop, type PropName } from './props'
 
 export const C = { ink: '#5B5752', dark: '#4A4541', white: '#FDFBF6', stone: '#E7E1D7', yellow: '#F7DB6E', red: '#E0858B', green: '#BFDCC6', leaf: '#9DBD9B', child: '#E0A33A', adult: '#BFB7AA', walk: '#C96A35', paper: '#FDFAEB', bronze: '#B98B52', steel: '#C9CCCB', wood: '#D9B98C', glow: '#FFE9A6' }
 const paints = new Map<string, THREE.MeshLambertMaterial>()
@@ -18,10 +19,22 @@ const inkLine = new THREE.LineBasicMaterial({ color: C.ink, transparent: true, o
 export type Tick = (t: number, near: number) => void
 export type Look = { see?: number; ink?: boolean; own?: boolean; of?: Matter; round?: number }
 type Spot = [number, number, number]
+/** something a finger can take hold of. `wall`: it slides on the upright face it was taken on; `floor`: on its own level */
+export type Hold = { on: THREE.Object3D[]; plane: 'wall' | 'floor'; start?: (at: THREE.Vector3, what: THREE.Object3D) => void; move?: (at: THREE.Vector3) => void; end?: (at: THREE.Vector3) => void }
 export type Key = { t: number; x: number; z: number; y?: number; turn?: number; do?: Pose; hit?: Spot }
 
+/** the scan goes round a pipe without a seam, in metres as well */
+export function around(g: THREE.BufferGeometry, r: number, h: number, of: Matter = 'enamel') {
+  if (Kit.simple) return g
+  const uv = g.getAttribute('uv')
+  const [u, v] = [Math.max(1, Math.round((Math.PI * 2 * r) / tileOf(of))), h / tileOf(of)]
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v)
+  g.userData.metres = true
+  return g
+}
 /** the scan lies in metres on every side of a box, whatever its size */
 export function inMetres(g: THREE.BufferGeometry, tile: number) {
+  g.userData.metres = true
   const [p, n, uv] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('uv')]
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))]
@@ -39,23 +52,47 @@ export class Kit {
   /** the real people of the walk that is being built; without it the drawn figures stay */
   static cast: Cast | null = null
   /** another child shows every installation */
+  /** where the picture is taken from: nobody stands right before it */
+  static eye: THREE.Vector3 | null = null
+  static readonly spot = new THREE.Vector3()
   static turn = 0
   group = new THREE.Group()
   ticks: Tick[] = []
   /** what happens when a hand, a foot or a finger on the screen meets it: where, in its own metres */
   onTouch: ((at: THREE.Vector3) => void)[] = []
   /** what happens when somebody just walks by: where along it */
-  onPass: ((x: number) => void)[] = []
+  onPass: ((x: number, z: number) => void)[] = []
   /** where to touch it, shown until somebody does */
   hot: Spot[] = []
   /** the light of the crossing it stands at, if there is one */
   light: { go: boolean; part: number } | null = null
   /** the one that stands at a road is told how far from the kerb there is room for it, and on which side the post is */
-  fit: ((back: number, side: number, bend: number) => void) | null = null
+  fit: ((back: number, side: number, bend: number, clear?: (x: number, z: number) => number) => void) | null = null
   sound: (n: number, kind?: 'bell' | 'drum') => void = () => {}
+  holds: Hold[] = []
+  /** from where one plays with it, and what one looks at then, in its own metres */
+  view: { eye: Spot; aim: Spot } = { eye: [0, 1.4, 2.7], aim: [0, 1, -0.5] }
+  /** a few words it has to say now: a count, an answer. Written beside it on the screen */
+  word: string | null = null
+  /** the finger is here: whoever was showing how it works steps aside */
+  alone = false
+  private actors: THREE.Object3D[] = []
+  /** a real thing, scanned: it appears when it has loaded. `size` is a scale, `ready` runs once it is there */
+  prop(name: PropName, x: number, y: number, z: number, o: { turn?: number; size?: number; ready?: (g: THREE.Group) => void } = {}) {
+    const g = new THREE.Group()
+    g.position.set(x, y, z)
+    g.rotation.y = o.turn ?? 0
+    g.scale.setScalar(o.size ?? 1)
+    void prop(name).then((m) => (g.add(m), o.ready?.(g)), () => {})
+    return this.add(g)
+  }
+  hold(on: THREE.Object3D | THREE.Object3D[], o: Omit<Hold, 'on'>) {
+    this.holds.push({ on: [on].flat(), ...o })
+  }
   private heats: { of: Float32Array; seconds: number }[] = []
   private last = 0
   private film = 0
+  private step = 0
   /** things that belong to the show: they are told its seconds */
   onFilm: ((t: number) => void)[] = []
   touch(at: THREE.Vector3) {
@@ -71,7 +108,9 @@ export class Kit {
     const dt = Math.min(0.2, Math.max(0, t - this.last))
     this.last = t
     // whoever shows how it works begins again for whoever comes
-    this.film = near > 0.1 ? this.film + dt : 0
+    this.film = near > 0.1 && !this.alone ? this.film + dt : 0
+    this.step = dt
+    for (const a of this.actors) a.visible = !this.alone && !(Kit.eye && a.getWorldPosition(Kit.spot).setY(Kit.eye.y).distanceTo(Kit.eye) < 2.4)
     for (const h of this.heats) for (let i = 0; i < h.of.length; i++) h.of[i] = Math.max(0, h.of[i] - dt / h.seconds)
     for (const f of this.onFilm) f(this.film)
     for (const f of this.ticks) f(t, near)
@@ -80,8 +119,12 @@ export class Kit {
   play(loop: number, keys: Key[], o: { colour?: string; tall?: number; bag?: boolean; kind?: number } = {}) {
     const f = walks(figure(o.colour ?? C.child, o.tall ?? 1.22, o.bag ?? true, o.kind ?? Kit.turn++))
     this.add(f.group)
+    this.actors.push(f.group)
     let was = 0
+    const spot = new THREE.Vector3(NaN, 0, 0)
+    const to = new THREE.Vector3()
     this.ticks.push((_, near) => {
+      if (this.alone) return void ((was = 0), spot.setX(NaN))
       const now = this.film % loop
       let i = 0
       while (i < keys.length - 1 && keys[i + 1].t <= now) i++
@@ -92,9 +135,13 @@ export class Kit {
       const way = Math.hypot(dx, dz)
       const hop = a.do === 'hop' && way > 0.05
       const y = (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k + (hop ? Math.sin(k * Math.PI) * 0.26 : 0)
-      f.group.position.set(a.x + dx * k, 0.04 + y, a.z + dz * k)
+      // nobody starts, stops or turns a corner in an instant
+      to.set(a.x + dx * k, 0.04 + y, a.z + dz * k)
+      if (Number.isNaN(spot.x) || near <= 0.1 || spot.distanceTo(to) > 2.5) spot.copy(to)
+      spot.lerp(to, 1 - Math.exp(-9 * this.step))
+      f.group.position.set(spot.x, hop ? to.y : spot.y, spot.z)
       const turn = way > 0.05 ? Math.atan2(dx, dz) : (a.turn ?? Math.PI)
-      f.group.rotation.y += Math.atan2(Math.sin(turn - f.group.rotation.y), Math.cos(turn - f.group.rotation.y)) * (near > 0.1 ? 0.18 : 1)
+      f.group.rotation.y += Math.atan2(Math.sin(turn - f.group.rotation.y), Math.cos(turn - f.group.rotation.y)) * (near > 0.1 ? 1 - Math.exp(-8 * this.step) : 1)
       // the hand goes to the very place it is about to meet
       const meet = near > 0.1 ? keys.find((h) => h.hit && h.hit[1] > 0.45 && h.do !== 'hop' && now > h.t - 0.45 && now < h.t + 0.4) : undefined
       f.toward(meet ? f.group.worldToLocal(this.group.localToWorld(new THREE.Vector3(...meet.hit!))) : null)
@@ -109,7 +156,10 @@ export class Kit {
     return o
   }
   solid(g: THREE.BufferGeometry, colour: string, at: Spot, { see = 1, ink = true, own = false, of }: Look = {}, lines?: THREE.BufferGeometry) {
+    // the small things of the street stay paper and ink; an installation is made of something
+    if (!Kit.simple) (of ??= see < 1 ? 'glass' : 'enamel'), (ink = false)
     const m0 = of ? matter(of, colour, see) : paint(colour, see)
+    if (of && g.getAttribute('uv') && !g.userData.metres) inMetres(g, tileOf(of))
     const m = new THREE.Mesh(g, own ? m0.clone() : m0)
     m.position.set(...at)
     m.castShadow = see === 1
@@ -127,12 +177,12 @@ export class Kit {
     return this.solid(g, colour, [x, y + h / 2, z], { ...o, ink: (o.ink ?? true) && r < 0.05 }, plain)
   }
   tube(r: number, h: number, colour: string, x: number, y: number, z: number, o: Look & { top?: number; sides?: number } = {}) {
-    return this.solid(new THREE.CylinderGeometry(o.top ?? r, r, h, Kit.simple ? Math.min(o.sides ?? 12, 12) : (o.sides ?? 24)), colour, [x, y + h / 2, z], o)
+    return this.solid(around(new THREE.CylinderGeometry(o.top ?? r, r, h, Kit.simple ? Math.min(o.sides ?? 12, 12) : (o.sides ?? 36)), r, h, o.of), colour, [x, y + h / 2, z], o)
   }
   /** a rod between two points */
   rod(r: number, a: Spot, b: Spot, colour: string, o: Look = {}) {
     const [p, q] = [new THREE.Vector3(...a), new THREE.Vector3(...b)]
-    const m = this.solid(new THREE.CylinderGeometry(r, r, p.distanceTo(q), Kit.simple ? 5 : 10), colour, [0, 0, 0], { ink: false, ...o })
+    const m = this.solid(around(new THREE.CylinderGeometry(r, r, p.distanceTo(q), Kit.simple ? 5 : 16), r, p.distanceTo(q), o.of), colour, [0, 0, 0], { ink: false, ...o })
     m.position.copy(p).lerp(q, 0.5)
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.sub(p).normalize())
     return m
@@ -175,6 +225,7 @@ export class Kit {
     f.group.rotation.y = turn
     f.wave(0.25)
     this.ticks.push((t) => f.nod(t + x))
+    this.actors.push(f.group)
     return this.add(f.group)
   }
   adult(x: number, z: number, turn = 0) {
@@ -182,6 +233,7 @@ export class Kit {
     f.group.position.set(x, 0, z)
     f.group.rotation.y = turn
     this.ticks.push((t) => f.nod(t * 0.7 + x))
+    this.actors.push(f.group)
     return this.add(f.group)
   }
 }

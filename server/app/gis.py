@@ -54,7 +54,7 @@ FIELDS: dict[int, tuple[str, ...]] = {
     NESTS: ("n_hood",),
     SHELTERS: ("t_sug",),  # the layer also holds the keepers' names and phones
     PHONES: ("address",),
-    NUMBERS: ("ms_bayit",),
+    NUMBERS: ("ms_bayit", "t_rechov"),
     BIKEWAYS: ("width", "direction", "bitzua", "miflas"),
     PLOTS: ("t_yeud_rashi", "t_yeud_karka"),
     CANOPIES: ("Shape_Area",),  # the layer holds shapes only; the area is asked for so the city can do the filtering

@@ -1,9 +1,10 @@
 // Real-looking people: the open Rocketbox library of Microsoft (MIT), made light for the web, with its recorded walks.
 // Every body stands in for one drawn figure: the drawn one is there until the real one has loaded.
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { schoolbag } from './bag'
+import { matter } from './matter'
 import { SUN } from './sky'
+import { cap, dressOf, study, worn } from './wardrobe'
 
 export type Pose = 'idle' | 'walk' | 'hop' | 'reach' | 'high' | 'low' | 'sit' | 'wave' | 'drum' | 'ride'
 type V3 = [number, number, number]
@@ -67,14 +68,20 @@ const loadMoves = () =>
 // ---- who there is
 type Who = { body: string; coat: string; cut?: boolean }
 const HER: Who = { body: 'girl-a', coat: 'girl-a-2' }
-const KIDS: Who[] = [{ body: 'boy-a', coat: 'boy-a' }, { body: 'girl-b', coat: 'girl-b' }, { body: 'boy-b', coat: 'boy-b' }, { body: 'girl-a', coat: 'girl-a' }, { body: 'boy-a', coat: 'boy-a-2' }, { body: 'boy-b', coat: 'boy-b-2' }]
+const KIDS: Who[] = ['boy-a boy-a', 'girl-b girl-b', 'boy-b boy-b', 'boy-a boy-a-2', 'girl-a girl-a', 'boy-b boy-b-2', 'girl-a girl-a-2'].map((n) => ({ body: n.split(' ')[0], coat: n.split(' ')[1] }))
 const GROWN: Who[] = ['woman-a', 'man-a', 'woman-c', 'man-d', 'woman-b', 'man-c', 'man-b'].map((n) => ({ body: n, coat: n, cut: n !== 'man-d' }))
-const BAGS = ['#C9503F', '#3E6F8E', '#E2B33C', '#5C8A64', '#7A5C94']
+const BAGS = ['#C9503F', '#3E6F8E', '#E2B33C', '#5C8A64', '#7A5C94', '#2D3036', '#D77FA0', '#3C9C96']
 
 /** the people of one walk: what they share, and who of them is seen */
 export class Cast {
-  private coats = new Map<string, THREE.MeshStandardMaterial>()
-  private bags = new Map<string, THREE.MeshStandardMaterial>()
+  private coats = new Map<string, Promise<THREE.MeshStandardMaterial>>()
+  private known = new Map<string, ReturnType<typeof study>>()
+  private own: THREE.Material[] = []
+  private hats: THREE.BufferGeometry[] = []
+  /** how many already came */
+  private came = 0
+  private bags = new Map<Body, Map<string, THREE.BufferGeometry>>()
+  private cloth: THREE.MeshStandardMaterial | null = null
   private all = new Set<Person>()
   private gone = false
   /** the sun's shadow of somebody who moves: the body itself, laid flat on the ground, and only where the sun reaches */
@@ -96,17 +103,31 @@ export class Cast {
   coat(who: Who) {
     let m = this.coats.get(who.coat)
     if (m) return m
-    const map = new THREE.TextureLoader().load(url(`${who.coat}.webp`))
-    map.colorSpace = THREE.SRGBColorSpace
-    map.flipY = false
-    map.anisotropy = 4
-    this.coats.set(who.coat, (m = new THREE.MeshStandardMaterial({ map, roughness: 0.82, metalness: 0, alphaTest: who.cut ? 0.4 : 0 })))
+    this.coats.set(who.coat, (m = new THREE.TextureLoader().loadAsync(url(`${who.coat}.webp`)).then((map) => {
+      map.colorSpace = THREE.SRGBColorSpace
+      map.flipY = false
+      map.anisotropy = 4
+      return new THREE.MeshStandardMaterial({ map, roughness: 0.82, metalness: 0, alphaTest: who.cut ? 0.4 : 0 })
+    })))
     return m
   }
-  bag(colour: string) {
-    let m = this.bags.get(colour)
-    if (!m) this.bags.set(colour, (m = new THREE.MeshStandardMaterial({ vertexColors: true, color: colour, roughness: 0.75 })))
-    return m
+  /** sewn once for every body and colour */
+  bag(body: Body, colour: string) {
+    const mine = this.bags.get(body) ?? this.bags.set(body, new Map()).get(body)!
+    let g = mine.get(colour)
+    if (!g) mine.set(colour, (g = schoolbag(body, colour, SPINE2, new Set([ARM_L, FORE_L, HAND_L, ARM_R, FORE_R, HAND_R]))))
+    return g
+  }
+  /** canvas: every colour of the bag is in its corners */
+  canvas() {
+    if (!this.cloth) {
+      this.cloth = matter('cloth', '#ffffff').clone()
+      this.cloth.vertexColors = true
+      this.cloth.emissiveIntensity = 0
+      this.cloth.normalScale.setScalar(0.45)
+      this.cloth.side = THREE.DoubleSide
+    }
+    return this.cloth
   }
   get shadow() {
     return this.shade
@@ -114,10 +135,20 @@ export class Cast {
   /** a real body for a drawn figure */
   async bring(p: Person, child: boolean, kind: number, bag: boolean) {
     const who = !child ? GROWN[Math.abs(kind) % GROWN.length] : kind < 0 ? HER : KIDS[kind % KIDS.length]
+    const n = kind < 0 && child ? -1 : this.came++
     try {
-      const [body, clips] = await Promise.all([bodies.get(who.body) ?? bodies.set(who.body, bodyOf(who.body)).get(who.body)!, loadMoves()])
+      const [coat, body, clips] = await Promise.all([this.coat(who), bodies.get(who.body) ?? bodies.set(who.body, bodyOf(who.body)).get(who.body)!, loadMoves()])
       if (this.gone) return
-      p.wear(this, body, clips, this.coat(who), bag ? this.bag(BAGS[(kind < 0 ? 0 : kind + 1) % BAGS.length]) : null, !child && who.body.startsWith('man') ? 'walkM' : 'walkF')
+      // she keeps her own clothes: by them one knows her
+      const dress = n < 0 ? null : dressOf(n, child)
+      let cloth: THREE.Material = coat
+      if (dress) {
+        if (!this.known.has(who.coat)) this.known.set(who.coat, study(coat.map!.image as HTMLImageElement, who.coat))
+        this.own.push((cloth = worn(coat, who.coat, dress, this.known.get(who.coat)!, n)))
+      }
+      const hat = dress?.hat && who.body !== 'girl-b' ? cap(body.near, HEAD, dress.hat, n % 3 === 0) : null
+      if (hat) this.hats.push(hat)
+      p.wear(this, body, clips, cloth, bag ? this.bag(body, BAGS[(n < 0 ? 0 : n * 3 + 1) % BAGS.length]) : null, !child && who.body.startsWith('man') ? 'walkM' : 'walkF', hat, dress?.wide ?? 1)
       this.all.add(p)
     } catch {
       bodies.delete(who.body) // the drawn one stays; the next walk tries again
@@ -130,34 +161,18 @@ export class Cast {
   dispose() {
     this.gone = true
     for (const p of this.all) p.skeleton?.dispose()
-    for (const m of this.coats.values()) m.map?.dispose(), m.dispose()
-    for (const m of this.bags.values()) m.dispose()
+    for (const m of this.coats.values()) void m.then((o) => (o.map?.dispose(), o.dispose()), () => {})
+    for (const m of this.own) m.dispose()
+    for (const g of this.hats) g.dispose()
+    for (const m of this.bags.values()) for (const g of m.values()) g.dispose()
+    this.cloth?.dispose()
     this.shade.dispose()
     this.all.clear()
   }
 }
 
-const tint = (g: THREE.BufferGeometry, v: number) => {
-  const o = g.index ? g.toNonIndexed() : g
-  o.setAttribute('color', new THREE.BufferAttribute(new Float32Array(o.getAttribute('position').count * 3).fill(v), 3))
-  o.deleteAttribute('uv')
-  return o
-}
-let pack: THREE.BufferGeometry | null = null
-/** a schoolbag, on the back of a child 1.43 m tall: x across, y up, z forward, from the middle of the back */
-const schoolbag = () =>
-  (pack ??= mergeGeometries([
-    tint(new RoundedBoxGeometry(0.27, 0.36, 0.13, 4, 0.05).translate(0, -0.03, -0.075), 1),
-    tint(new RoundedBoxGeometry(0.22, 0.17, 0.06, 3, 0.025).translate(0, -0.1, -0.155), 0.82),
-    tint(new THREE.BoxGeometry(0.19, 0.008, 0.004).translate(0, -0.045, -0.186), 0.35),
-    tint(new THREE.TorusGeometry(0.035, 0.007, 6, 14, Math.PI).translate(0, 0.15, -0.06), 0.45),
-    ...[-1, 1].flatMap((k) => [
-      tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.085, 0.13, -0.03], [0.095, 0.185, 0.04], [0.1, 0.13, 0.145], [0.115, 0, 0.155], [0.135, -0.1, 0.09], [0.12, -0.15, -0.02]].map(([x, y, z]) => new THREE.Vector3(x * k, y, z))), 22, 0.013, 6), 0.6),
-    ]),
-  ]))
-
 const X = new THREE.Vector3(1, 0, 0)
-const [v1, v2, v3, q1, q2, m1] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Matrix4()]
+const [v1, v2, v3, q1, q2] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion()]
 
 export class Person {
   readonly group: THREE.Group
@@ -169,7 +184,9 @@ export class Person {
   private near: THREE.SkinnedMesh | null = null
   private far: THREE.SkinnedMesh | null = null
   private flat: THREE.SkinnedMesh | null = null
-  private bag: THREE.Mesh | null = null
+  private bag: THREE.SkinnedMesh | null = null
+  /** and its shadow */
+  private pall: THREE.SkinnedMesh | null = null
   /** where every bone looks now, in the body's own space */
   private now = Array.from({ length: N }, () => new THREE.Quaternion())
   private want = Array.from({ length: N }, () => new THREE.Quaternion())
@@ -188,7 +205,7 @@ export class Person {
   get real() {
     return !!this.body
   }
-  wear(cast: Cast, body: Body, clips: Record<ClipName, Clip>, coat: THREE.Material, bag: THREE.Material | null, gait: 'walkF' | 'walkM') {
+  wear(cast: Cast, body: Body, clips: Record<ClipName, Clip>, coat: THREE.Material, bag: THREE.BufferGeometry | null, gait: 'walkF' | 'walkM', hat: THREE.BufferGeometry | null = null, wide = 1) {
     this.body = body
     this.clips = clips
     this.gait = gait
@@ -213,15 +230,22 @@ export class Person {
     this.flat.renderOrder = 2
     this.far.visible = false
     if (bag) {
-      this.bag = new THREE.Mesh(schoolbag(), bag)
-      // behind the back, held by the bone between the shoulders
-      const [top, k] = [body.restP[SPINE2], body.tall / 1.43]
-      m1.compose(v1.set(0, top.y + 0.02 * k, top.z - 0.075 * k), q1.identity(), v2.setScalar(k)).premultiply(body.undo[SPINE2])
-      m1.decompose(this.bag.position, this.bag.quaternion, this.bag.scale)
-      this.bag.raycast = () => {}
-      bones[SPINE2].add(this.bag)
+      this.bag = mesh(bag, cast.canvas())
+      this.bag.receiveShadow = true
+      this.pall = mesh(bag, cast.shadow)
+      this.pall.receiveShadow = true
+      this.pall.boundingSphere!.radius *= 1.8
+      this.pall.renderOrder = 2
     }
-    this.model.scale.setScalar(UNIT / body.tall)
+    if (hat) {
+      // it goes with the head
+      const o = new THREE.Mesh(hat, cast.canvas())
+      o.receiveShadow = true
+      o.raycast = () => {}
+      o.applyMatrix4(body.undo[HEAD])
+      bones[HEAD].add(o)
+    }
+    this.model.scale.set(wide, 1, wide).multiplyScalar(UNIT / body.tall)
     this.group.add(this.model)
     this.sample('idle', 0)
     this.now.forEach((q, i) => q.copy(this.want[i]))
@@ -237,7 +261,7 @@ export class Person {
     this.near.visible = d < (small ? 9 : 17)
     this.far!.visible = !this.near.visible && !this.hidden
     this.flat!.visible = d < (small ? 26 : 55)
-    if (this.bag) this.bag.visible = d < 60
+    if (this.bag) (this.bag.visible = d < 60), (this.pall!.visible = this.flat!.visible)
   }
 
   private get stand() {

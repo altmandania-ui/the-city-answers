@@ -1,10 +1,11 @@
-// The ordinary things of a Tel Aviv street, in the same paper and ink. Each stands on y = 0 and faces the road, at +z.
+// The ordinary things of a Tel Aviv street, as they are there: iron, zinc, plastic and wood. Each stands on y = 0 and faces the
+// road, at +z.
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { C, Kit, bake } from './kit'
 import { roomLight } from './matter'
 
-const [IRON, GREY] = ['#7C7B78', '#B8B9B7']
 const make = (f: (k: Kit) => void) => () => {
   Kit.simple = true
   const k = new Kit()
@@ -12,388 +13,517 @@ const make = (f: (k: Kit) => void) => () => {
   Kit.simple = false
   return bake(k)
 }
-const wheel = (k: Kit, x: number, r: number, thick = 0.022) => {
-  k.ring(r, thick, C.dark, x, r, 0)
-  k.ball(0.028, GREY, x, r, 0)
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI
-    k.rod(0.004, [x - Math.cos(a) * r, r - Math.sin(a) * r, 0], [x + Math.cos(a) * r, r + Math.sin(a) * r, 0], GREY)
+type V3 = [number, number, number]
+/** What a thing is made of: how rough it is and how much of a metal. The colour is given with it. */
+const LACQUER: [number, number] = [0.42, 0.05]
+const STEEL: [number, number] = [0.36, 0.75]
+const ZINC: [number, number] = [0.58, 0.5]
+const PLASTIC: [number, number] = [0.52, 0]
+const STONE: [number, number] = [0.95, 0]
+const WOOD: [number, number] = [0.78, 0]
+const GLASS: [number, number] = [0.06, 0.15]
+const [IRON, GREY, NIGHT, TEAK, CONCRETE, RUBBER] = ['#6A6D6E', '#A3A7A8', '#2B2F31', '#8A5E3A', '#BEB9AE', '#1F2022']
+
+/** a thing built up of simple parts, all of them one piece in the end: its colours and its shine are written into its points */
+class Form {
+  private parts: THREE.BufferGeometry[] = []
+  private c = new THREE.Color()
+  /** the parts that follow are set down turned and moved by this */
+  at: THREE.Matrix4 | null = null
+  put(g: THREE.BufferGeometry, colour: string, of: [number, number]) {
+    const h = g.index ? g.toNonIndexed() : g
+    for (const k of Object.keys(h.attributes)) if (k !== 'position' && k !== 'normal') h.deleteAttribute(k)
+    const n = h.getAttribute('position').count
+    this.c.set(colour)
+    h.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [this.c.r, this.c.g, this.c.b]).flat(), 3))
+    h.setAttribute('shine', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => of).flat(), 2))
+    if (this.at) h.applyMatrix4(this.at)
+    this.parts.push(h)
+    return this
+  }
+  /** `y` is its foot */
+  box(w: number, h: number, d: number, x: number, y: number, z: number, colour: string, of = LACQUER, round = 0, tilt = 0) {
+    const g = round ? new RoundedBoxGeometry(w, h, d, 1, round) : new THREE.BoxGeometry(w, h, d)
+    if (tilt) g.rotateX(tilt)
+    return this.put(g.translate(x, y + h / 2, z), colour, of)
+  }
+  tube(r: number, h: number, x: number, y: number, z: number, colour: string, of = LACQUER, { top = r, sides = 10, open = false } = {}) {
+    return this.put(new THREE.CylinderGeometry(top, r, h, sides, 1, open).translate(x, y + h / 2, z), colour, of)
+  }
+  rod(r: number, a: V3, b: V3, colour: string, of = LACQUER, sides = 6) {
+    const [p, q] = [new THREE.Vector3(...a), new THREE.Vector3(...b)]
+    const long = p.distanceTo(q)
+    const g = new THREE.CylinderGeometry(r, r, long, sides, 1, r < 0.02)
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize())).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2)
+    return this.put(g, colour, of)
+  }
+  /** a pipe bent through its points */
+  pipe(r: number, points: V3[], colour: string, of = LACQUER, sides = 6, steps = 0) {
+    const c = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal')
+    return this.put(new THREE.TubeGeometry(c, steps || points.length * 3, r, sides), colour, of)
+  }
+  /** turned on a wheel: radius and height, from the foot up */
+  turned(points: [number, number][], x: number, z: number, colour: string, of = LACQUER, sides = 14) {
+    return this.put(new THREE.LatheGeometry(points.map((p) => new THREE.Vector2(...p)), sides).translate(x, 0, z), colour, of)
+  }
+  ball(r: number, x: number, y: number, z: number, colour: string, of = LACQUER, flat = 1) {
+    return this.put(new THREE.SphereGeometry(r, 12, 8).scale(1, flat, 1).translate(x, y, z), colour, of)
+  }
+  /** an outline seen from the side (z to the right, y up), as thick as `w` along x */
+  slab(outline: [number, number][], w: number, x: number, colour: string, of = LACQUER, bevel = 0) {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(outline.map((p) => new THREE.Vector2(p[0], p[1]))), { depth: w - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 })
+    return this.put(g.rotateY(-Math.PI / 2).translate(x + w / 2 - bevel, 0, 0), colour, of)
+  }
+  /** a wheel that rolls along z */
+  wheel(r: number, wide: number, x: number, z: number, spokes = 0, rim = '#A9ADAE') {
+    if (spokes) {
+      this.put(new THREE.TorusGeometry(r - wide / 2, wide / 2, 5, 22).rotateY(Math.PI / 2).translate(x, r, z), RUBBER, PLASTIC)
+      this.put(new THREE.TorusGeometry(r - wide * 1.25, wide * 0.3, 4, 22).rotateY(Math.PI / 2).translate(x, r, z), rim, STEEL)
+      for (let i = 0; i < spokes; i++) this.put(new THREE.BoxGeometry(0.004, (r - wide) * 2, 0.004).rotateX((i / spokes) * Math.PI).translate(x, r, z), rim, STEEL)
+      return this.put(new THREE.CylinderGeometry(0.025, 0.025, 0.09, 8).rotateZ(Math.PI / 2).translate(x, r, z), rim, STEEL)
+    }
+    this.put(new THREE.CylinderGeometry(r, r, wide, 20).rotateZ(Math.PI / 2).translate(x, r, z), RUBBER, PLASTIC)
+    return this.put(new THREE.CylinderGeometry(r * 0.58, r * 0.58, wide + 0.012, 14).rotateZ(Math.PI / 2).translate(x, r, z), rim, STEEL)
+  }
+  done() {
+    return mergeGeometries(this.parts)
   }
 }
-const bicycle = (k: Kit, colour: string) => {
-  wheel(k, -0.52, 0.32)
-  wheel(k, 0.52, 0.32)
-  const r = 0.02
-  k.rod(r, [-0.52, 0.32, 0], [-0.18, 0.62, 0], colour)
-  k.rod(r, [-0.52, 0.32, 0], [-0.08, 0.3, 0], colour)
-  k.rod(r, [-0.2, 0.7, 0], [-0.08, 0.3, 0], colour)
-  k.rod(r, [-0.08, 0.3, 0], [0.38, 0.66, 0], colour)
-  k.rod(r, [-0.18, 0.62, 0], [0.38, 0.72, 0], colour)
-  k.rod(r, [0.36, 0.86, 0], [0.52, 0.32, 0], colour)
-  k.rod(0.014, [0.36, 0.9, -0.24], [0.36, 0.9, 0.24], C.dark)
-  k.box(0.24, 0.05, 0.12, C.dark, -0.21, 0.72, 0, { ink: false })
+const form = (f: (k: Form) => void) => {
+  let g: THREE.BufferGeometry | null = null
+  return () => {
+    if (!g) {
+      const k = new Form()
+      f(k)
+      g = k.done()
+    }
+    return g
+  }
 }
-const lamp = (tall: number, arms: number) => make((k) => {
-  k.tube(0.1, 0.5, GREY, 0, 0, 0, { top: 0.075, sides: 10 })
-  k.tube(0.06, tall - 0.4, GREY, 0, 0.45, 0, { top: 0.042, sides: 10, ink: false })
+/** the skin of all of them: the points say how rough and how much of a metal each part is */
+export function thingSkin(side: THREE.Side = THREE.DoubleSide) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, side, envMap: roomLight(), envMapIntensity: 0.75, roughness: 1, metalness: 1 })
+  /** after rising() has laid its own hand on the material */
+  const shine = () => {
+    const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()]
+    m.onBeforeCompile = (s, three) => {
+      before.call(m, s, three)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 shine;\nvarying vec2 vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;')
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vShine;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vShine.x;')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vShine.y;')
+    }
+    m.customProgramCacheKey = () => `shine ${key}`
+  }
+  return { m, shine }
+}
+
+/** the frame of a bicycle that runs along z, its nose at +z */
+const bicycle = (k: Form, colour: string, spokes = 5, basket = false) => {
+  for (const z of [-0.52, 0.52]) k.wheel(0.34, 0.034, 0, z, spokes)
+  const [seat, crank, head, low]: V3[] = [[0, 0.74, -0.24], [0, 0.3, -0.07], [0, 0.78, 0.36], [0, 0.62, 0.41]]
+  for (const [a, b, r] of [[seat, crank, 0.017], [crank, low, 0.02], [seat, head, 0.016]] as [V3, V3, number][]) k.rod(r, a, b, colour, LACQUER, 7)
+  for (const x of [-0.045, 0.045]) k.rod(0.009, [x, 0.34, -0.52], [x * 0.4, 0.3, -0.07], colour, LACQUER, 5).rod(0.008, [x, 0.34, -0.52], [x * 0.3, 0.7, -0.23], colour, LACQUER, 5).rod(0.012, [x, 0.34, 0.52], [x * 0.9, 0.64, 0.42], colour, LACQUER, 5)
+  k.rod(0.018, low, [0, 0.96, 0.32], colour, LACQUER, 7)
+  k.pipe(0.012, [[-0.29, 0.98, 0.16], [-0.24, 1, 0.24], [0, 0.97, 0.32], [0.24, 1, 0.24], [0.29, 0.98, 0.16]], NIGHT, LACQUER, 5, 8)
+  k.rod(0.013, [0, 0.72, -0.23], [0, 0.87, -0.28], '#B5B8B8', STEEL)
+  k.box(0.14, 0.05, 0.25, 0, 0.87, -0.29, NIGHT, PLASTIC, 0.022)
+  k.put(new THREE.CylinderGeometry(0.09, 0.09, 0.012, 14).rotateZ(Math.PI / 2).translate(0.05, 0.3, -0.07), IRON, STEEL)
+  k.rod(0.01, [0.07, 0.3, -0.07], [0.07, 0.16, -0.02], IRON, STEEL).rod(0.01, [-0.05, 0.3, -0.07], [-0.05, 0.44, -0.12], IRON, STEEL)
+  k.box(0.09, 0.02, 0.06, 0.11, 0.15, -0.02, NIGHT, PLASTIC).box(0.09, 0.02, 0.06, -0.09, 0.44, -0.12, NIGHT, PLASTIC)
+  if (basket) k.box(0.34, 0.012, 0.25, 0, 0.8, 0.56, NIGHT).box(0.34, 0.2, 0.012, 0, 0.8, 0.68, NIGHT).box(0.34, 0.2, 0.012, 0, 0.8, 0.44, NIGHT).box(0.012, 0.2, 0.25, 0.17, 0.8, 0.56, NIGHT).box(0.012, 0.2, 0.25, -0.17, 0.8, 0.56, NIGHT)
+}
+/** the city's lamp post: a grey tapering mast on a foot, and flat heads that look down */
+const lamp = (tall: number, arms: number) => form((k) => {
+  k.tube(0.16, 0.03, 0, 0, 0, IRON, ZINC, { sides: 8 })
+  k.tube(0.092, 1.15, 0, 0.03, 0, GREY, ZINC, { top: 0.088, sides: 10 })
+  k.tube(0.09, 0.05, 0, 1.18, 0, IRON, ZINC, { top: 0.066, sides: 10 })
+  k.tube(0.064, tall - 1.2, 0, 1.22, 0, GREY, ZINC, { top: 0.04, sides: 8 })
+  k.box(0.1, 0.42, 0.012, 0, 0.5, 0.088, '#8E9293', ZINC)
   for (let i = 0; i < arms; i++) {
     const s = i ? -1 : 1
-    k.rod(0.03, [0, tall - 0.05, 0], [0, tall + 0.18, s * 0.95], GREY)
-    k.box(0.2, 0.07, 0.6, C.dark, 0, tall + 0.15, s * 1.15)
-    k.box(0.14, 0.02, 0.46, C.glow, 0, tall + 0.13, s * 1.15, { ink: false })
+    k.pipe(0.03, [[0, tall - 0.35, 0], [0, tall + 0.05, s * 0.16], [0, tall + 0.2, s * 0.62], [0, tall + 0.24, s * 1]], GREY, ZINC, 6, 7)
+    k.slab(([[0.86, 0.17], [1.62, 0.21], [1.62, 0.255], [1.2, 0.3], [0.86, 0.29]] as [number, number][]).map(([z, y]) => [z * s, y + tall]), 0.27, 0, '#7C8182', LACQUER)
+    k.box(0.2, 0.012, 0.46, 0, tall + 0.176, s * 1.3, C.glow, PLASTIC, 0, -0.053 * s)
   }
 })
+/** a wheeled bin of the city: a green box that widens upwards, under a lid */
+const bin = (k: Form, w: number, h: number, d: number, x: number, colour: string, lid: string) => {
+  k.slab([[-d * 0.4, 0.09], [d * 0.36, 0.09], [d * 0.5, h], [-d * 0.5, h]], w, x, colour, PLASTIC, 0.03)
+  k.box(w + 0.05, 0.05, d + 0.07, x, h - 0.05, 0, colour, PLASTIC, 0.02)
+  k.slab([[-d * 0.52, h], [d * 0.56, h], [d * 0.52, h + 0.05], [d * 0.1, h + 0.12], [-d * 0.46, h + 0.1]], w + 0.04, x, lid, PLASTIC, 0.015)
+  for (const m of [-1, 1]) k.put(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12).rotateZ(Math.PI / 2).translate(x + (m * (w - 0.1)) / 2, 0.1, -d * 0.36), RUBBER, PLASTIC)
+}
+/** a big round-cornered container on the pavement, with openings of its own kind at the front */
+const container = (colour: string, kind: 'holes' | 'slot' | 'drawer') => form((k) => {
+  k.box(1.3, 0.1, 1.05, 0, 0.02, 0, '#4B4E4F', ZINC)
+  k.box(1.36, 1.32, 1.1, 0, 0.1, 0, colour, PLASTIC, 0.11)
+  k.box(1.4, 0.05, 1.14, 0, 1.0, 0, colour, PLASTIC, 0.02)
+  k.slab([[-0.5, 1.4], [0.5, 1.4], [0.36, 1.62], [-0.36, 1.62]], 1.24, 0, colour, PLASTIC, 0.04)
+  for (const x of [-0.45, 0, 0.45]) k.box(0.05, 0.78, 0.02, x, 0.18, 0.55, colour, PLASTIC)
+  for (const m of [-0.3, 0.3]) k.pipe(0.018, [[m - 0.1, 1.6, 0], [m - 0.08, 1.74, 0], [m + 0.08, 1.74, 0], [m + 0.1, 1.6, 0]], IRON, STEEL, 5, 6)
+  if (kind === 'holes') for (const m of [-0.33, 0.33]) k.put(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 16).rotateX(Math.PI / 2).translate(m, 1.2, 0.555), '#141516', PLASTIC), k.put(new THREE.TorusGeometry(0.14, 0.022, 5, 18).translate(m, 1.2, 0.58), '#2C2F30', PLASTIC)
+  else if (kind === 'slot') k.box(0.9, 0.2, 0.05, 0, 1.12, 0.54, '#141516', PLASTIC).box(1, 0.04, 0.12, 0, 1.33, 0.58, colour, PLASTIC)
+  else k.box(0.8, 0.4, 0.12, 0, 1.02, 0.55, '#8F9495', ZINC, 0.03).box(0.4, 0.03, 0.05, 0, 1.12, 0.63, '#3A3D3E', LACQUER)
+  k.box(0.56, 0.36, 0.008, 0, 0.5, 0.566, '#E9E7DF', PLASTIC)
+})
+const moped = (coat: string, box: string | null) => form((k) => {
+  for (const z of [-0.62, 0.66]) k.wheel(0.235, 0.1, 0, z, 0, '#8D9293')
+  k.slab([[-0.86, 0.5], [-0.78, 0.72], [-0.3, 0.78], [-0.02, 0.72], [0.02, 0.4], [-0.1, 0.28], [-0.4, 0.3], [-0.5, 0.42]], 0.27, 0, coat, LACQUER, 0.045)
+  k.slab([[-0.12, 0.22], [0.42, 0.22], [0.48, 0.3], [-0.1, 0.3]], 0.3, 0, '#3A3C3E', PLASTIC, 0.02)
+  k.slab([[0.36, 0.26], [0.47, 0.24], [0.6, 0.66], [0.52, 1.0], [0.42, 1.02], [0.46, 0.66]], 0.29, 0, coat, LACQUER, 0.06)
+  k.box(0.5, 0.16, 0.05, 0, 0.42, 0.44, coat, LACQUER, 0.02).box(0.1, 0.2, 0.012, 0, 0.62, 0.625, '#2A2C2E', PLASTIC, 0, -0.2)
+  k.slab([[0.5, 0.42], [0.66, 0.5], [0.86, 0.46], [0.9, 0.4], [0.66, 0.44], [0.52, 0.36]], 0.13, 0, coat, LACQUER, 0.02)
+  k.slab([[-0.8, 0.74], [-0.76, 0.84], [-0.4, 0.86], [-0.06, 0.81], [-0.02, 0.74]], 0.29, 0, '#232527', PLASTIC, 0.03)
+  for (const x of [-0.06, 0.06]) k.rod(0.02, [x, 0.24, 0.66], [x, 0.62, 0.52], '#A6AAAB', STEEL)
+  k.pipe(0.013, [[-0.34, 1.0, 0.3], [-0.2, 1.06, 0.4], [0.2, 1.06, 0.4], [0.34, 1.0, 0.3]], NIGHT, LACQUER, 5, 6)
+  k.box(0.2, 0.15, 0.13, 0, 0.97, 0.46, coat, LACQUER, 0.04).box(0.15, 0.1, 0.03, 0, 0.99, 0.53, '#AEB8BB', GLASS)
+  k.box(0.13, 0.07, 0.02, 0, 0.62, -0.87, '#A32A28', GLASS)
+  for (const x of [-1, 1]) k.rod(0.007, [x * 0.24, 1.05, 0.38], [x * 0.34, 1.24, 0.34], NIGHT).box(0.12, 0.08, 0.02, x * 0.36, 1.22, 0.34, NIGHT, PLASTIC, 0.008)
+  k.rod(0.035, [0.17, 0.27, -0.2], [0.17, 0.34, -0.78], '#7E8182', STEEL)
+  k.rod(0.014, [-0.1, 0.24, 0], [-0.2, 0.01, 0.06], IRON, STEEL)
+  if (box) k.box(0.42, 0.4, 0.42, 0, 0.88, -0.68, box, PLASTIC, 0.04)
+})
+const kick = (k: Form, x: number, colour: string, lean = 0) => {
+  k.at = new THREE.Matrix4().makeRotationZ(lean).setPosition(x, 0, 0)
+  for (const z of [-0.44, 0.46]) k.wheel(0.11, 0.05, 0, z, 0, '#5A5D5E')
+  k.box(0.15, 0.055, 0.78, 0, 0.12, -0.06, '#2C2E30', PLASTIC, 0.02)
+  k.box(0.13, 0.008, 0.6, 0, 0.176, -0.08, RUBBER, STONE)
+  k.rod(0.026, [0, 0.14, 0.43], [0, 1.12, 0.34], colour, LACQUER, 8)
+  k.rod(0.014, [-0.23, 1.13, 0.33], [0.23, 1.13, 0.33], NIGHT, PLASTIC)
+  k.box(0.1, 0.05, 0.1, 0, 1.12, 0.34, NIGHT, PLASTIC, 0.015)
+  k.box(0.13, 0.03, 0.2, 0, 0.22, -0.46, colour, LACQUER, 0.012, -0.2)
+  k.rod(0.012, [0.05, 0.12, 0], [0.12, 0.01, -0.06], IRON, STEEL)
+  k.at = null
+}
 export const MODELS = {
-  lamp: lamp(5.6, 1),
-  'lamp-2': lamp(5.6, 2),
-  'lamp-high': lamp(8.4, 1),
-  'lamp-high-2': lamp(8.4, 2),
-  'lamp-garden': make((k) => {
-    k.tube(0.07, 3, C.dark, 0, 0, 0, { top: 0.045, sides: 10 })
-    k.ball(0.21, C.glow, 0, 3.17, 0)
-    k.tube(0.13, 0.05, C.dark, 0, 3.33, 0)
+  lamp: lamp(5.8, 1),
+  'lamp-2': lamp(5.8, 2),
+  'lamp-high': lamp(8.6, 1),
+  'lamp-high-2': lamp(8.6, 2),
+  // the dark square one of the boulevards and the gardens
+  'lamp-garden': form((k) => {
+    k.box(0.26, 0.03, 0.26, 0, 0, 0, NIGHT, LACQUER)
+    k.box(0.12, 4.2, 0.12, 0, 0.03, 0, '#34383A', LACQUER, 0.012)
+    k.box(0.07, 0.07, 0.5, 0, 4.05, 0.28, '#34383A').box(0.24, 0.12, 0.5, 0, 4.02, 0.72, '#34383A', LACQUER, 0.02).box(0.18, 0.012, 0.4, 0, 4.01, 0.72, C.glow, PLASTIC)
+    k.box(0.07, 0.07, 0.36, 0, 3.35, -0.2, '#34383A').box(0.2, 0.1, 0.38, 0, 3.32, -0.54, '#34383A', LACQUER, 0.02).box(0.14, 0.012, 0.3, 0, 3.31, -0.54, C.glow, PLASTIC)
   }),
-  'wall-lamp': make((k) => {
-    k.rod(0.02, [0, 0, 0], [0, 0.12, 0.4], C.dark)
-    k.box(0.22, 0.09, 0.34, C.dark, 0, 0.08, 0.5)
-    k.box(0.16, 0.02, 0.26, C.glow, 0, 0.065, 0.5, { ink: false })
+  'wall-lamp': form((k) => {
+    k.box(0.14, 0.2, 0.03, 0, -0.1, 0.015, IRON)
+    k.pipe(0.02, [[0, 0, 0], [0, 0.16, 0.12], [0, 0.2, 0.42]], IRON, LACQUER, 6, 6)
+    k.box(0.24, 0.09, 0.42, 0, 0.13, 0.58, '#6F7476', LACQUER, 0.02)
+    k.box(0.18, 0.012, 0.34, 0, 0.12, 0.58, C.glow, PLASTIC)
   }),
-  wire: make((k) => {
-    k.tube(0.13, 8.6, '#A8998A', 0, 0, 0, { top: 0.09, sides: 10 })
-    k.box(1.5, 0.09, 0.09, '#A8998A', 0, 8, 0)
-    for (const x of [-0.65, 0, 0.65]) k.tube(0.035, 0.13, C.white, x, 8.09, 0, { sides: 8 })
-    k.rod(0.025, [0, 6.6, 0], [0, 6.85, 1], GREY)
-    k.box(0.18, 0.07, 0.5, C.dark, 0, 6.82, 1.15)
+  /** the pole of the electric company: tarred wood, crossarms with insulators, a lamp */
+  wire: form((k) => {
+    k.tube(0.14, 8.7, 0, 0, 0, '#6B5644', WOOD, { top: 0.095, sides: 9 })
+    k.tube(0.143, 0.5, 0, 0, 0, '#3D332B', WOOD, { top: 0.14, sides: 9 })
+    k.box(1.5, 0.1, 0.09, 0, 8, 0.12, '#7A6552', WOOD)
+    k.rod(0.012, [-0.45, 8.02, 0.12], [0, 7.5, 0.1], IRON, ZINC).rod(0.012, [0.45, 8.02, 0.12], [0, 7.5, 0.1], IRON, ZINC)
+    for (const x of [-0.65, 0, 0.65]) k.turned([[0.012, 8.1], [0.012, 8.14], [0.05, 8.14], [0.05, 8.17], [0.03, 8.18], [0.045, 8.21], [0.02, 8.26], [0, 8.26]], x, 0.12, '#8C4A33', GLASS, 8)
+    k.pipe(0.024, [[0, 6.4, 0.1], [0, 6.75, 0.35], [0, 6.86, 0.95]], GREY, ZINC, 6, 6)
+    k.slab([[0.86, 6.8], [1.5, 6.83], [1.5, 6.87], [1.15, 6.92], [0.86, 6.91]], 0.24, 0, '#7C8182')
+    k.box(0.18, 0.012, 0.4, 0, 6.795, 1.2, C.glow, PLASTIC)
+    k.rod(0.018, [0.13, 0, 0.03], [0.1, 7.9, 0.03], '#3A3A3A', PLASTIC)
+    k.box(0.3, 0.42, 0.18, 0, 2.9, 0.2, '#B9BAB4', PLASTIC, 0.02)
   }),
-  hydrant: make((k) => {
-    k.tube(0.1, 0.62, '#D9706F', 0, 0, 0, { sides: 14 })
-    k.tube(0.13, 0.07, '#C9605F', 0, 0.5, 0, { sides: 14 })
-    k.ball(0.1, '#D9706F', 0, 0.62, 0)
-    k.rod(0.055, [-0.19, 0.4, 0], [0.19, 0.4, 0], '#C9605F')
-    k.rod(0.06, [0, 0.3, 0], [0, 0.3, 0.17], '#C9605F')
+  hydrant: form((k) => {
+    k.turned([[0.17, 0], [0.17, 0.05], [0.105, 0.06], [0.095, 0.5], [0.13, 0.52], [0.13, 0.57], [0.115, 0.58], [0.1, 0.68], [0.05, 0.73], [0.04, 0.78], [0, 0.78]], 0, 0, '#B3261E', LACQUER, 16)
+    for (const [a, b, r] of [[[-0.2, 0.42, 0], [0.2, 0.42, 0], 0.052], [[0, 0.36, 0], [0, 0.36, 0.2], 0.066]] as [V3, V3, number][]) k.rod(r, a, b, '#B3261E', LACQUER, 12)
+    for (const [a, b, r] of [[[-0.235, 0.42, 0], [-0.19, 0.42, 0], 0.062], [[0.19, 0.42, 0], [0.235, 0.42, 0], 0.062], [[0, 0.36, 0.19], [0, 0.36, 0.24], 0.08]] as [V3, V3, number][]) k.rod(r, a, b, '#C9A24A', STEEL, 6)
   }),
-  stop: make((k) => {
-    // the shelter: a roof, a glass back, a bench, and the poster at its side
-    for (const x of [-1.7, 1.7]) k.box(0.08, 2.45, 0.08, C.dark, x, 0, -0.55)
-    k.box(3.9, 0.09, 1.5, C.dark, 0, 2.45, -0.1)
-    k.box(3.3, 1.7, 0.03, '#D9E5E4', 0, 0.45, -0.57)
-    k.box(2, 0.06, 0.36, C.wood, -0.35, 0.44, -0.32)
-    for (const x of [-1.15, 0.45]) k.box(0.06, 0.44, 0.3, C.dark, x, 0, -0.32)
-    k.box(0.1, 1.95, 1.15, C.white, 1.85, 0.3, 0)
-    k.box(0.12, 1.5, 0.9, C.green, 1.85, 0.55, 0)
-    // the sign
-    k.tube(0.035, 2.9, C.dark, -2.35, 0, 0.35, { sides: 10 })
-    k.box(0.05, 0.62, 0.5, C.yellow, -2.35, 2.25, 0.35)
+  /** a bus stop: a thin roof on steel, clear glass behind, wood to sit on, and a dark panel at its end */
+  stop: form((k) => {
+    for (const x of [-1.8, 0, 1.8]) k.box(0.08, 2.5, 0.08, x, 0, -0.62, '#4A4F52', LACQUER)
+    k.slab([[-0.8, 2.46], [0.9, 2.58], [0.92, 2.66], [-0.8, 2.6]], 4.3, 0, '#4A4F52', LACQUER, 0.015)
+    k.box(4.1, 0.015, 1.4, 0, 2.47, 0.03, '#E4E4DE', PLASTIC, 0, -0.07)
+    k.box(1.2, 0.012, 0.07, 0, 2.47, 0.2, C.glow, PLASTIC, 0, -0.07)
+    for (const y of [0.35, 1.25, 2.2]) k.box(3.6, 0.035, 0.03, 0, y, -0.62, '#4A4F52', LACQUER)
+    for (let i = 0; i < 4; i++) k.box(1.9, 0.035, 0.085, -0.5, 0.45, -0.5 + i * 0.1, TEAK, WOOD)
+    for (const x of [-1.3, 0.3]) k.slab([[-0.56, 0.44], [-0.12, 0.44], [-0.3, 0.36], [-0.5, 0.02], [-0.56, 0.02]], 0.05, x, '#4A4F52')
+    k.box(0.14, 2.05, 1.25, 1.86, 0.25, 0, '#4A4F52', LACQUER, 0.02)
+    k.box(0.15, 1.72, 1.06, 1.86, 0.42, 0, '#C9D3D1', GLASS)
   }),
-  bikes: make((k) => {
-    k.box(3.4, 0.05, 0.5, C.stone, 0, 0, -0.25)
-    k.box(0.4, 1.9, 0.16, C.leaf, -1.95, 0, -0.25)
+  /** glass for its back and its end, seen through */
+  panes: form((k) => {
+    k.box(3.52, 1.86, 0.012, 0, 0.37, -0.62, '#DCE8E6', GLASS)
+    k.box(0.012, 1.8, 0.62, -1.8, 0.4, -0.28, '#DCE8E6', GLASS)
+  }),
+  /** hoops to tie a bicycle to; some stand empty */
+  bikes: form((k) => {
     for (let i = 0; i < 4; i++) {
-      const one = new Kit()
-      bicycle(one, i % 2 ? '#8FB59A' : '#7FA88C')
-      one.group.position.set(-1.2 + i * 0.8, 0.03, 0.3)
-      one.group.rotation.y = Math.PI / 2 - 0.25
-      k.box(0.12, 0.62, 0.1, GREY, -1.2 + i * 0.8, 0.05, -0.3)
-      k.add(one.group)
+      const x = -1.35 + i * 0.9
+      k.pipe(0.024, [[x, 0, -0.36], [x, 0.62, -0.36], [x, 0.78, -0.22], [x, 0.78, 0.22], [x, 0.62, 0.36], [x, 0, 0.36]], '#9CA0A1', STEEL, 6, 16)
     }
-  }),
-  scooter: make((k) => {
-    for (const x of [-1.05, 1.05]) k.box(0.05, 0.01, 1.5, C.white, x, 0.035, 0, { ink: false, round: 0 })
-    for (let i = 0; i < 3; i++) {
-      const [x, c] = [-0.65 + i * 0.62, [C.leaf, C.red, C.dark][i]]
-      k.box(0.13, 0.05, 0.85, C.dark, x, 0.1, 0)
-      k.rod(0.022, [x, 0.12, 0.42], [x, 1.1, 0.33], c)
-      k.rod(0.016, [x - 0.2, 1.1, 0.33], [x + 0.2, 1.1, 0.33], C.dark)
-      for (const z of [-0.42, 0.46]) k.solid(new THREE.CylinderGeometry(0.1, 0.1, 0.045, 16).rotateZ(Math.PI / 2), C.dark, [x, 0.1, z], { ink: false })
-    }
-  }),
-  moto: make((k) => {
-    // seen from the side it runs along z
-    for (const z of [-0.6, 0.6]) k.solid(new THREE.CylinderGeometry(0.25, 0.25, 0.13, 20).rotateZ(Math.PI / 2), C.dark, [0, 0.25, z], { ink: false })
-    k.box(0.32, 0.36, 0.75, '#C9CDD2', 0, 0.3, -0.4, { round: 0.1 })
-    k.box(0.27, 0.13, 0.72, C.dark, 0, 0.66, -0.3, { round: 0.055 })
-    k.box(0.3, 0.07, 0.5, IRON, 0, 0.27, 0.2)
-    k.box(0.34, 0.62, 0.13, '#C9CDD2', 0, 0.34, 0.5, { round: 0.06 }).rotation.x = -0.18
-    k.rod(0.018, [-0.32, 1.02, 0.42], [0.32, 1.02, 0.42], C.dark)
-    k.box(0.36, 0.3, 0.36, C.dark, 0, 0.78, -0.75, { round: 0.05 })
-  }),
-  recycling: make((k) => {
-    for (const [x, c] of [[-0.62, '#E8B27C'], [0.62, C.leaf]] as const) {
-      k.box(1.08, 1.25, 0.95, c, x, 0.08, 0, { round: 0.12 })
-      k.box(0.98, 0.16, 0.85, IRON, x, 1.3, 0, { round: 0.07 })
-      k.tube(0.13, 0.03, C.dark, x, 0, 0)
-      k.disc(0.15, 0.15, C.dark, x, 1, 0.47)
-    }
-  }),
-  board: make((k) => {
-    for (const x of [-0.85, 0.85]) k.box(0.07, 2.2, 0.07, C.dark, x, 0, 0)
-    k.box(1.8, 1.35, 0.06, C.stone, 0, 0.75, 0)
-    k.box(1.95, 0.07, 0.22, C.dark, 0, 2.18, 0.03)
-    ;[[-0.6, 1.5, 0.42, 0.52, C.yellow], [-0.1, 1.42, 0.4, 0.58, C.white], [0.45, 1.52, 0.5, 0.4, C.red], [-0.5, 0.95, 0.5, 0.42, C.green], [0.1, 0.88, 0.36, 0.44, '#A9B5C6'], [0.55, 0.92, 0.34, 0.5, C.white]].forEach(([x, y, w, h, c]) => k.box(w as number, h as number, 0.012, c as string, x as number, y as number - 0.02, 0.035, { round: 0 }))
-  }),
-  toilet: make((k) => {
-    k.box(2.6, 2.5, 1.9, C.stone, 0, 0, -0.3, { round: 0.12 })
-    k.box(2.75, 0.12, 2.05, C.leaf, 0, 2.5, -0.3)
-    k.box(0.9, 2, 0.05, C.leaf, 0.5, 0.08, 0.67)
-    k.disc(0.13, 0.13, C.white, -0.6, 1.65, 0.67)
-  }),
-  water: make((k) => {
-    k.box(0.36, 0.86, 0.36, GREY, 0, 0, 0, { round: 0.05 })
-    k.tube(0.21, 0.07, '#CFE0E6', 0, 0.86, 0)
-    k.rod(0.018, [0, 0.93, -0.12], [0, 1.03, -0.03], IRON)
-  }),
-  sculpture: make((k) => {
-    k.box(1, 0.55, 1, C.stone, 0, 0, 0)
-    k.solid(new THREE.TorusKnotGeometry(0.42, 0.1, 60, 8, 2, 3), C.bronze, [0, 1.35, 0], { ink: false })
-    k.tube(0.05, 0.4, C.bronze, 0, 0.55, 0)
-  }),
-  monument: make((k) => {
-    k.box(1.7, 0.18, 0.9, C.stone, 0, 0, 0)
-    k.box(1.15, 1.55, 0.26, '#D8D1C4', 0, 0.18, 0)
-    k.box(0.75, 0.42, 0.02, C.dark, 0, 0.95, 0.135)
-  }),
-  fitness: make((k) => {
-    k.box(2.6, 0.03, 1.8, '#D8CFC0', 0, 0, 0)
-    for (const x of [-0.7, 0.7]) {
-      k.tube(0.05, 1.7, C.yellow, x, 0, 0, { sides: 10 })
-      k.rod(0.03, [x - 0.3, 1.5, 0.1], [x + 0.3, 1.5, 0.1], C.dark)
-      k.rod(0.025, [x, 1.2, 0], [x + 0.22, 0.25, 0.25], C.red)
-      k.rod(0.025, [x, 1.2, 0], [x - 0.22, 0.25, -0.25], C.red)
-    }
-  }),
-  cats: make((k) => {
-    k.box(0.9, 0.5, 0.5, C.wood, 0, 0.08, 0)
-    k.box(1.05, 0.05, 0.65, C.leaf, 0, 0.6, 0).rotation.x = 0.12
-    k.disc(0.15, 0.17, C.dark, -0.18, 0.3, 0.25)
-    for (const x of [0.6, 0.85]) k.tube(0.09, 0.05, C.red, x, 0, 0.2, { sides: 16 })
-  }),
-  shelter: make((k) => {
-    k.box(2.4, 2.15, 3, C.stone, 0, 0, -0.4)
-    k.box(1.1, 1.85, 0.05, IRON, 0, 0.05, 1.12)
-    k.box(2.55, 0.12, 3.2, '#D8D1C4', 0, 2.15, -0.4)
-  }),
-  bench: make((k) => {
-    for (let i = 0; i < 4; i++) k.box(1.8, 0.04, 0.1, C.wood, 0, 0.42, -0.17 + i * 0.12)
-    for (let i = 0; i < 2; i++) k.box(1.8, 0.1, 0.035, C.wood, 0, 0.62 + i * 0.15, -0.27)
-    for (const x of [-0.7, 0.7]) k.box(0.05, 0.44, 0.44, C.dark, x, 0, 0), k.box(0.05, 0.5, 0.05, C.dark, x, 0.4, -0.3)
-  }),
-  bollard: make((k) => {
-    k.tube(0.075, 0.72, C.dark, 0, 0, 0, { sides: 14 })
-    k.ball(0.075, C.dark, 0, 0.72, 0)
-  }),
-  light: make((k) => {
-    k.tube(0.065, 3.3, GREY, 0, 0, 0, { sides: 10 })
-    k.box(0.32, 0.92, 0.22, C.dark, 0, 2.45, 0.08)
-  }),
-  // the one for people walking: it looks over the road, at whoever comes from the other side
-  'walk-light': make((k) => {
-    k.tube(0.05, 2.35, GREY, 0, 0, 0, { sides: 10 })
-    k.box(0.34, 0.72, 0.2, C.dark, 0, 2.2, 0.06)
-    k.box(0.12, 0.2, 0.1, C.yellow, 0, 1.0, 0.07)
-  }),
-  // ---- shop fronts: on the wall at z = 0, 3.2 m wide
-  front: make((k) => {
-    k.box(1.9, 1.62, 0.08, C.dark, -0.55, 0.5, 0.03)
-    k.box(1.78, 1.5, 0.03, '#D3E2E4', -0.55, 0.56, 0.065, { ink: false })
-    k.box(1.78, 0.03, 0.05, C.white, -0.55, 1.15, 0.07, { ink: false })
-    ;[C.red, C.yellow, C.green, '#EDC4A2', C.yellow].forEach((c, i) => k.box(0.17, 0.2 + (i % 3) * 0.07, 0.03, c, -1.25 + i * 0.35, 1.18, 0.085, { ink: false }))
-    k.box(0.92, 2.12, 0.08, C.dark, 1, 0, 0.03)
-    k.box(0.76, 1.95, 0.03, '#C5D6DA', 1, 0.08, 0.065, { ink: false })
-    k.box(0.03, 0.4, 0.04, C.white, 0.7, 0.9, 0.09, { ink: false })
-    k.box(3.2, 0.5, 0.1, C.white, 0, 2.55, 0.05)
-  }),
-  crates: make((k) => {
-    ;[[-1.25, C.red], [-0.72, C.child], [-0.19, C.leaf], [0.3, C.yellow]].forEach(([x, c]) => {
-      k.box(0.5, 0.42, 0.36, C.wood, x as number, 0, 0.42)
-      k.box(0.52, 0.16, 0.42, C.wood, x as number, 0.42, 0.44).rotation.x = 0.2
-      for (let i = 0; i < 9; i++) k.ball(0.07, c as string, (x as number) - 0.15 + (i % 3) * 0.15, 0.61 - Math.floor(i / 3) * 0.025, 0.31 + Math.floor(i / 3) * 0.13)
+    const all = ['#2D6B52', '#30343A', '#B0402F']
+    ;[-1.27, -0.37, 1.43].forEach((x, i) => {
+      k.at = new THREE.Matrix4().makeRotationY(i === 1 ? Math.PI : 0).premultiply(new THREE.Matrix4().makeRotationZ(-0.07)).setPosition(x + 0.05, 0, i * 0.05)
+      bicycle(k, all[i], 4, i !== 1)
+      k.at = null
     })
   }),
-  flowers: make((k) => {
-    for (let i = 0; i < 6; i++) {
-      const [x, z] = [-1.3 + (i % 3) * 0.42, 0.4 + Math.floor(i / 3) * 0.36]
-      k.tube(0.12, 0.3, GREY, x, 0, z, { top: 0.15, sides: 14 })
-      for (let j = 0; j < 7; j++) k.ball(0.055, [C.red, C.yellow, C.white, '#B9A9D6', C.child, '#EDA9AD'][i], x + Math.cos(j * 0.9) * 0.1 * (j ? 1 : 0), 0.48 + (j % 3) * 0.05, z + Math.sin(j * 0.9) * 0.1 * (j ? 1 : 0))
-      k.ball(0.13, C.leaf, x, 0.36, z)
+  bike: form((k) => {
+    k.at = new THREE.Matrix4().makeRotationZ(-0.09)
+    bicycle(k, '#3F6F8C', 6, true)
+  }),
+  /** the painted bay of the shared scooters, and what stands in it */
+  scooter: form((k) => {
+    for (const x of [-1.2, 1.2]) k.box(0.06, 0.008, 1.6, x, 0.012, 0, '#E9E8E2', STONE)
+    kick(k, -0.8, '#6FBF4B', 0.06)
+    kick(k, -0.2, '#E4572E', 0.05)
+    kick(k, 0.45, '#22B0A6', 0.07)
+  }),
+  moto: moped('#E3E4E2', null),
+  'moto-dark': moped('#33383D', '#1F2224'),
+  'moto-red': moped('#A8322B', null),
+  'moto-work': moped('#DADBD8', '#C9502E'),
+  glass: container('#7A4E9B', 'holes'),
+  packaging: container('#E77F22', 'holes'),
+  paper: container('#2C67A6', 'slot'),
+  carton: form((k) => {
+    // the cage for cardboard: a steel frame with wire on all sides
+    for (const x of [-0.85, 0.85]) for (const z of [-0.6, 0.6]) k.box(0.06, 1.7, 0.06, x, 0.05, z, '#8E9394', ZINC)
+    for (const y of [0.05, 0.85, 1.69]) for (const z of [-0.6, 0.6]) k.box(1.76, 0.05, 0.05, 0, y, z, '#8E9394', ZINC)
+    for (const y of [0.05, 0.85, 1.69]) for (const x of [-0.85, 0.85]) k.box(0.05, 0.05, 1.2, x, y, 0, '#8E9394', ZINC)
+    for (let i = 1; i < 12; i++) for (const z of [-0.6, 0.6]) k.box(0.012, 1.62, 0.012, -0.85 + i * 0.142, 0.08, z, '#8E9394', ZINC)
+    for (let i = 1; i < 8; i++) for (const x of [-0.85, 0.85]) k.box(0.012, 1.62, 0.012, x, 0.08, -0.6 + i * 0.15, '#8E9394', ZINC)
+    ;[[-0.4, 0.1, 0.1, 0.7, 0.35, 0.8], [0.35, 0.1, -0.1, 0.75, 0.45, 0.85], [-0.2, 0.46, -0.05, 0.9, 0.22, 0.7], [0.4, 0.56, 0.1, 0.55, 0.3, 0.6]].forEach(([x, y, z, w, h, d], i) => k.box(w, h, d, x, y, z, ['#B58B5B', '#A67C4E', '#BF976A'][i % 3], STONE))
+  }),
+  textile: container('#3E8E5A', 'drawer'),
+  electronics: container('#C0392B', 'drawer'),
+  waste: form((k) => bin(k, 1.32, 1.12, 1.0, 0, '#2F6A45', '#3B7A52')),
+  /** two house bins side by side */
+  bins: form((k) => (bin(k, 0.56, 0.98, 0.66, -0.34, '#2F6A45', '#2A5F3E'), bin(k, 0.56, 0.98, 0.66, 0.34, '#4C5254', '#E07B22'))),
+  /** the litter bin of the pavement: a dark round basket under a rain cap */
+  litter: form((k) => {
+    k.tube(0.05, 0.12, 0, 0, 0, NIGHT)
+    k.turned([[0.12, 0.1], [0.2, 0.12], [0.235, 0.76], [0.245, 0.78], [0.225, 0.79], [0.2, 0.75], [0.17, 0.2]], 0, 0, '#3D4446', LACQUER, 18)
+    for (const y of [0.24, 0.62]) k.tube(0.242, 0.022, 0, y, 0, '#5B6365', LACQUER, { sides: 18, open: true })
+    for (const x of [-0.2, 0.2]) k.box(0.022, 0.26, 0.03, x, 0.77, 0, NIGHT)
+    k.turned([[0.25, 1.0], [0.25, 1.03], [0.12, 1.1], [0, 1.11]], 0, 0, '#3D4446', LACQUER, 18)
+    k.tube(0.215, 0.05, 0, 0.72, 0, '#111213', PLASTIC, { sides: 14 })
+  }),
+  /** the notice board of the city: a steel frame with papers under a roof. Nobody has told what is on them, so they are bare */
+  board: form((k) => {
+    for (const x of [-0.95, 0.95]) k.box(0.07, 2.35, 0.07, x, 0, 0, '#3C5A4C', LACQUER)
+    k.box(1.9, 1.35, 0.05, 0, 0.78, 0, '#B9B3A4', STONE)
+    k.box(1.98, 0.06, 0.09, 0, 2.12, 0, '#3C5A4C').box(1.98, 0.06, 0.09, 0, 0.74, 0, '#3C5A4C')
+    k.slab([[-0.2, 2.33], [0.2, 2.33], [0, 2.46]], 2.1, 0, '#3C5A4C')
+    ;[[-0.62, 1.44, 0.46, 0.62, '#EFEDE4'], [-0.1, 1.48, 0.42, 0.56, '#E3D9A8'], [0.42, 1.42, 0.5, 0.64, '#EFEDE4'], [-0.56, 0.86, 0.5, 0.5, '#D7DFE0'], [0.0, 0.84, 0.44, 0.56, '#EFEDE4'], [0.56, 0.88, 0.5, 0.46, '#E7C9B4']].forEach(([x, y, w, h, c]) => k.box(w as number, h as number, 0.006, x as number, y as number, 0.026, c as string, STONE))
+  }),
+  toilet: form((k) => {
+    k.box(2.6, 2.5, 1.9, 0, 0, -0.3, '#8C9496', ZINC, 0.1)
+    for (let i = 0; i < 16; i++) k.box(0.03, 2.2, 0.02, -1.2 + i * 0.16, 0.12, 0.655, '#7A8284', ZINC)
+    k.box(2.75, 0.1, 2.05, 0, 2.5, -0.3, '#555C5E', LACQUER, 0.03)
+    k.box(0.96, 2.05, 0.05, 0.5, 0.06, 0.665, '#5F6A6D', LACQUER).box(0.03, 0.34, 0.06, 0.12, 0.9, 0.71, GREY, STEEL)
+    k.box(0.3, 0.3, 0.02, -0.55, 1.5, 0.675, '#1B4C9C', LACQUER)
+  }),
+  water: form((k) => {
+    k.box(0.34, 0.86, 0.34, 0, 0, 0, '#9EA2A2', ZINC, 0.02)
+    k.turned([[0.2, 0.86], [0.21, 0.93], [0.17, 0.93], [0.12, 0.89], [0, 0.88]], 0, 0, '#C6CACA', STEEL)
+    k.pipe(0.015, [[0, 0.9, -0.14], [0, 1.06, -0.13], [0, 1.09, -0.04], [0, 1.05, 0]], GREY, STEEL)
+  }),
+  /** nobody has told what the sculpture looks like: a plain stone and a plain bronze, and its own name on the stone */
+  sculpture: form((k) => {
+    k.box(1, 0.55, 1, 0, 0, 0, CONCRETE, STONE, 0.02)
+    k.put(new THREE.TorusKnotGeometry(0.4, 0.1, 72, 8, 2, 3).translate(0, 1.36, 0), '#6B5236', [0.4, 0.85])
+    k.tube(0.05, 0.4, 0, 0.55, 0, '#6B5236', [0.4, 0.85])
+  }),
+  monument: form((k) => {
+    k.box(1.7, 0.18, 0.9, 0, 0, 0, CONCRETE, STONE, 0.02)
+    k.box(1.15, 1.55, 0.26, 0, 0.18, 0, '#CFC7B4', STONE, 0.02)
+  }),
+  fitness: form((k) => {
+    k.box(2.8, 0.03, 2, 0, 0, 0, '#A8563F', STONE)
+    for (const x of [-0.7, 0.7]) {
+      k.tube(0.06, 1.75, x, 0, 0, '#E2B93B', LACQUER)
+      k.rod(0.025, [x - 0.32, 1.5, 0.12], [x + 0.32, 1.5, 0.12], NIGHT).rod(0.02, [x, 1.5, 0], [x, 1.5, 0.12], NIGHT)
+      for (const m of [-0.22, 0.22]) k.rod(0.022, [x, 1.2, 0], [x + m, 0.26, m], '#3E6E9C').box(0.16, 0.04, 0.34, x + m, 0.22, m, NIGHT, PLASTIC, 0.01)
     }
   }),
-  cafe: make((k) => {
-    k.tube(0.02, 0.72, C.dark, 0, 0, 0, { sides: 8 })
-    k.tube(0.33, 0.03, C.white, 0, 0.72, 0)
-    k.tube(0.2, 0.02, C.dark, 0, 0, 0)
+  cats: form((k) => {
+    k.box(0.9, 0.5, 0.5, 0, 0.08, 0, TEAK, WOOD)
+    k.box(1.05, 0.05, 0.65, 0, 0.6, 0, '#4B6A52', LACQUER, 0, 0.12)
+    k.box(0.3, 0.32, 0.02, -0.18, 0.12, 0.25, '#1A1815', STONE)
+    for (const x of [0.6, 0.85]) k.turned([[0.06, 0], [0.1, 0.05], [0.09, 0.05], [0.05, 0.015], [0, 0.015]], x, 0.2, GREY, STEEL)
+  }),
+  shelter: form((k) => {
+    k.box(2.4, 2.15, 3, 0, 0, -0.4, CONCRETE, STONE, 0.02)
+    k.box(1.1, 1.85, 0.05, 0, 0.05, 1.11, '#6C7A72', ZINC).box(0.3, 0.03, 0.05, 0.3, 1, 1.15, NIGHT)
+    k.box(2.6, 0.14, 3.2, 0, 2.15, -0.4, '#A9A498', STONE)
+  }),
+  /** the bench of the city: thick slats of wood on bent black iron */
+  bench: form((k) => {
+    for (let i = 0; i < 5; i++) k.box(1.9, 0.045, 0.082, 0, 0.42 + Math.abs(i - 1.6) * 0.006, -0.2 + i * 0.097, TEAK, WOOD, 0.008)
+    ;[[0.52, -0.27], [0.63, -0.295], [0.74, -0.325]].forEach(([y, z]) => k.box(1.9, 0.088, 0.04, 0, y, z, TEAK, WOOD, 0.008, -0.24))
+    for (const x of [-0.72, 0.72]) {
+      k.pipe(0.022, [[x, 0.02, 0.24], [x, 0.36, 0.22], [x, 0.41, 0.1], [x, 0.4, -0.2], [x, 0.58, -0.31], [x, 0.84, -0.37]], NIGHT, LACQUER, 6, 14)
+      k.pipe(0.02, [[x, 0.4, -0.2], [x, 0.2, -0.26], [x, 0.02, -0.34]], NIGHT, LACQUER, 6, 6)
+      k.pipe(0.018, [[x, 0.62, -0.3], [x, 0.68, -0.08], [x, 0.66, 0.16], [x, 0.4, 0.21]], NIGHT, LACQUER, 6, 10)
+    }
+  }),
+  /** the dark iron post at the edge of the pavement */
+  bollard: form((k) => {
+    k.turned([[0.085, 0], [0.085, 0.06], [0.056, 0.09], [0.052, 0.68], [0.066, 0.7], [0.066, 0.74], [0.05, 0.76], [0.045, 0.8], [0, 0.825]], 0, 0, '#33383A', LACQUER, 12)
+    k.tube(0.0545, 0.06, 0, 0.56, 0, '#D9D8D0', PLASTIC, { sides: 12, open: true })
+  }),
+  /** a cupboard of the electric or the telephone company, against a wall */
+  cabinet: form((k) => {
+    k.box(1.02, 0.14, 0.34, 0, 0, 0, CONCRETE, STONE)
+    k.box(1, 1.12, 0.32, 0, 0.14, 0, '#B9BDB2', PLASTIC, 0.015)
+    k.box(1.05, 0.05, 0.38, 0, 1.26, 0, '#A9ADA2', PLASTIC, 0.012)
+    k.box(0.008, 1.04, 0.01, 0, 0.18, 0.16, '#6A6E66', PLASTIC)
+    for (const x of [-0.25, 0.25]) for (let i = 0; i < 4; i++) k.box(0.3, 0.012, 0.012, x, 1.04 + i * 0.035, 0.16, '#7D8179', PLASTIC)
+    k.box(0.03, 0.12, 0.03, 0.07, 0.68, 0.17, IRON, STEEL)
+  }),
+  /** the red box of the post, on its foot */
+  post: form((k) => {
+    k.tube(0.05, 0.72, 0, 0, 0, NIGHT)
+    k.box(0.44, 0.62, 0.34, 0, 0.7, 0, '#C1241F', LACQUER, 0.03)
+    k.slab([[-0.2, 1.31], [0.22, 1.31], [0.2, 1.37], [-0.17, 1.4]], 0.48, 0, '#C1241F', LACQUER, 0.012)
+    k.box(0.3, 0.035, 0.03, 0, 1.17, 0.16, '#160808', PLASTIC).box(0.34, 0.02, 0.06, 0, 1.21, 0.18, '#C1241F')
+    k.box(0.22, 0.16, 0.008, 0, 0.88, 0.171, '#EFEDE4', PLASTIC)
+  }),
+  /** a telephone of the street, under its little roof */
+  phone: form((k) => {
+    k.box(0.1, 2.1, 0.1, 0, 0, -0.1, '#6D7476', ZINC)
+    k.slab([[-0.15, 2.1], [0.4, 2.02], [0.4, 2.06], [-0.15, 2.16]], 0.8, 0, '#4E5759', LACQUER)
+    for (const x of [-0.39, 0.39]) k.box(0.02, 0.85, 0.42, x, 1.2, 0.12, '#AEB9BA', GLASS)
+    k.box(0.36, 0.5, 0.13, 0, 1.2, 0, '#8F9698', STEEL, 0.02).box(0.07, 0.24, 0.06, -0.11, 1.32, 0.09, NIGHT, PLASTIC, 0.02)
+  }),
+  nest: form((k) => {
+    k.box(0.16, 0.26, 0.15, 0, 3.4, 0.12, TEAK, WOOD).box(0.22, 0.02, 0.22, 0, 3.66, 0.13, TEAK, WOOD, 0, 0.15)
+    k.box(0.045, 0.045, 0.01, 0, 3.54, 0.197, '#14100C', STONE)
+  }),
+  light: form((k) => {
+    k.tube(0.13, 0.04, 0, 0, 0, IRON, ZINC, { sides: 8 })
+    k.tube(0.062, 3.55, 0, 0, 0, '#8F9495', ZINC)
+    k.box(0.3, 0.98, 0.17, 0, 2.42, 0.1, '#17191A', PLASTIC, 0.03)
+    k.box(0.46, 1.16, 0.012, 0, 2.33, 0.03, '#17191A', PLASTIC)
+    for (const y of [3.2, 2.91, 2.62]) {
+      const hood = new THREE.CylinderGeometry(0.12, 0.12, 0.19, 14, 1, true, Math.PI * 0.42, Math.PI * 1.16).rotateX(Math.PI / 2).translate(0, y, 0.27)
+      k.put(hood, '#17191A', PLASTIC)
+    }
+  }),
+  // the one for people walking: it looks over the road, at whoever comes from the other side
+  'walk-light': form((k) => {
+    k.tube(0.05, 3, 0, 0, 0, '#8F9495', ZINC)
+    k.box(0.32, 0.72, 0.17, 0, 2.21, 0.07, '#17191A', PLASTIC, 0.025)
+    for (const y of [2.59, 2.93]) k.box(0.32, 0.015, 0.14, 0, y - 0.04, 0.2, '#17191A', PLASTIC)
+    k.box(0.13, 0.22, 0.09, 0, 1.0, 0.075, '#E2B21F', PLASTIC, 0.02)
+    k.put(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12).rotateX(Math.PI / 2).translate(0, 1.1, 0.125), '#C9CCCB', STEEL)
+  }),
+  // ---- before the shops
+  crates: form((k) => {
+    // fruit and vegetables on a slope of crates
+    const all: [string, number, number][] = [['#C23B2B', 0.052, 1], ['#D98424', 0.056, 1], ['#4E7B2F', 0.05, 1.3], ['#E0BE3A', 0.055, 1], ['#7A2E4E', 0.05, 1], ['#8DA63C', 0.055, 1]]
+    k.box(2.0, 0.34, 0.72, 0, 0, 0.42, '#6B6F70', ZINC)
+    all.forEach(([c, r, long], i) => {
+      const [x, row] = [-0.66 + (i % 3) * 0.66, Math.floor(i / 3)]
+      k.at = new THREE.Matrix4().makeRotationX(0.32).setPosition(x, 0.42 + (1 - row) * 0.17, 0.24 + row * 0.4)
+      k.box(0.62, 0.03, 0.4, 0, 0, 0, '#2E5C3C', PLASTIC)
+      for (const z of [-0.2, 0.2]) k.box(0.62, 0.11, 0.015, 0, 0, z, '#2E5C3C', PLASTIC)
+      for (const m of [-0.31, 0.31]) k.box(0.015, 0.11, 0.4, m, 0, 0, '#2E5C3C', PLASTIC)
+      for (let j = 0; j < 20; j++) k.put(new THREE.IcosahedronGeometry(r, 1).scale(long, 1, 1).translate(-0.24 + (j % 5) * 0.12 + (j % 2) * 0.015, 0.09 + ((j * 7) % 3) * 0.012, -0.14 + Math.floor(j / 5) * 0.095), c, [0.5, 0])
+      k.at = null
+    })
+  }),
+  flowers: form((k) => {
+    for (let i = 0; i < 8; i++) {
+      const [x, z] = [-1.4 + (i % 4) * 0.36, 0.4 + Math.floor(i / 4) * 0.34]
+      k.turned([[0.1, 0], [0.135, 0.32], [0.125, 0.32], [0.1, 0.05]], x, z, '#4A5052', PLASTIC, 12)
+      for (let j = 0; j < 9; j++) {
+        const [a, r] = [j * 2.4, 0.045 * Math.sqrt(j)]
+        const h = 0.5 + ((j * 5) % 4) * 0.035
+        k.rod(0.004, [x + Math.cos(a) * r * 0.4, 0.26, z + Math.sin(a) * r * 0.4], [x + Math.cos(a) * r, h, z + Math.sin(a) * r], '#4B7434', STONE, 3)
+        k.put(new THREE.IcosahedronGeometry(0.042, 0).translate(x + Math.cos(a) * r, h, z + Math.sin(a) * r), ['#C8322F', '#EFD04A', '#F2EFE6', '#8A6BB5', '#E08A3C', '#E3A0B5', '#F2EFE6', '#C8322F'][i], STONE)
+      }
+      k.put(new THREE.IcosahedronGeometry(0.12, 1).scale(1, 0.7, 1).translate(x, 0.36, z), '#4B7434', STONE)
+    }
+  }),
+  cafe: form((k) => {
+    k.turned([[0.21, 0], [0.21, 0.02], [0.03, 0.05], [0.025, 0.71]], 0, 0, NIGHT, LACQUER, 12)
+    k.tube(0.32, 0.028, 0, 0.71, 0, '#D8D3C8', [0.3, 0], { sides: 20 })
     for (const s of [-1, 1]) {
-      k.box(0.38, 0.04, 0.38, C.wood, s * 0.62, 0.43, 0)
-      k.box(0.04, 0.42, 0.38, C.wood, s * 0.82, 0.45, 0)
-      for (const [x, z] of [[0.46, 0.16], [0.46, -0.16], [0.79, 0.16], [0.79, -0.16]]) k.rod(0.013, [s * x, 0, z], [s * x, 0.44, z], C.dark)
+      const c = '#8E6B45'
+      k.box(0.38, 0.03, 0.38, s * 0.62, 0.44, 0, c, WOOD, 0.01)
+      k.pipe(0.013, [[s * 0.79, 0.45, -0.17], [s * 0.85, 0.82, -0.16], [s * 0.88, 0.86, 0], [s * 0.85, 0.82, 0.16], [s * 0.79, 0.45, 0.17]], NIGHT, LACQUER, 5, 12)
+      k.box(0.018, 0.1, 0.3, s * 0.855, 0.7, 0, c, WOOD)
+      for (const [x, z] of [[0.46, 0.16], [0.46, -0.16], [0.79, 0.16], [0.79, -0.16]]) k.rod(0.012, [s * (x + (x > 0.6 ? 0.03 : -0.03)), 0, z * 1.12], [s * x, 0.44, z], NIGHT, LACQUER, 5)
     }
   }),
-  balcony: make((k) => {
-    k.box(2.7, 0.14, 1.15, C.white, 0, -0.14, 0.55)
-    k.box(2.7, 0.92, 0.07, C.white, 0, 0, 1.08)
-    for (const x of [-1.32, 1.32]) k.box(0.06, 0.92, 1.05, C.white, x, 0, 0.55)
-    k.box(1.7, 2.05, 0.04, '#C5D2D4', 0, 0, 0.02)
-  }),
-  'balcony-rail': make((k) => {
-    k.box(2.7, 0.14, 1.05, C.white, 0, -0.14, 0.5)
-    k.rod(0.022, [-1.32, 0.98, 1], [1.32, 0.98, 1], C.dark)
-    for (let i = 0; i < 14; i++) k.rod(0.01, [-1.32 + i * 0.203, 0, 1], [-1.32 + i * 0.203, 0.98, 1], C.dark)
-    for (const x of [-1.32, 1.32]) k.rod(0.022, [x, 0.98, 0], [x, 0.98, 1], C.dark)
-    k.box(1.7, 2.05, 0.04, '#C5D2D4', 0, 0, 0.02)
-    k.ball(0.17, C.leaf, 0.95, 0.42, 0.75)
-    k.tube(0.1, 0.27, C.bronze, 0.95, 0, 0.75, { top: 0.13, sides: 12 })
-  }),
-  boiler: make((k) => {
-    // the sun boilers of every roof in the city
-    k.solid(new THREE.CylinderGeometry(0.3, 0.3, 1.35, 16).rotateZ(Math.PI / 2), C.white, [0, 1.25, -0.35])
-    const p = k.box(1.6, 0.07, 1.5, '#66707E', 0, 0.5, 0.45)
-    p.rotation.x = 0.68
-    for (const x of [-0.55, 0.55]) k.rod(0.025, [x, 0, -0.35], [x, 1, -0.35], GREY), k.rod(0.025, [x, 0, 0.9], [x, 0.2, 0.9], GREY)
+  /** a big square sunshade over the tables */
+  shade: form((k) => {
+    k.box(0.5, 0.06, 0.5, 0, 0, 0, CONCRETE, STONE)
+    k.tube(0.025, 2.65, 0, 0, 0, '#D8D5CC', LACQUER, { sides: 8 })
+    const [r, y] = [1.35, 2.2]
+    const v: number[] = []
+    const ring: V3[] = [[-r, y, -r], [0, y + 0.03, -r], [r, y, -r], [r, y + 0.03, 0], [r, y, r], [0, y + 0.03, r], [-r, y, r], [-r, y + 0.03, 0]]
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % 8]
+      v.push(...p, ...([0, y + 0.42, 0] as V3), ...q)
+      v.push(...p, ...q, q[0], q[1] - 0.17, q[2], ...p, q[0], q[1] - 0.17, q[2], p[0], p[1] - 0.17, p[2])
+    })
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
+    g.computeVertexNormals()
+    k.put(g, '#EDE6D6', STONE)
   }),
 }
 export type ModelName = keyof typeof MODELS
-
-// ---- trees
-/** a bent leaf of a palm, with its fingers cut into both sides */
-function frond(long: number, wide: number, drop: number) {
-  const [p, idx]: number[][] = [[], []]
-  const n = 9
-  for (let i = 0; i <= n; i++) {
-    const t = i / n
-    const x = long * Math.sin(t * 1.35) * 0.95
-    const y = long * (0.34 * Math.sin(t * 2.2) - drop * t * t)
-    const w = wide * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.9)) * (i % 2 ? 1 : 0.62)
-    p.push(x, y - w * 0.45, -w, x, y, 0, x, y - w * 0.45, w)
-    if (i) for (const o of [0, 1]) idx.push(3 * i - 3 + o, 3 * i - 2 + o, 3 * i + o, 3 * i + o, 3 * i - 2 + o, 3 * i + 1 + o)
+/** the frames of a shop window, 3.4 m wide, on the wall at z = 0: white where the paint of each shop goes, by its kind of front */
+const front = (door: number, wide: number, bars: number[], foot: number) => form((k) => {
+  const w = '#FFFFFF'
+  const [z, d] = [0, 0.11]
+  k.box(3.32, 0.09, 0.13, 0, 2.42, z + 0.065, w).box(0.09, 2.42, d, -1.62, 0, z + d / 2, w).box(0.09, 2.42, d, 1.62, 0, z + d / 2, w)
+  for (const [a, b] of [[-1.58, door - wide / 2], [door + wide / 2, 1.58]]) {
+    if (b - a < 0.1) continue
+    k.box(b - a, foot, 0.14, (a + b) / 2, 0, z + 0.07, '#B9B0A0', STONE).box(b - a, 0.05, 0.13, (a + b) / 2, foot, z + 0.065, w)
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
-/** the head of a palm, one metre and a bit across for a height of one */
-export function palmHead(fan: boolean) {
-  const n = fan ? 26 : 19
-  return mergeGeometries(Array.from({ length: n }, (_, i) => {
-    const up = (i * 0.618) % 1
-    return frond(fan ? 1.35 : 2.6, fan ? 0.42 : 0.34, fan ? 0.3 + up * 0.6 : 0.25 + up * 0.55).rotateZ(fan ? 0.9 - up * 1.5 : 0.55 - up * 0.75).rotateY(i * 2.399)
-  }))
-}
-// ---- what moves
-/** a value along the car, from its tail to its nose, rounded between the points it is given at */
-const along = (points: [number, number][]) => {
-  const c = new THREE.SplineCurve(points.map((p) => new THREE.Vector2(...p))).getPoints(points.length * 14)
-  return (x: number) => {
-    let i = 1
-    while (i < c.length - 1 && c[i].x < x) i++
-    const [p, q] = [c[i - 1], c[i]]
-    return p.y + (q.y - p.y) * Math.min(1, Math.max(0, (x - p.x) / (q.x - p.x || 1)))
-  }
-}
-/**
- * A small town car, 4.24 m long and one unit wide, driving towards +x. Its skin is drawn over ribs, as a shipbuilder would:
- * at every rib the sill, the belly, the belt under the windows and the roof. Windows are the cells of that skin that are glass.
- */
-export function carParts() {
-  const top = along([[-2.12, 0.62], [-2.06, 0.9], [-1.92, 1.06], [-1.62, 1.36], [-1.2, 1.47], [-0.4, 1.51], [0.3, 1.44], [0.85, 1.17], [1.18, 0.99], [1.65, 0.9], [1.98, 0.77], [2.12, 0.55]])
-  const belt = along([[-2.12, 0.6], [-2.06, 0.86], [-1.92, 0.97], [-1, 0.95], [0.4, 0.92], [1.18, 0.9], [1.65, 0.83], [1.98, 0.71], [2.12, 0.53]])
-  const half = along([[-2.12, 0.4], [-2.02, 0.455], [-1.6, 0.49], [0, 0.5], [1.4, 0.49], [1.9, 0.445], [2.12, 0.36]])
-  const low = along([[-2.12, 0.36], [-1.9, 0.24], [0, 0.21], [1.9, 0.22], [2.12, 0.32]])
-  const ribs = [-2.12, -2.08, -2, -1.9, -1.8, -1.68, -1.5, -1.42, -1.1, -0.8, -0.45, -0.37, 0, 0.3, 0.42, 0.62, 0.84, 1.02, 1.18, 1.42, 1.65, 1.84, 1.98, 2.07, 2.12]
-  const rows = 11
-  const rib = (x: number): [number, number][] => {
-    const [t, b, w, l] = [top(x), belt(x), half(x), low(x)]
-    const up = Math.max(0, t - b)
-    const lean = Math.min(1, up / 0.5) * 0.13
-    return [[w * 0.9, l], [w * 0.985, l + 0.1], [w, l + (b - l) * 0.45], [w * 0.99, l + (b - l) * 0.68], [w * 0.955, b - 0.015], [w * 0.925, b + up * 0.06], [w * 0.925 - lean * 0.8, b + up * 0.8], [w * 0.88 - lean * 1.15, b + up * 0.93], [w * 0.7 - lean, t - 0.012], [w * 0.4, t + 0.012], [0, t + 0.018]]
-  }
-  const pos: number[] = []
-  for (const side of [1, -1]) for (const x of ribs) for (const [z, y] of rib(x)) pos.push(x, y, z * side)
-  const [paint, pane]: number[][] = [[], []]
-  const n = ribs.length
-  for (const s of [0, 1]) for (let i = 0; i < n - 1; i++) for (let j = 0; j < rows - 1; j++) {
-    const [p, q] = [s * n * rows + i * rows + j, s * n * rows + (i + 1) * rows + j]
-    const mid = (ribs[i] + ribs[i + 1]) / 2
-    // side windows between their pillars, the windscreen and the rear window
-    const door = j === 5 && mid > -1.42 && mid < 0.84 && !(mid > -0.45 && mid < -0.37)
-    const screen = j >= 7 && ((mid > 0.42 && mid < 1.02) || (mid > -1.9 && mid < -1.5))
-    const quad = [p, q, p + 1, p + 1, q, q + 1]
-    ;(door || screen ? pane : paint).push(...(s ? [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]] : quad))
-  }
-  // both share the corners, so that light runs over the glass and the metal as one
-  const skin = (index: number[]) => {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setIndex([...paint, ...pane])
-    g.computeVertexNormals()
-    // the two halves meet along the middle
-    const normal = g.getAttribute('normal')
-    for (let i = 0; i < pos.length / 3; i++) if (Math.abs(pos[i * 3 + 2]) < 1e-6) {
-      const l = Math.hypot(normal.getX(i), normal.getY(i)) || 1
-      normal.setXYZ(i, normal.getX(i) / l, normal.getY(i) / l, 0)
-    }
-    g.setIndex(index)
-    return g.toNonIndexed()
-  }
-  const round = (r: number, wide: number, x: number, sides: number) => new THREE.CylinderGeometry(r, r, wide, sides).rotateX(Math.PI / 2).translate(x, 0.31, 0)
-  const bare = (g: THREE.BufferGeometry) => ((g = g.index ? g.toNonIndexed() : g), g.deleteAttribute('uv'), g)
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, turn = 0) => bare(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z))
-  const sides = [-1, 1]
-  const wheels = mergeGeometries([
-    ...[-1.3, 1.28].flatMap((x) => [bare(round(0.375, 0.996, x, 22)), bare(round(0.31, 1.01, x, 22))]),
-    // what is dark: the joints of the doors, the grille, the lower lips
-    ...sides.flatMap((k) => [box(0.012, 0.6, 0.004, -0.41, 0.6, k * 0.5), box(0.012, 0.5, 0.004, 0.78, 0.62, k * 0.498), box(0.012, 0.36, 0.004, -1.08, 0.74, k * 0.494), box(2.05, 0.05, 0.012, 0, 0.26, k * 0.484)]),
-    box(0.03, 0.12, 0.5, 2.09, 0.43, 0), box(0.03, 0.05, 0.36, 2.105, 0.6, 0), box(0.03, 0.12, 0.62, -2.09, 0.42, 0),
-  ])
-  const hubs = mergeGeometries([
-    ...[-1.3, 1.28].flatMap((x) => [bare(round(0.2, 1.018, x, 16)), ...Array.from({ length: 5 }, (_, i) => bare(new THREE.BoxGeometry(0.05, 0.23, 1.02).translate(0, 0.115, 0).rotateZ((i / 5) * Math.PI * 2).translate(x, 0.31, 0)))]),
-    // number plates without a number, and the handles
-    box(0.012, 0.09, 0.27, 2.125, 0.45, 0), box(0.012, 0.09, 0.27, -2.125, 0.66, 0),
-    ...sides.flatMap((k) => [box(0.13, 0.018, 0.012, -0.22, 0.78, k * 0.5), box(0.13, 0.018, 0.012, -0.95, 0.79, k * 0.497)]),
-  ])
-  const lights = mergeGeometries(sides.flatMap((k) => [box(0.17, 0.1, 0.12, 1.99, 0.65, k * 0.345, k * 0.55)]))
-  const tails = mergeGeometries(sides.flatMap((k) => [box(0.1, 0.24, 0.09, -2.03, 0.83, k * 0.385, -k * 0.35)]))
-  const mirrors = sides.map((k) => bare(new THREE.SphereGeometry(0.075, 10, 8).scale(0.8, 0.75, 0.62).translate(0.66, 0.99, k * 0.52)))
-  const body = skin(paint)
-  return { body: mergeGeometries([body, ...mirrors]), glass: skin(pane), wheels, hubs, lights, tails }
-}
-/** what a car is made of: lacquer, glass, rubber, metal. The sky lies on the first two. */
-export const carSkins = (): Record<'body' | 'glass' | 'wheels' | 'hubs' | 'lights' | 'tails', THREE.Material> => {
-  const of = (color: string, roughness: number, metalness: number, envMapIntensity: number) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMap: roomLight(), envMapIntensity })
-  return { body: of('#ffffff', 0.24, 0.1, 0.75), glass: of('#1d242c', 0.05, 0.2, 1.1), wheels: of('#26262a', 0.85, 0, 0.3), hubs: of('#C9CCCB', 0.35, 0.6, 0.8), lights: of('#F4F1E6', 0.1, 0.1, 1), tails: of('#A32A28', 0.18, 0, 0.9) }
-}
-export const COATS = ['#F4F4F2', '#F4F4F2', '#EDEDEA', '#C3C7CA', '#8D9298', '#55595F', '#2F3237', '#3F5674', '#A03A34', '#D9D2C4'].map((c) => new THREE.Color(c))
-/** it drives towards +x */
-export const bus = make((k) => {
-  k.box(11.4, 2.55, 2.45, C.white, 0, 0.42, 0, { round: 0.2 })
-  k.box(11.44, 0.5, 2.48, C.leaf, 0, 0.55, 0, { round: 0.04 })
-  for (const z of [-1.23, 1.23]) {
-    k.box(10.2, 0.95, 0.03, '#66707E', -0.3, 1.45, z, { ink: false })
-    for (let i = 0; i < 7; i++) k.box(0.07, 0.95, 0.045, C.white, -4.6 + i * 1.42, 1.45, z, { ink: false })
-    for (const x of [-3.6, 3.7]) k.solid(new THREE.CylinderGeometry(0.48, 0.48, 0.12, 24).rotateX(Math.PI / 2), C.dark, [x, 0.48, z * 0.97], { ink: false }), k.solid(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 16).rotateX(Math.PI / 2), GREY, [x, 0.48, z * 0.97], { ink: false })
-  }
-  for (const x of [1.2, 4.7]) k.box(1.05, 1.9, 0.05, '#7E8792', x, 0.62, 1.225)
-  k.box(0.04, 1.35, 2.1, '#66707E', 5.7, 1.2, 0, { ink: false })
-  k.box(0.05, 0.27, 1.5, C.yellow, 5.71, 2.62, 0, { ink: false })
-  for (const z of [-0.95, 0.95]) k.box(0.04, 0.16, 0.3, C.glow, 5.71, 0.72, z, { ink: false })
+  for (const x of [door - wide / 2, door + wide / 2, ...bars]) k.box(0.055, 2.42 - (bars.includes(x) ? foot : 0), 0.1, x, bars.includes(x) ? foot : 0, z + 0.05, w)
+  k.box(wide, 0.06, 0.09, door, 2.08, z + 0.045, w).box(wide, 0.12, 0.07, door, 0, z + 0.035, w)
+  if (wide > 1.3) k.box(0.06, 2.08, 0.08, door, 0, z + 0.04, w)
+  for (const x of wide > 1.3 ? [door - 0.09, door + 0.09] : [door + wide / 2 - 0.13]) k.rod(0.013, [x, 0.8, z + 0.12], [x, 1.3, z + 0.12], '#C9CCCB', STEEL)
+  k.box(wide + 0.1, 0.05, 0.42, door, 0, z + 0.21, CONCRETE, STONE)
+  // the box of the rolling shutter
+  k.box(3.34, 0.14, 0.22, 0, 2.46, z + 0.11, '#C9C7BF', PLASTIC, 0.02)
 })
-export const cycle = make((k) => bicycle(k, C.red))
+export const FRONTS = [front(1.1, 0.95, [-0.55], 0.45), front(-1.1, 0.95, [0.5], 0.18), front(0, 1.7, [], 0.32), front(0, 0.95, [], 0.62)]
+/** which part of each of them is a door: from where to where */
+export const DOORS = [[0.62, 1.58], [-1.58, -0.62], [-0.85, 0.85], [-0.48, 0.48]]
+/** a shop that has rolled its shutter down */
+export const shutter = form((k) => {
+  for (let i = 0; i < 25; i++) k.box(3.2, 0.085, 0.03, 0, 0.02 + i * 0.098, 0.05, '#FFFFFF', ZINC, 0, 0.16)
+  for (const x of [-1.64, 1.64]) k.box(0.08, 2.46, 0.09, x, 0, 0.045, '#8E9394', ZINC)
+  k.box(3.34, 0.14, 0.22, 0, 2.46, 0.11, '#C9C7BF', PLASTIC, 0.02)
+})
+/** a kiosk that stands by itself on a boulevard or in a garden */
+export const kiosk = form((k) => {
+  const c = '#2F5A46'
+  k.box(3.4, 0.12, 2.6, 0, 0, 0, CONCRETE, STONE)
+  k.box(3.2, 1.02, 0.08, 0, 0.12, 1.16, c, LACQUER).box(3.2, 2.5, 0.08, 0, 0.12, -1.16, c, LACQUER)
+  for (const x of [-1.6, 1.6]) k.box(0.08, 2.5, 2.4, x, 0.12, 0, c, LACQUER)
+  for (let i = 0; i < 9; i++) k.box(0.03, 0.9, 0.02, -1.4 + i * 0.35, 0.18, 1.21, '#274B3A', LACQUER)
+  for (const x of [-1.56, 0, 1.56]) k.box(0.07, 1.4, 0.07, x, 1.14, 1.16, c, LACQUER)
+  k.box(3.3, 0.05, 0.5, 0, 1.14, 1.3, '#C9C3B4', STONE)
+  k.box(4, 0.12, 3.4, 0, 2.62, 0.2, '#E9E4D6', PLASTIC, 0.03).box(3.9, 0.02, 3.3, 0, 2.6, 0.2, '#D8D2C2', PLASTIC)
+})
+
+// ---- what moves; the cars are in cars.ts and the bus in bus.ts
+export { COATS, car } from './cars'
+export { bus } from './bus'
+/** the bicycle that rides: it drives towards +x */
+export const cycle = () => {
+  const k = new Form()
+  k.at = new THREE.Matrix4().makeRotationY(Math.PI / 2)
+  bicycle(k, '#A8322B', 6)
+  return { body: k.done(), ink: [] as number[] }
+}
 export const cat = make((k) => {
   const c = '#A8998A'
   k.solid(new THREE.CapsuleGeometry(0.075, 0.13, 5, 12).rotateX(-0.45), c, [0, 0.16, 0], { ink: false })
   k.ball(0.07, c, 0, 0.32, 0.07)
   for (const s of [-1, 1]) k.solid(new THREE.ConeGeometry(0.026, 0.055, 4), c, [s * 0.038, 0.395, 0.065], { ink: false }), k.solid(new THREE.CapsuleGeometry(0.02, 0.13, 4, 8), c, [s * 0.04, 0.09, 0.09], { ink: false })
   k.rod(0.017, [0, 0.06, -0.09], [0.13, 0.05, -0.24], c)
-})
-/** it walks towards +z */
-export const dog = make((k) => {
-  const c = '#C9A67C'
-  k.solid(new THREE.CapsuleGeometry(0.095, 0.27, 5, 12).rotateX(Math.PI / 2), c, [0, 0.31, 0], { ink: false })
-  k.solid(new THREE.SphereGeometry(0.085, 14, 12), c, [0, 0.45, 0.25], { ink: false })
-  k.solid(new THREE.CapsuleGeometry(0.036, 0.07, 4, 8).rotateX(Math.PI / 2), c, [0, 0.43, 0.345], { ink: false })
-  for (const s of [-1, 1]) {
-    k.solid(new THREE.CapsuleGeometry(0.023, 0.06, 4, 8), '#8d6f4d', [s * 0.083, 0.44, 0.23], { ink: false })
-    for (const z of [-0.14, 0.14]) k.rod(0.022, [s * 0.055, 0.27, z], [s * 0.055, 0, z], c)
-  }
-  k.rod(0.016, [0, 0.36, -0.22], [0, 0.55, -0.34], c)
 })

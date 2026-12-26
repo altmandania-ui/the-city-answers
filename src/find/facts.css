@@ -156,3 +156,113 @@
 }
 @media (prefers-reduced-motion: reduce) { .fq-arrow, .fs-mark { transition: none; } }
 @media print { .fq-head { break-inside: avoid; } }
+
+/* few words: a drawing, its number, one word. Two in a row; the pressed one opens as wide as the panel */
+.pic { display: block; width: 100%; height: auto; overflow: visible; }
+.pic-speed { display: block; width: 40px; height: 40px; }
+.fq-list.is-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; column-gap: 12px; row-gap: 6px; padding-top: 8px; }
+.is-tiles > .fq { border: 0; min-width: 0; }
+.is-tiles > .fq.is-open { grid-column: 1 / -1; }
+.is-tiles .fq-head { grid-template-columns: minmax(0, 1fr); gap: 4px; min-height: 0; padding: 10px; border-radius: 12px; }
+.is-tiles .fq-draw { order: -1; }
+.is-tiles .fq-draw .pic { max-width: 176px; }
+.is-tiles .fq-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; }
+.is-tiles .fq-say b { font-size: 25px; white-space: nowrap; }
+.is-tiles .fq-say > span:not(.fs-live) { font-size: 15px; }
+.is-tiles .fq-arrow { display: none; }
+.is-tiles .fq.is-open > .fq-head { grid-template-columns: 1fr 1fr; align-items: center; }
+.is-tiles .fq.is-open > .fq-head .fq-draw { order: 0; }
+.fq-list.is-names { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
+.is-names > .fq { border: 0; }
+.is-names > .fq.is-open { flex: 1 0 100%; }
+.is-names > .fq > .fq-head { display: inline-block; width: auto; min-height: 32px; padding: 4px 13px; font-size: 14px; background: #F2EEE7; border-radius: 999px; }
+.is-names .fq-arrow { display: none; }
+.fq-counts { border-top: 0; }
+.fq-counts li { border: 0; }
+.fq-counts li > * { min-height: 58px; border-radius: 12px; }
+.fq-counts .fq-count .fs-sign { width: 26px; height: 24px; }
+.fq-open .fq-ticks { justify-content: flex-start; }
+@media (max-width: 760px) { .is-names > .fq > .fq-head { min-height: var(--tap); } }
+
+/* the four ways to read a school: four squares of the board's path */
+.fs-body > .ft-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-self: stretch; margin: 4px 0 10px; }
+.ft-tabs button { display: grid; justify-items: center; gap: 0; min-height: 66px; padding: 5px 2px 4px; font: 500 14.5px/1.25 var(--font-text); color: var(--ink); background: #F5D3D6; border: 1.3px solid #5B5752; border-inline-start-width: 0; box-shadow: 0 5px 0 #DD7C86, 0 6px 0 #5B5752; cursor: pointer; }
+.ft-tabs button:first-child { border-inline-start-width: 1.3px; }
+.ft-tabs button svg { width: 48px; height: 32px; }
+.ft-tabs button:hover { background: #F2C3C6; }
+.ft-tabs button[aria-pressed='true'] { background: #FBE58B; font-weight: 600; }
+.ft-tabs button:focus-visible { outline: 2.5px solid #2F2C2A; outline-offset: -4px; }
+
+/* the schools of the project, one quiet line */
+.fs-side .sch-schools.is-line { flex-wrap: nowrap; justify-content: space-between; gap: 2px; margin: 0 0 6px; }
+.sch-schools.is-line button { flex: none; min-height: 32px; padding: 2px 5px; font-size: 13.5px; font-weight: 400; color: var(--muted); background: none; border-radius: 6px; }
+.sch-schools.is-line button svg { display: block; }
+.sch-schools.is-line button:hover { color: var(--ink); }
+.sch-schools.is-line button[aria-pressed='true'] { color: var(--ink); font-weight: 600; background: linear-gradient(transparent 62%, color-mix(in oklab, var(--accent) 45%, transparent) 62% 88%, transparent 88%); }
+
+/* what stands around: the thing itself, how many, its name */
+.thing { display: block; width: 100%; height: auto; }
+.fq-reach { display: flex; gap: 6px; }
+.fq-reach button { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 4px 2px; font: 400 13.5px/1.2 var(--font-text); color: var(--muted); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+.fq-reach svg { width: 64px; height: 40px; }
+.fq-reach button[aria-pressed='true'] { color: var(--ink); font-weight: 600; }
+.fq-reach button:not([aria-pressed='true']) svg { opacity: 0.6; }
+.fq-reach button:hover svg { opacity: 1; }
+.fq-board { gap: 18px; margin-top: 6px; }
+.fq-title { border-bottom: 0; padding-bottom: 0; }
+.fq-list.is-things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; gap: 8px; }
+.is-things > .fq { border: 0; min-width: 0; }
+.is-things > .fq.is-open { grid-column: 1 / -1; }
+.is-things .fq-head { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0; min-height: 0; padding: 6px 4px 10px; text-align: center; border-radius: 12px; }
+.is-things .fq-draw { order: -1; width: 100%; max-width: 116px; }
+.is-things .fq-arrow { display: none; }
+.is-things .fq-say { gap: 0; }
+.is-things .fq-say b { font-size: 24px; }
+.is-things .fq-say > span:not(.fs-live) { font-size: 14.5px; }
+.is-things .fq.is-open > .fq-head { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 14px; }
+.is-things .fq.is-open .fq-draw { order: 0; width: 100px; }
+.fq-things .fq-counts { gap: 8px; }
+.fq-things .fq-counts li > * { justify-items: center; gap: 0; padding: 6px 4px 10px; font-size: 14.5px; }
+.fq-things .fq-count { flex-direction: column-reverse; gap: 0; width: 100%; }
+.fq-things .fq-count .thing { max-width: 100px; }
+.fq-things .fq-count b { font-size: 24px; }
+.fq-things .fq-counts div { opacity: 0.55; }
+
+/* everything the catalog has for this place: by the drawing, then the name */
+.fs-units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 10px; }
+.fs-unit, .fs-unit:last-child { border: 0; border-radius: 12px; }
+.fs-unit.is-on { grid-column: 1 / -1; box-shadow: none; }
+.fs-unit:not(.is-on) .fs-unithead { flex-wrap: wrap; padding: 8px; }
+.fs-unit:not(.is-on) .fs-minis { order: -1; width: 100%; height: 80px; justify-content: center; }
+.fs-unit:not(.is-on) .fs-minis img, .fs-unit:not(.is-on) .fs-minis .fs-blank { width: auto; min-width: 0; flex: 0 1 100px; height: 80px; }
+.fs-unit.is-on .fs-unithead { padding-inline: 10px; }
+.fs-head { gap: 2px; }
+.fs-page .fs-title { font-size: 2rem; font-weight: 600; }
+.fq-open .fq-ticks { grid-column: 1; }
+.is-tiles > .fq.is-open { margin-block: 4px; }
+
+/* the same head over the knowledge map */
+.km-head { flex: none; }
+.km-head .fs-head { display: grid; gap: 2px; }
+.km-head .fs-title { margin: 0; grid-area: auto; font-size: 2rem; font-weight: 600; }
+.km-head .sch-schools.is-line { flex-wrap: nowrap; justify-content: space-between; gap: 0; margin: 0 0 6px; }
+.km-head .ft-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 10px 0 14px; }
+.km-side .km-nav:not(:has(button:enabled)) { display: none; }
+.km-two { display: flex; gap: 14px; }
+.km-two button { min-height: 32px; padding: 2px; font: 400 15px/1.2 var(--font-text); color: #6f6a64; background: none; border: 0; cursor: pointer; }
+.km-two button[aria-pressed='true'] { color: #2b2624; font-weight: 600; background: linear-gradient(transparent 62%, color-mix(in oklab, var(--accent) 45%, transparent) 62% 84%, transparent 84%); }
+.km-two button:focus-visible { outline: 2px solid #2b2624; outline-offset: 2px; }
+.ft-tabs button { font-size: 14px; }
+@media (max-width: 760px) { .km-head .sch-schools.is-line { overflow-x: auto; } }
+
+/* the layers: the drawing is the switch */
+.km-signs li button { gap: 0; min-height: 0; padding: 4px 2px 7px; background: none; }
+.km-signs li button .thing { width: 100%; max-width: 88px; height: auto; }
+.km-signs li button[aria-pressed='false'] .thing { opacity: 0.6; }
+.km-signs li button[aria-pressed='false']:hover .thing { opacity: 1; }
+.fs-side .km-signs { margin-top: 0; }
+.fs-lift { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 14px 4px 10px; font: 500 14.5px/1.2 var(--font-text); color: var(--ink); background: #F2EEE7; border: 0; border-radius: 999px; cursor: pointer; }
+.fs-lift svg { width: 40px; height: 27px; }
+.fs-lift:hover { background: #F6EBC4; }
+.fs-lift:focus-visible { outline: 2px solid #2b2624; outline-offset: 2px; }
+.fs-said { position: absolute; top: 14px; right: 14px; max-width: min(380px, calc(100% - 28px)); margin: 0; padding: 8px 14px; font: 400 14.5px/1.4 var(--font-text); color: #2b2624; background: #fdfaeb; border-radius: 10px; }

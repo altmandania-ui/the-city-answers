@@ -17,6 +17,8 @@ export class Lights {
   private of = new Map<number, { j: number; group: number }>()
   /** people who stand at a crossing without a light and want to pass, or are on it: cars stop for them */
   claims = new Map<number, number>()
+  /** what a light that the project proposes says to the cars */
+  ours = new Map<number, 'go' | 'amber' | 'stop'>()
 
   constructor(signals: P2[], crossings: Crossing[], streets: Street[]) {
     const add = (at: P2, axis: P2) => this.junctions.push({ at, axis, shift: Math.abs(Math.sin(at[0] * 12.9 + at[1] * 78.2) * 4375) % (PHASE * 2) })
@@ -52,6 +54,11 @@ export class Lights {
   cars(j: number, group: number, clock: number): 'go' | 'amber' | 'stop' {
     const t = this.into(j, group, clock)
     return t < CARS ? 'go' : t < AMBER ? 'amber' : 'stop'
+  }
+  /** the clock of one junction runs ahead */
+  hurry(c: Crossing, by: number) {
+    const o = this.of.get(c.id)
+    if (o) this.junctions[o.j].shift += by
   }
   /** the little green man: `left` is how long it stays as it is */
   walk(c: Crossing, clock: number): { go: boolean; left: number; part: number } {

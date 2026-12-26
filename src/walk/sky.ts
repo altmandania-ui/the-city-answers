@@ -30,9 +30,9 @@ export function sky() {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { top: { value: new THREE.Color(SKY.top) }, mid: { value: new THREE.Color(SKY.mid) }, haze: { value: new THREE.Color(SKY.haze) }, sun: { value: SUN }, mist: { value: noise() }, t: { value: 0 } },
+    uniforms: { top: { value: new THREE.Color(SKY.top) }, mid: { value: new THREE.Color(SKY.mid) }, haze: { value: new THREE.Color(SKY.haze) }, sun: { value: SUN }, mist: { value: noise() }, t: { value: 0 }, cloud: { value: new THREE.Color('#FFFDF8') }, warm: { value: new THREE.Color('#FFE6B8') }, night: { value: 0 } },
     vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
-    fragmentShader: `uniform vec3 top, mid, haze, sun; uniform float t; uniform sampler2D mist; varying vec3 d;
+    fragmentShader: `uniform vec3 top, mid, haze, sun, cloud, warm; uniform float t, night; uniform sampler2D mist; varying vec3 d;
 float soft(vec2 p) { return texture2D(mist, p / 128.0).r; }
 float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * soft(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
 void main() {
@@ -40,11 +40,16 @@ void main() {
   float h = max(n.y, 0.0);
   vec3 c = mix(haze, mid, smoothstep(0.0, 0.22, h));
   c = mix(c, top, smoothstep(0.15, 0.85, h));
+  // the stars, and the light over the city
+  vec3 cell = floor(n * 190.0);
+  float chance = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  c += night * smoothstep(0.08, 0.5, h) * step(0.9972, chance) * (0.35 + 0.65 * fract(chance * 731.0)) * smoothstep(0.55, 0.1, length(fract(n * 190.0) - 0.5)) * 1.5;
   vec2 p = n.xz / (h + 0.16) * 1.25 + t * 0.004;
   float k = smoothstep(0.52, 0.78, fbm(p)) * smoothstep(0.03, 0.22, h);
-  c = mix(c, vec3(1.0, 0.995, 0.98) * (0.93 + 0.1 * fbm(p * 2.0 + 3.0)), k * 0.85);
+  c = mix(c, cloud * (0.93 + 0.1 * fbm(p * 2.0 + 3.0)), k * (0.85 - 0.4 * night));
   float s = max(dot(n, sun), 0.0);
-  c += vec3(1.0, 0.9, 0.7) * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.14);
+  c += warm * (1.0 - night) * (pow(s, 1400.0) * 9.0 + pow(s, 90.0) * 0.4 + pow(s, 7.0) * 0.16);
+  c += vec3(0.9, 0.94, 1.0) * night * (smoothstep(0.99955, 0.9997, s) * 1.8 + pow(s, 260.0) * 0.22);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -53,7 +58,7 @@ void main() {
   const o = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m)
   o.frustumCulled = false
   o.renderOrder = -100
-  return { mesh: o, tick: (t: number, eye: THREE.Vector3) => ((m.uniforms.t.value = t), o.position.copy(eye), o.scale.setScalar(900)) }
+  return { mesh: o, look: m.uniforms, tick: (t: number, eye: THREE.Vector3) => ((m.uniforms.t.value = t), o.position.copy(eye), o.scale.setScalar(900)) }
 }
 /** the same sky, as light on whatever shines */
 export function skyLight(three: THREE.WebGLRenderer) {

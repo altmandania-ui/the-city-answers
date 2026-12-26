@@ -147,7 +147,7 @@ def street_of(layers: dict[int, gis.Layer], crowns: gis.Layer, osm: Osm | None, 
         h, shape = f["a"].get("gova_simplex_2019"), polygon_of(f["g"])
         if isinstance(h, (int, float)) and 2 < h < TALLEST_M and shape is not None and inside(p := shape.representative_point()):
             heights.append(Height(at=frame.to_map(p.x, p.y), metres=round(h, 1)))
-    numbers = {(n, *frame.to_map(p.x, p.y)) for f in layers[gis.NUMBERS].features if inside(p := point_of(f["g"])) and (n := f["a"].get("ms_bayit")) and isinstance(n, int)}
+    numbers = {(n, *frame.to_map(p.x, p.y), clean(f["a"].get("t_rechov")) or "") for f in layers[gis.NUMBERS].features if inside(p := point_of(f["g"])) and (n := f["a"].get("ms_bayit")) and isinstance(n, int)}
     ways = [Bikeway(line=frame.path(line.coords), width=f["a"].get("width") if isinstance(f["a"].get("width"), (int, float)) else None,
                     both=clean(f["a"].get("direction")) == "דו סטרי", road=clean(f["a"].get("miflas")) == "כביש")
             for f in layers[gis.BIKEWAYS].features for line in clipped_lines(lines_of(f["g"]), frame, 0.4)]
@@ -155,7 +155,7 @@ def street_of(layers: dict[int, gis.Layer], crowns: gis.Layer, osm: Osm | None, 
     missing = [f"city:{n}" for n in LAYERS if not layers[n].ok] + ([] if crowns.ok else [f"city:{gis.CANOPIES}"]) + ([] if osm else ["osm"])
     return Street(
         things=things_of(layers, osm, frame), trees=[Tree(at=frame.to_map(p.x, p.y), kind=tree_kind(name), name=name) for p, name in trees],
-        crowns=crowns_of(crowns.features, [p for p, _ in trees], frame), shops=shops, numbers=[Number(at=[x, y], n=n) for n, x, y in sorted(numbers)],
+        crowns=crowns_of(crowns.features, [p for p, _ in trees], frame), shops=shops, numbers=[Number(at=[x, y], n=n, street=name or None) for n, x, y, name in sorted(numbers)],
         heights=heights, bikeways=[w for w in ways if len(w.line) > 1], barriers=[b for b in barriers if len(b.line) > 1],
         crossings=crossings_of(osm, [p for f in layers[gis.SIGNALS].features if (p := point_of(f["g"]))], frame), ground=ground_of(layers[gis.PLOTS].features, layers[gis.STREETS].features, layers[gis.BUILDINGS].features, frame, school), missing=missing)
 

@@ -143,13 +143,52 @@ export async function parkingOf(id: string): Promise<Parking | null> {
   }
 }
 
+/** what the city knows of one house (server/app/houses.py); what it does not know is left out. `stilts`: 2, the ground floor is open columns; 1, part of it */
+export type HouseFact = { at: P2; year?: number; stilts?: 0 | 1 | 2; sort?: 'shed' | 'public' | 'work'; kept?: boolean; fabric?: boolean; white?: boolean; tama?: { new: boolean; stage: 'done' | 'work' } }
+/** what the signs of the streets say (server/app/signposts.py). A one-way street is drawn in the direction it is driven */
+export type Signs = {
+  streets: { name: string; says: string | null; en: string | null; ar: string | null; sort: string | null; oneway: boolean; speed: number | null; line: P2[] }[]
+  signs: { kind: 'stop' | 'give_way' | 'waste_basket' | 'post_box'; at: P2 }[]
+  stops: { at: P2; name: string; n: number | null }[]
+  taxis: P2[]
+  loading: { at: P2; says: string[] }[]
+  recycling: { at: P2; sort: 'battery' | 'glass' | 'carton' | 'paper' | 'packaging' | 'electronics' | 'textile' | 'waste' | null }[]
+}
+/** the small true things along the streets (server/app/facts.py), for the schools whose file has them */
+export type Facts = {
+  /** the paid zone the school is in, and the hours in it, as the city's booklet of 2025 has them */
+  parking: { zone: string; hours: string[] } | null
+  /** the edge of the road, on its very line, cut where the rule changes. blue-white: paid parking (OpenStreetMap has its zone);
+   *  red-white and red-yellow: nobody may stop there by the regulations. An edge that is not here: nobody told us, plain stone. */
+  kerbs: { line: P2[]; paint: 'blue-white' | 'red-white' | 'red-yellow'; why: 'paid' | 'crossing' | 'junction' | 'bus stop'; zone: string | null }[]
+  /** the houses that have a blue bin for paper and an orange one for packaging, and the days they are emptied */
+  bins: { at: P2; paper: string | null; packaging: string | null }[]
+  /** the building sites and how far each has come; `dug`: only a hole or foundations, so no house stands there */
+  sites: { at: P2; address: string | null; stage: string; dug: boolean }[]
+  /** the houses with a transformer room of the electric company */
+  power: P2[]
+  /** where one may only drive on, or only turn: the junction, and a point on the way to it */
+  turns: { at: P2; from: P2; only: 'right' | 'left' | 'straight' }[]
+  /** the poles that are of wood or of iron */
+  poles: { at: P2; made: 'wood' | 'iron' }[]
+  /** the buses of each stop, by the number of the stop */
+  lines: { n: string; lines: string[] }[]
+  /** containers for plastic bottles */
+  bottles: P2[]
+}
 /** what really stands in the streets around a school (server/app/street.py); null when it did not load */
 export type Street = {
+  /** the facts of the houses, for the schools that have a file of them */
+  houses?: { quarter: string | null; houses: HouseFact[] } | null
+  /** what its signs say, for the schools that have a file of them */
+  signs?: Signs | null
+  facts?: Facts | null
   things: { kind: string; at: P2; n: number | null; name: string | null }[]
   trees: { at: P2; kind: 'palm' | 'fan-palm' | 'cypress' | 'pine' | 'ficus' | 'jacaranda' | 'flame' | 'olive' | 'round'; name: string | null }[]
   crowns: { at: P2; r: number }[]
-  shops: { at: P2; says: string; group: 'food' | 'grocery' | 'shop' | 'care' | 'service' }[]
-  numbers: { at: P2; n: number }[]
+  shops: { at: P2; says: string; group: 'food' | 'grocery' | 'shop' | 'care' | 'service'; /** as on its sign, where OpenStreetMap has it */ name?: string }[]
+  /** the houses, by the address the city gives them */
+  numbers: { at: P2; n: number; street?: string | null }[]
   heights: { at: P2; metres: number }[]
   bikeways: { line: P2[]; width: number | null; both: boolean; road: boolean }[]
   barriers: { line: P2[]; wall: boolean }[]
@@ -171,8 +210,11 @@ export function streetOf(id: string): Promise<Street | null> {
   if (!s) {
     // the file that was prepared in advance is whole; the server is asked only where there is none
     const file = encodeURIComponent(id)
+    const houses = get<Street['houses']>(`${import.meta.env.BASE_URL}streets-more/houses-${file}.json`, 20000).catch(() => null)
+    const signs = get<Signs>(`${import.meta.env.BASE_URL}streets-more/signs-${file}.json`, 20000).catch(() => null)
     s = get<Street>(`${import.meta.env.BASE_URL}streets/${file}.json`, 20000)
       .catch(() => (API === null ? Promise.reject(new Error('no server')) : get<Street>(`${API}/api/schools/${file}/street`, 60000)))
+      .then(async (r) => ({ ...r, houses: await houses, signs: await signs }))
       .then((r) => (r.missing.length && streets.delete(id), r)).catch(() => (streets.delete(id), null))
     streets.set(id, s)
   }

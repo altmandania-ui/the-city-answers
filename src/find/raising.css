@@ -1,0 +1,19 @@
+/* the street that builds itself while the real one is being made */
+.rz { display: grid; justify-items: center; gap: 14px; }
+.rz p { margin: 0; font-size: 22px; font-weight: 500; }
+.rz-scene { position: relative; width: min(760px, 90vw, 78vh); aspect-ratio: 480 / 398; direction: ltr; }
+.rz-scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; will-change: transform, opacity; }
+.rz-lit { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .rz-up { animation: rz-up 0.55s cubic-bezier(0.3, 1.35, 0.5, 1) both; }
+  .rz-in { animation: rz-in 0.4s ease-out both; }
+  .rz-lit { animation: rz-lit 6s linear infinite backwards; }
+  .rz-open { animation: rz-open 6s linear infinite both; transform-origin: 40.5% 47%; }
+  .rz-child { animation: rz-child 6s linear infinite both; }
+}
+@keyframes rz-up { from { opacity: 0; transform: translateY(-16%); } 45% { opacity: 1; } }
+@keyframes rz-in { from { opacity: 0; transform: translateY(5%); } }
+@keyframes rz-lit { 0% { opacity: 0; } 3%, 70% { opacity: 1; } 78%, 100% { opacity: 0; } }
+@keyframes rz-open { 0% { opacity: 0; transform: scale(0.5); } 6%, 66% { opacity: 1; transform: scale(1); } 76%, 100% { opacity: 0; transform: scale(0.5); } }
+@keyframes rz-child { 0% { opacity: 0; transform: none; } 5% { opacity: 1; } 78% { opacity: 1; } 84%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.rz .pill { padding: 4px 2px; font-size: 16px; font-weight: 500; border-bottom: 1.5px dashed currentColor; }
