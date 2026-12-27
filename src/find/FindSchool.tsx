@@ -11,13 +11,13 @@ import { rootOf, type Board, type Key } from './Facts'
 import { SchoolData } from './SchoolData'
 import { ThinkPanel, useThinking } from './Think'
 import { allSchools, canThink, parkingOf, streetOf, type Parking, type Street, heldPlan, planOf, search, typedWords, type Plan, type PlanPlace, type School, type Suggestion } from './api'
-import { TAB_EVENT, setFrom as leaveFor, takeTab, takeWalk, type Tab } from './back'
+import { ID_OF, TAB_EVENT, foundOf, setFrom as leaveFor, takeTab, takeWalk, type Tab } from './back'
 import { FIRST_ON, LayersGround, LayersMarks, layersOfSchool, type Said } from './Layers'
 import { LiftedLayers, liftView, stopsOf, type Held as InHand } from './Lifted'
 import { LayerSwitches } from '../components/LayerSwitches'
 import { child } from './child.json'
 import { ToArnon } from '../components/ToArnon'
-import { SchoolHead, Tabs } from '../components/SchoolHead'
+import { SchoolHead, SchoolMaps, Tabs } from '../components/SchoolHead'
 import { TAB_SIGN } from '../components/Things'
 import { FindMap, SignIcon, type Shown, type SignKind } from './FindMap'
 import './find.css'
@@ -190,7 +190,7 @@ function Search({ schools, onPick, onStatus }: { schools: School[] | null; onPic
               <li key={s.id} id={`${listId}-${s.id}`} role="option" aria-selected={i === active} className={`fs-opt${i === active ? ' is-active' : ''}`} onPointerMove={() => setActive(i)} onClick={() => onPick(s)}>
                 <span className="fs-optname">{marked(s.name)}</span>
                 <span className="fs-optsub">{[address(s), s.stage].filter(Boolean).join(' · ')}</span>
-                {s.known && <span className="fs-tag">יש מפת ידע</span>}
+                {s.known && <span className="fs-tag">במפות החקירה</span>}
               </li>
             ))}
           </ul>
@@ -605,9 +605,7 @@ export function FindSchool() {
   const pick = (s: School) => (location.hash = hashOf(s.id))
   /** a school of the project, from the buttons: it opens here, on its own figures */
   const openKnown = (slug: string) => {
-    const s = listed?.find((x) => x.known === slug)
-    if (!s) return
-    if (s.id !== id || placeId) pick(s)
+    if (ID_OF[slug] !== id || placeId) location.hash = hashOf(ID_OF[slug])
   }
   const note = (key: string) => plan?.notes.find((n) => n.key === key)?.text
   /** said elsewhere on the page, in its place */
@@ -637,7 +635,7 @@ export function FindSchool() {
       )}
       <div className="sch-side fs-side" ref={side}>
         <p className="fs-live" role="status">{status}</p>
-        <SchoolHead current={id ? (school?.known ?? 'found') : 'find'} name={id ? (school?.name ?? 'בית ספר') : 'איזה בית ספר?'} where={id && school ? [address(school), school.stage].filter(Boolean).join(' · ') : undefined} onSchool={openKnown} heading={heading} />
+        <SchoolHead current={id ? (foundOf(hashOf(id)) ?? 'found') : 'find'} name={id ? (school?.name ?? 'בית ספר') : 'איזה בית ספר?'} where={id && school ? [address(school), school.stage].filter(Boolean).join(' · ') : undefined} onSchool={openKnown} heading={heading} />
         <div className={`fs-body${plan && fresh === id ? ' is-new' : ''}`} ref={body}>
           {!id ? (
             schools === 'down' ? (
@@ -688,6 +686,7 @@ export function FindSchool() {
               <Tabs has={['think', 'around', 'all', ...(known ? (['layers', 'data'] as const) : [])].filter((x) => x !== 'think' || canThink) as Tab[]} tab={mode === 'data' && !known ? 'around' : mode} onTab={setMode} />
               {layered ? (
                 <>
+                  {known && <SchoolMaps slug={known.slug} now="area" />}
                   <LayerSwitches all={layersOfSchool(layered)} on={laid} set={setLaid} toggle={(k) => setLaid((was) => {
                     const now = new Set(was)
                     if (!now.delete(k)) now.add(k)
@@ -782,7 +781,7 @@ export function FindSchool() {
                 <details key={mode}>
                   <summary>על הנתונים</summary>
                   <p className="sch-grey">
-                    {mode === 'think' || mode === 'data' ? 'לפי הדרכים מהבתים לשער, עד 300 מ׳ מבית הספר.' : known ? (note('known-route') ?? note('known') ?? 'לבית הספר הזה יש מפת ידע מלאה, עם הדרך.') : 'לפי סוג מקום, עד 300 מ׳. לא לפי מסלול הליכה.'}
+                    {mode === 'think' || mode === 'data' ? 'לפי הדרכים מהבתים לשער, עד 300 מ׳ מבית הספר.' : known ? (note('known-route') ?? note('known') ?? 'לבית הספר הזה יש מפה מלאה, עם הדרך. היא תחת לאורך הדרך.') : 'לפי סוג מקום, עד 300 מ׳. לא לפי מסלול הליכה.'}
                   </p>
                   {/* the plan's notes speak of the plan's places, which "הנתונים" does not show */}
                   {mode !== 'data' && plan.notes.filter((n) => !placed.includes(n.key)).map((n) => (

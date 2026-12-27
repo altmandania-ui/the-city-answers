@@ -1,4 +1,4 @@
-// "עכשיו תורכם": choose a city, connect its GIS if it has an open one, choose a school, and ask to have the area around it
+// "ניתוח מפה חדשה": choose a city, connect its GIS if it has an open one, choose a school, and ask to have the area around it
 // analysed (AtSchool.tsx). Addresses: #city, #city/haifa, #city/haifa/<school>, .../plan?<layers and stations> for a plan that
 // was sent, and #city/r1382460/... for a city that was not saved, by the number of its boundary in OpenStreetMap.
 import { useEffect, useState } from 'react'
@@ -52,11 +52,11 @@ function Choose() {
   }
   return (
     <main className="stage cy-choose">
-      <h1>עכשיו תורכם</h1>
+      <h1>ניתוח מפה חדשה</h1>
       <p className="cy-lead">בוחרים עיר ובית ספר, מנתחים את הסביבה שלו לפי השכבות שתבחרו, ומציבים בה תחנות.</p>
       <ul className="cy-cities" aria-busy={!rows}>
+        <li><a href="#find"><b>תל אביב־יפו</b><span>בתי ספר שעוד לא ניתחנו</span></a></li>
         {rows?.map((r) => <li key={r.id}><a href={`#city/${r.id}`}><b>{r.name}</b><span>{r.schools} בתי ספר</span></a></li>)}
-        <li><a href="#find"><b>תל אביב־יפו</b><span>העיר שחקרנו</span></a></li>
       </ul>
       <form className="cy-other" onSubmit={look}>
         <label htmlFor="cy-name">עיר אחרת</label>

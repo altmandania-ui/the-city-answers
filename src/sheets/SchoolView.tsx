@@ -855,7 +855,6 @@ export function SchoolPills({ current, onSchool }: { current: string; /** the se
   if (onSchool)
     return (
       <nav className="sch-schools is-line" aria-label="בתי הספר" dir="rtl">
-        <button type="button" aria-label="חיפוש בית ספר" title="חיפוש בית ספר" aria-pressed={current === 'find'} onClick={() => (location.hash = '#find')}><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500" fill="none" stroke="currentColor" strokeWidth="1.800" /><path d="M12.700,12.700 L17,17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
         {[...schools].sort((a, b) => Number(b.slug === 'school-arnon') - Number(a.slug === 'school-arnon')).map((s) => (
           <button key={s.slug} type="button" aria-pressed={s.slug === current} onClick={() => onSchool(s.slug)}>{s.title}</button>
         ))}
@@ -863,7 +862,6 @@ export function SchoolPills({ current, onSchool }: { current: string; /** the se
     )
   return (
     <nav className="sch-schools" aria-label="בתי הספר" dir="rtl">
-      <button type="button" aria-pressed={current === 'find'} onClick={() => (location.hash = '#find')}>חיפוש בית ספר</button>
       <button type="button" aria-pressed={current === 'web'} onClick={() => (location.hash = '#web')}>ארנון · הדרך</button>
       {schools.map((s) => (
         <button key={s.slug} type="button" aria-pressed={s.slug === current} onClick={() => (location.hash = `#web/${s.slug}`)}>

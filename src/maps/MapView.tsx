@@ -2,6 +2,9 @@
 // The picture is the frame's own ground and buildings layers. The markings (labels, risk points, crossings,
 // route elements, street names, legend, footnote) are drawn here from mapData.ts, so they stay sharp,
 // can be clicked, and can be switched on and off. Zoom with the buttons or the mouse wheel; drag to move.
+import { SchoolMaps } from '../components/SchoolHead'
+import { openTab, openWalk } from '../find/back'
+import { SchoolPills } from '../sheets/SchoolView'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { cells, stationById } from '../data'
 import { itemsForCode } from '../catalog/catalogData'
@@ -517,28 +520,27 @@ export function MapView({ onOpenStation, onOpenCode, start }: ViewProps) {
   useEffect(() => {
     history.replaceState(null, '', which === 'gate' ? '#gate' : '#map')
   }, [which])
-  // leaving the map: take its address off the page
-  useEffect(() => () => history.replaceState(null, '', location.pathname + location.search), [])
+  // the two frames have an address each
+  useEffect(() => {
+    const on = () => {
+      if (location.hash !== '#map' && location.hash !== '#gate') return
+      setPicked(null)
+      setWhich(location.hash === '#gate' ? 'gate' : 'route')
+    }
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
 
   return (
     <main className="stage stage-map">
       <section className="map-main" aria-labelledby="map-title">
+        {/* the same schools and maps as over every map of the research */}
+        <div className="map-school">
+          <SchoolPills current="school-arnon" onSchool={(slug) => openTab(slug, 'layers')} />
+          <SchoolMaps slug="school-arnon" now={which} />
+          <button type="button" className="map-walk" onClick={() => openWalk('school-arnon')}>להליכה בתלת־ממד</button>
+        </div>
         <div className="map-head">
-          <div className="map-tabs" role="group" aria-label="איזו מפה">
-            {mapFrames.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={which === f.id}
-                onClick={() => {
-                  setPicked(null)
-                  setWhich(f.id)
-                }}
-              >
-                {f.tab}
-              </button>
-            ))}
-          </div>
           <KeyTitle text={frame.title} id="map-title" />
           <p className="map-subtitle">{frame.subtitle}</p>
           {/* the few things that were in the side panel, as one line above the map */}

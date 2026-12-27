@@ -8,6 +8,8 @@ export const setFrom = (f: From | null) => void (from = f)
 export type Tab = 'layers' | 'think' | 'data' | 'around' | 'all'
 /** the project's six schools, by their number in the city's list (server/app/schools.py) */
 export const ID_OF: Record<string, string> = { 'school-arnon': '30015', 'school-bialik': '31401', 'school-dizengoff': '32250', 'school-shapira': '30262', 'school-kochav-hatzafon': '30031', 'school-nofim': '31468' }
+/** the project's school at a search address, if it is one of the six */
+export const foundOf = (hash: string) => Object.keys(ID_OF).find((slug) => hash.split(/[/?]/)[0] === '#find' && hash.split(/[/?]/)[1] === ID_OF[slug]) ?? null
 /** the square to open on, when the reader comes from another page */
 let wanted: Tab | null = null
 export const takeTab = () => { const w = wanted; wanted = null; return w }

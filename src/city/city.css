@@ -1,4 +1,4 @@
-/* "עכשיו תורכם": a city, its GIS, its schools. The map and the rows are those of the school search (find.css) */
+/* "ניתוח מפה חדשה": a city, its GIS, its schools. The map and the rows are those of the school search (find.css) */
 .stage.cy-choose { display: block; direction: rtl; max-width: 72rem; margin: 0 0 0 auto; }
 .cy-choose h1 { margin: 2vh 0 10px; font: 600 clamp(34px, 4.6vw, 60px)/1.08 var(--font-text); color: #2b2624; }
 .cy-lead { margin: 0 0 26px; font-size: 20px; line-height: 1.45; color: #2b2624; }

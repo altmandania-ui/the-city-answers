@@ -277,3 +277,13 @@
 .fl-item:hover rect, .fl-item:focus-visible rect { fill: #ffe84f; }
 .fl-under { opacity: 0.35; pointer-events: none; }
 @media (max-width: 900px) { .fs-map:has(.fl) :is(.wk-go, .fs-zoom) { display: none; } }
+
+/* every map we made of a school, in one row; over the wide maps of ארנון it shares a line with the schools */
+.km-two { flex-wrap: wrap; gap: 2px 14px; }
+.fs-body > .km-two { margin: 0 0 8px; }
+.map-school { direction: rtl; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; }
+.map-school .sch-schools { margin: 0; }
+.map-walk { margin-inline-start: auto; min-height: 40px; padding: 4px 18px; font: 500 15px/1.2 var(--font-text); color: #2b2624; background: #FBE58B; border: 0; border-radius: 999px; cursor: pointer; }
+.map-walk:hover { background: #F6EBC4; }
+.map-walk:focus-visible { outline: 2.5px solid #2b2624; outline-offset: 3px; }
+@media (max-width: 760px) { .map-school .sch-schools { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; } .map-school .sch-schools button { white-space: nowrap; } }

@@ -66,7 +66,7 @@ export function History() {
             {[0, 1, 2, 3, 4, 5, 6].map((i) => <path key={i} d={`M${20 + i * 68},150 h60 l-16,42 h-60 Z`} fill={i === 0 ? '#FFE84F' : i % 2 ? '#F5D3D6' : '#EBA3AA'} stroke="#5B5752" strokeWidth={1.6} strokeLinejoin="round" />)}
             <Person x={300} y={176} h={150} pose="stride" />
           </svg>
-          עכשיו תורכם<small>לבחור עיר ולנתח את הרחובות סביב בתי הספר שלה</small>
+          עכשיו תורכם<small>ניתוח מפה חדשה: לבחור עיר ולנתח את הרחובות סביב בתי הספר שלה</small>
         </a>
       </div>
     </section>
