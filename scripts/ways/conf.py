@@ -33,6 +33,15 @@ def response(im,to,z):
     q=b[m//2-16:m//2+16,n//2-14:n//2+14]; q=cv2.erode(q,np.ones((9,9)))
     return float(q.max())
 def patch(z,yr=2025): return photo(z['at'][0],z['at'][1],10.5,z=20,yr=yr)
+def dark(z):
+    """how dark the darkest tenth of the place is: bars on asphalt are never very dark, a car's windows and its shadow are"""
+    im,to=patch(z,2026); x,y=z['at']; dx,dy=z['dir']
+    S=ribbon(np.array(im),to,LineString([(x-dx*6,y-dy*6),(x+dx*6,y+dy*6)]),8,.125)[0]; h,w=S.shape[:2]
+    return float(np.percentile(S[h//2-12:h//2+12,w//2-10:w//2+10].astype('f4').mean(2),10))
+def paint(z):
+    """of the ones that were checked: paint, and not a parked car, a wall or a road's arrows (the edges are from 56 places looked at by eye)"""
+    if not z['sure'] and not z['j']: return z['wide']>=2.8 and z['p10']>=85
+    return z['long']<=6 and not (z['p10']<60 and z['long']*z['wide']<12)
 def fetch(K):
     """the tiles of last year's photo under all of them, before they are read"""
     px=2*R/2**28; need=set()
@@ -73,4 +82,10 @@ def confirm(Z,lines,pool=8):
     return S+[z for z in K if z['r']>=8]
 if __name__=='__main__':
     f=sys.argv[1]; W_,Z=pickle.load(open(f,'rb')); lines=pickle.load(open('city.pkl','rb'))[1]
-    Z=confirm(Z,lines); print(len(Z)); pickle.dump((W_,Z),open(f.replace('Run','Conf'),'wb'))
+    done=f.replace('Run','Seen')
+    if not os.path.exists(done): pickle.dump(confirm(Z,lines),open(done,'wb'))
+    Z=pickle.load(open(done,'rb')); K=[z for z in Z if 'r' in z]; pick(K,lines)
+    from multiprocessing import Pool
+    with Pool(4) as p:
+        for z,v in zip(K,p.map(dark,K,chunksize=20)): z['p10']=v
+    Z=[z for z in Z if 'r' not in z or paint(z)]; print(len(Z)); pickle.dump((W_,Z),open(f.replace('Run','Conf'),'wb'))

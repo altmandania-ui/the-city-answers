@@ -9,9 +9,10 @@ def crossings(Z,land):
     osm=[];sig=[]
     for e in json.load(open('osmx.json'))['elements']:
         p=W.transform(e['lon'],e['lat']); t=e['tags']
+        # "marked" says there is paint, not whether there is a light
         if t.get('highway')=='traffic_signals': sig.append(p)
-        elif t.get('crossing') not in ('unmarked','no'): osm.append((p,t.get('crossing')=='traffic_signals' or t.get('crossing:signals')=='yes', 'crossing' in t or 'crossing:signals' in t))
-    osm+=[(tuple(p),False,True) for p in json.load(open('/tmp/site/repo/server/data/crossings.json'))['crossings'] if all(math.dist(p,o[0])>6 for o in osm)]
+        elif t.get('crossing') not in ('unmarked','no'): osm.append((p,t.get('crossing')=='traffic_signals' or t.get('crossing:signals')=='yes', t.get('crossing') in ('traffic_signals','uncontrolled') or 'crossing:signals' in t))
+    osm+=[(tuple(p),False,False) for p in json.load(open('/tmp/site/repo/server/data/crossings.json'))['crossings'] if all(math.dist(p,o[0])>6 for o in osm)]
     jun=[(f['geometry']['x'],f['geometry']['y']) for f in pickle.load(open('c_sig.pkl','rb')) if f['attributes'].get('sw_ramzor')==1]
     # one crossing seen on two lanes of a street is one, unless an island is between them
     Z=merge(Z,6.5); used=set(); out=[]
@@ -19,7 +20,7 @@ def crossings(Z,land):
     near=lambda T,p,r:len(T.query(Point(p),predicate='dwithin',distance=r))>0
     for z in Z:
         c=sorted((math.dist(osm[j][0],z['at']),int(j)) for j in To.query(Point(z['at']),predicate='dwithin',distance=9) if int(j) not in used)
-        if c: used.add(c[0][1]); o=osm[c[0][1]]; lit=o[1] or (not o[2] and near(Ts,z['at'],20)) or near(Ts,z['at'],8)
+        if c: used.add(c[0][1]); o=osm[c[0][1]]; lit=o[1] or (not o[2] and (near(Ts,z['at'],22) or near(Tj,z['at'],24))) or near(Ts,z['at'],8)
         else:
             q=[osm[int(j)][1] for j in To.query(Point(z['at']),predicate='dwithin',distance=22)]
             lit=any(q) or near(Ts,z['at'],22) or near(Tj,z['at'],24)

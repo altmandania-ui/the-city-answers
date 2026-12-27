@@ -13,7 +13,8 @@ saved as 0, "לא נמדד". Checked against 39 stretches around ארנון read
 reads as a narrow sidewalk. Trees and a cycle path on the sidewalk are inside the width: it is not the free width.
 
 **Crossings.** OpenStreetMap's, and the zebras painted on the road in the same photo (`zeb.py`). A faint or small one counts only
-if the same bars are in the photo of 2025 as well (`conf.py`). Around ארנון each one was checked by eye (`by_eye` in `asm.py`).
+if the same bars are in the photo of 2025 as well and the place is not as dark as a parked car (`conf.py`). Of 56 such
+crossings picked at random over the city and looked at, one was not a crossing. Around ארנון each one was checked by eye (`by_eye` in `asm.py`).
 A crossing has a light if OpenStreetMap says so or has a signal there, or if it is at a junction with lights in the city's list (layer 547).
 "Without a light" means that none of these says there is one.
 
