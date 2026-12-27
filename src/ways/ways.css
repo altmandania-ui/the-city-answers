@@ -32,5 +32,10 @@
 .fs-plate { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 18px; background: #fdfaeb; }
 .fs-plate:has(.fs-svg:focus-visible)::after { content: ''; position: absolute; inset: 3px; border: 2px solid #2F2C2A; border-radius: 15px; pointer-events: none; }
 /* their thickness is worked out from the zoom, whatever a map says about its other lines */
-.wy-walks path, .wy-shop path, .fs-base .wy-crossings path, .wy-crossings path { vector-effect: none !important; }
+.wy-walks path, .wy-shop path, .fs-base .wy-crossings path, .wy-crossings path, .fs-base .wy-lamps path, .wy-lamps path { vector-effect: none !important; }
 .km.is-phone > .wy-open, .km.is-phone > .wy-key { margin: 0 14px; }
+/* on a phone the open legend adds its own height under the map, and the map does not shrink for it */
+@media (max-width: 760px) {
+  .stage.fs-page .sch-map.fs-map:has(> .wy-key) { position: relative; top: auto; height: auto; }
+  .fs-map:has(> .wy-key) > .fs-plate { flex: none; height: 220px; }
+}

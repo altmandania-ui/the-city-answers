@@ -155,6 +155,11 @@ function across(p: XY, { line, kind }: Street): [XY, XY] | null {
 }
 
 /** every crossing on its own, and the poles of the traffic lights */
+/** the lamp posts, one by one. The city counts its own; where it was not connected, the ones that people drew */
+function lampsIn(elements: Element[], from: (p: LatLon) => XY, things: CityThing[]) {
+  const city = things.filter((t) => t.kind === 'lamp').map((t) => from(t.at))
+  return city.length ? { lamps: city, own: true } : { lamps: elements.flatMap((e) => (e.tags?.highway === 'street_lamp' && e.lat !== undefined ? [from({ lat: e.lat, lon: e.lon! })] : [])), own: false }
+}
 function crossingsIn(elements: Element[], from: (p: LatLon) => XY, streets: Street[], things: CityThing[]) {
   const nodes = (test: (t: Record<string, string>) => boolean) => elements.flatMap((e) => (e.type === 'node' && e.lat !== undefined && e.tags && test(e.tags) ? [{ p: from({ lat: e.lat, lon: e.lon! }), t: e.tags }] : []))
   const city = (kind: CityThing['kind']) => things.filter((x) => x.kind === kind).map((x) => ({ p: from(x.at) }))
@@ -203,16 +208,14 @@ function spots(elements: Element[], from: (p: LatLon) => XY, streets: Street[], 
   const posts = nodes((t) => t.barrier === 'bollard')
   const rows = [...posts.map((x) => ({ p: x.p, source: 'osm' as const })), ...city('bollards').filter((x) => !posts.some((o) => far(o.p, x.p) < 2)).map((x) => ({ p: x.p, source: 'city' as const }))]
   for (const g of groups(rows, 6)) if (g.length >= 3) out.push(spot('bollards', 'שורת עמודונים', middleOf(g).p, { source: middleOf(g).source, body: `${g.length} עמודונים` }))
-  // the city counts its own lamp posts; where it was not connected, the ones that people drew
-  const cityLamps = city('lamp')
-  const lamps = cityLamps.length ? cityLamps.map((x) => x.p) : nodes((t) => t.highway === 'street_lamp').map((x) => x.p)
+  const { lamps, own: cityLamps } = lampsIn(elements, from, things)
   const byStreet = new Map<string, { p: XY }[]>()
   for (const p of lamps) {
     if (far(p) > REACH) continue
     const name = streetAt(p, streets)
     if (name) byStreet.set(name, [...(byStreet.get(name) ?? []), { p }])
   }
-  for (const [name, g] of byStreet) if (g.length >= 3) out.push(spot('lamp', 'עמודי תאורה', middleOf(g).p, { source: cityLamps.length ? 'city' : 'osm', body: `${g.length} עמודי תאורה ברחוב ${name}` }))
+  for (const [name, g] of byStreet) if (g.length >= 3) out.push(spot('lamp', 'עמודי תאורה', middleOf(g).p, { source: cityLamps ? 'city' : 'osm', body: `${g.length} עמודי תאורה ברחוב ${name}` }))
 
   // fences and walls, by their middle
   for (const e of elements) {
@@ -397,6 +400,7 @@ export function planAround(school: CitySchool, elements: Element[], pulled: stri
     frame: { width: SIDE[0], height: SIDE[1], unitsPerMetre: U, squash: SQUASH, radius: RADIUS, rings: [100, 200, 300] },
     base, places, ...propose(places), notes: [],
     crossings: crossingsIn(elements, from, streets, city?.things ?? []).crossings.filter((x) => Math.abs(x.p[0]) < RADIUS && Math.abs(x.p[1]) < RADIUS).map((x) => ({ at: toMap(x.p), ends: x.ends && [toMap(x.ends[0]), toMap(x.ends[1])], lit: x.safe })),
+    lamps: lampsIn(elements, from, city?.things ?? []).lamps.filter((p) => Math.abs(p[0]) < RADIUS && Math.abs(p[1]) < RADIUS).map(toMap),
     sources: [{ name: 'OpenStreetMap', pulled }, ...(city?.things.length ? [{ name: city.name, pulled: city.pulled }] : [])],
   }
 }

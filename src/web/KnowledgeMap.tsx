@@ -30,6 +30,7 @@ import { PLACES, placeOf, placesOfItem, placeLayers, itemLayerMap, STATION_AT, U
 import { EMPTY_FRAME } from '../find/FindMap'
 import { MOVED } from '../find/aya'
 import { ROUTE_FIT, SCHOOL_ID, place as placeOnFit, planFit, useWays, type Fit } from '../ways/data'
+import { LampPosts, setLampsOn, useLamps, useLampsOn } from '../ways/Lamps'
 import { ALL, Crossings, NamedShop, Sidewalks, WaysKey } from '../ways/Ways'
 
 const INK = '#5B5752'
@@ -541,6 +542,9 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
       return next
     })
   const ways = useWays(SCHOOL_ID[SCHOOL?.slug ?? 'school-arnon'] ?? null)
+  const lampsOn = useLampsOn()
+  const lamps = useLamps(SCHOOL_ID[SCHOOL?.slug ?? 'school-arnon'] ?? null, lampsOn)
+  const lampsKey = { on: lampsOn, set: setLampsOn, some: true, wall: true, ours: true }
   const [shown, setShown] = useState(ALL)
   const fit = useMemo(waysFit, [])
   /** at a school with its own layer of crossings, the crossing that each of its places stands for */
@@ -1011,6 +1015,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
             </g>
           )}
           {ways && shown.crossings && <g transform={`translate(${g.ox} ${g.oy}) scale(${g.k})`}><Crossings ways={ways} fit={fit} s={1 / g.k} small={PHONE} /></g>}
+          {lampsOn && lamps && <g clipPath="url(#km-left)"><g transform={`translate(${g.ox} ${g.oy}) scale(${g.k})`}><LampPosts lamps={lamps} fit={fit} s={1 / g.k} small={PHONE} /></g></g>}
           {SCHOOL && ways?.shops.map((x) => { const [a, b] = g.S(placeOnFit(fit, x.at)); return <NamedShop key={x.title} x={a} y={b} s={PHONE ? 0.8 : 1} name={x.title} /> })}
           <g clipPath="url(#km-left)">
           {PLACES.filter((pl) => SCHOOL || !['kinder', 'playground', 'garden'].includes(pl.kind)).map((pl) => {
@@ -1747,7 +1752,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
         )}
         {ways && mode === 'flat' && !PHONE && (
           <foreignObject x={6} y={H - STRIP - 6} width={PANEL_X - 36} height={STRIP} overflow="visible">
-            <WaysKey shown={shown} set={setShown} />
+            <WaysKey shown={shown} set={setShown} lamps={lampsKey} />
           </foreignObject>
         )}
         {/* the legend: a box on the map, as on the city map page; it holds every sign the map is showing now */}
@@ -1900,7 +1905,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
           </div>
         </PanelHost>
       </svg>
-      {PHONE && ways && mode === 'flat' && <WaysKey shown={shown} set={setShown} folds />}
+      {PHONE && ways && mode === 'flat' && <WaysKey shown={shown} set={setShown} lamps={lampsKey} folds />}
       {/* on a phone the text panel is an ordinary block under the map */}
       {PHONE && <div ref={setUnder} className="km-under" />}
     </div>

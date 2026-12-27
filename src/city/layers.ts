@@ -29,6 +29,7 @@ export const isLayer = (x: string): x is LayerId => LAYERS.some((l) => l.id === 
 export function countOf(id: LayerId, plan: Plan, ways: Ways): number {
   if (id === 'ways') return ways.homes
   if (id === 'trees') return plan.base.trees.length
+  if (id === 'lamp') return plan.lamps?.length ?? 0
   if (id === 'main') return new Set(plan.base.streets.filter((s) => s.main).map((s) => s.name ?? '')).size
   return plan.places.filter((p) => p.kind === id).length
 }

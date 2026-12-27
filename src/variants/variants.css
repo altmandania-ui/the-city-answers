@@ -1,0 +1,47 @@
+/* the bar over a map that is being analysed: its variants as tabs, and what can be done with the whole map */
+.vb { grid-column: 1 / -1; direction: rtl; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 20px; margin-bottom: -14px; border-bottom: 1.4px solid #2f2c2a; color: #2b2624; font: 400 15px/1.2 var(--font-text); }
+.vb button { font: inherit; color: inherit; cursor: pointer; }
+.vb-tabs { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
+.vb-tab { display: flex; align-items: center; flex: none; min-height: 38px; padding: 0 4px; background: #f2eee7; border: 1.4px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.vb-tab.is-on { margin-bottom: -1.4px; padding-bottom: 1.4px; background: #ffe84f; border-color: #2f2c2a; font-weight: 600; }
+.vb-name, .vb-small, .vb-add, .vb-tools button { min-height: 38px; background: none; border: 0; white-space: nowrap; }
+.vb-name { padding: 0 10px; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+.vb-small { display: grid; place-items: center; width: 28px; padding: 0; }
+.vb-add { padding: 0 10px; text-decoration: underline; text-underline-offset: 3px; }
+.vb-tab input { width: 9em; height: 30px; margin: 0 4px; padding: 0 6px; font: inherit; color: inherit; background: #fff; border: 1.3px solid #2f2c2a; border-radius: 6px; }
+.vb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.vb-tools button { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 8px; }
+.vb-tools button:hover:enabled, .vb-tab:not(.is-on):hover { background: #fbe58b; }
+.vb-tools button:disabled { opacity: 0.4; cursor: default; }
+.vb-tools .vb-save { min-height: 32px; margin: 3px 6px 3px 0; padding: 0 16px; background: #fbe58b; border-radius: 999px; }
+.vb-tools .vb-save[aria-pressed='true'] { background: #f2eee7; }
+.vb :is(button, input, a):focus-visible, .sm :is(a, button):focus-visible { outline: 2.5px solid #2b2624; outline-offset: 1px; }
+.vb-line { order: 3; flex: 1 0 100%; margin: 0; padding: 4px 2px 6px; font-size: 15px; line-height: 1.4; }
+.vb-line:empty { display: none; }
+.vb-line button { min-height: 32px; margin-inline-start: 6px; padding: 0 12px; background: #fbe58b; border: 0; border-radius: 999px; }
+.vb-line a { color: inherit; text-underline-offset: 3px; }
+/* the map and the column beside it give the bar its room */
+.stage.fs-page:has(> .vb) > :is(.sch-map, .sch-side) { max-height: calc(100vh - 182px); }
+@media (max-width: 760px) {
+  .vb { order: 0; margin-bottom: 0; gap: 0; }
+  .vb-tabs { width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .vb-tools { order: 2; width: 100%; justify-content: space-between; border-top: 1.4px solid #2f2c2a; }
+  .vb-tools button { min-height: 44px; padding: 0 4px; font-size: 14px; gap: 4px; }
+  .vb-tools .vb-save { min-height: 34px; margin: 0; padding: 0 12px; }
+  .vb-long { display: none; }
+  .vb-name, .vb-small, .vb-add { min-height: 42px; }
+  .stage.fs-page:has(> .vb) > .sch-side { max-height: none; }
+}
+@media print { .vb { display: none !important; } }
+
+/* the maps that were saved */
+.sm { margin: 0 0 30px; }
+.sm h2 { margin: 0 0 8px; font: 600 17px/1.3 var(--font-text); }
+.sm ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #d9d5ce; }
+.sm li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #d9d5ce; }
+.sm li a { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding: 12px 8px; color: #2b2624; text-decoration: none; }
+.sm li a:hover { background: #fbe58b; }
+.sm b { font-size: 18px; font-weight: 600; }
+.sm span { font-size: 14px; color: #5b6473; }
+.sm button { min-height: 40px; padding: 0 8px; font: 400 14px/1.2 var(--font-text); color: #2b2624; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sm p { margin: 8px 0 0; font-size: 15px; }

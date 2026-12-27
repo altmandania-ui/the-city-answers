@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { cells, stationById } from '../data'
 import { itemsForCode } from '../catalog/catalogData'
 import { GATE_FIT, GATE_STREET, ROUTE_FIT, ROUTE_STREET, useWays } from '../ways/data'
+import { LampPosts, setLampsOn, useLamps, useLampsOn } from '../ways/Lamps'
 import { ALL, Crossings, Sidewalks, WaysKey } from '../ways/Ways'
 import { legend, legendPeople, mapInk, mapFrames, type Callout, type MapFrame, type Pt } from './mapData'
 
@@ -233,6 +234,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; y: number; vb: Box; moved: boolean } | null>(null)
   const ways = useWays('30015')
+  const lampsOn = useLampsOn()
+  const lamps = useLamps('30015', lampsOn)
   const [shown, setShown] = useState(ALL)
   const fit = frame.id === 'gate' ? GATE_FIT : ROUTE_FIT
   // the view keeps the box's own proportions, so the map fills it
@@ -420,6 +423,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         </g>
 
         {ways && shown.crossings && <g clipPath={`url(#map-sheet-${frame.id})`}><Crossings ways={ways} fit={fit} s={vb.w / boxW} small={boxW < 700} /></g>}
+        {lampsOn && lamps && <g clipPath={`url(#map-sheet-${frame.id})`}><LampPosts lamps={lamps} fit={fit} s={vb.w / boxW} small={boxW < 700} street={frame.id === 'gate' ? GATE_STREET : ROUTE_STREET} /></g>}
 
         {show.risks && (
           <g className="map-risks" aria-hidden="true">
@@ -495,7 +499,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         />
       )}
       <p className="map-credit">{frame.footnote.text}</p>
-      {ways && <WaysKey shown={shown} set={setShown} />}
+      {ways && <WaysKey shown={shown} set={setShown} lamps={{ on: lampsOn, set: setLampsOn, some: true, wall: true, ours: true }} />}
       <MapLegend show={show} setShow={setShow} />
     </div>
   )

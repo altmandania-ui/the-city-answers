@@ -12,10 +12,11 @@ const MOST = 12
 const START: Ask = { count: 5, care: [], gate: null, home: null, mine: false, keep: [], skip: [] }
 
 /** the plan as an address, to send to someone. The home is left out: it is private. */
-export const linkOf = (id: string, a: Ask) => {
+export const wordsOfAsk = (a: Ask) => {
   const q = [`n=${a.count}`, a.care.length && `c=${a.care.join(',')}`, a.gate && `g=${a.gate.join(',')}`, a.keep.length && `k=${a.keep.join(',')}`, a.skip.length && `s=${a.skip.join(',')}`]
-  return `${location.origin}${location.pathname}#find/${encodeURIComponent(id)}/plan?${q.filter(Boolean).join('&')}`
+  return q.filter(Boolean).join('&')
 }
+export const linkOf = (id: string, a: Ask) => `${location.origin}${location.pathname}#find/${encodeURIComponent(id)}/plan?${wordsOfAsk(a)}`
 export function askOf(text: string): Ask {
   const q = new URLSearchParams(text)
   const words = (k: string, most: number) => (q.get(k) ?? '').split(',').filter((w) => /^[\w:-]+$/.test(w)).slice(0, most)
@@ -40,6 +41,8 @@ export type Thinking = {
   said: string
   again: () => void
   reset: () => void
+  /** what was asked before about this school is in place */
+  ready: boolean
 }
 export function useThinking(id: string | null, on: boolean, link: string | null): Thinking {
   const [ask, setAsk] = useState<Ask>(START)
@@ -65,7 +68,7 @@ export function useThinking(id: string | null, on: boolean, link: string | null)
     return () => stop.abort()
   }, [id, on, forId, ask, tries])
   const set = useCallback((change: Partial<Ask>) => setAsk((a) => ({ ...a, ...change })), [])
-  return { ask, set, answer: got && got.id === id ? got.answer : null, state, said, again: () => setTries((t) => t + 1), reset: () => setAsk(START) }
+  return { ask, set, answer: got && got.id === id ? got.answer : null, state, said, again: () => setTries((t) => t + 1), reset: () => setAsk(START), ready: forId === id }
 }
 
 /** one child's walk pulled straight: the home, the minutes, what is met on the way, the gate */

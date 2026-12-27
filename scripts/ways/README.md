@@ -22,6 +22,8 @@ A crossing has a light if OpenStreetMap says so or has a signal there, or if it 
 the kerbs that were measured. Where a tree or cars hide the bars it is straight over the street, from kerb to kerb. Around ארנון these too were
 checked by eye (`by_eye`). `vends.py` draws them over the photo.
 
+**The lamp posts** (`public/lamps`, `src/ways/Lamps.tsx`) are not measured: they are the city's own list, layer 543 of the GIS, fetched by `lamps.py pos.pkl`.
+
 **Outside Tel Aviv** there is no such photo or layer: both kinds of crossing come from OpenStreetMap (`src/city/around.ts`), laid straight over the
 street and as long as the street is drawn, and no widths.
 

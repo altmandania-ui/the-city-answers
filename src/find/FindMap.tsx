@@ -4,6 +4,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { P2, Plan, PlanPlace } from './api'
 import { place as placeOf, planFit, useWays, type Ways } from '../ways/data'
+import { LampPosts, setLampsOn, useLamps, useLampsOn } from '../ways/Lamps'
 import { ALL, Crossings, CrossingSign, NamedShop, Sidewalks, WaysKey } from '../ways/Ways'
 
 const PAPER = '#fdfaeb'
@@ -283,6 +284,9 @@ type Props = {
   /** the next press on the map marks a point instead of moving to a sign */
   aim?: 'gate' | 'home' | null
   onAim?: (at: P2) => void
+  /** whether the lamps are on, where the map keeps it for itself (a map that is being analysed) and not with all the others */
+  lampsOn?: boolean
+  onLamps?: (on: boolean) => void
 }
 
 const SAME_CROSSING = 16 // metres: a place this close to a crossing is that crossing
@@ -291,7 +295,7 @@ const SAME_CROSSING = 16 // metres: a place this close to a crossing is that cro
 const SKY = 1500
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children, ground, over: above, pins, ring, schoolLit }: Props) {
+export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving, onPlace, onHover, cars, walks, trip, home: house, aim, onAim, children, ground, over: above, pins, ring, schoolLit, lampsOn: mine, onLamps }: Props) {
   const frame: Frame = plan?.frame ?? EMPTY_FRAME
   const centre: P2 = plan?.school.at ?? [frame.width / 2, frame.height / 2]
   const box = useRef<HTMLDivElement>(null)
@@ -313,6 +317,10 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
     const metres = (p: P2): P2 => [(p[0] - frame.width / 2) / u, (p[1] - frame.height / 2) / (u * frame.squash)]
     return { walks: [], shops: [], crossings: plan.crossings.map((c) => ({ lit: c.lit, at: metres(c.at), ends: c.ends && [metres(c.ends[0]), metres(c.ends[1])] })) }
   }, [plan, measured, frame, u])
+  const everywhere = useLampsOn()
+  const lampsOn = mine ?? everywhere
+  const listed = useLamps(plan && !plan.lamps ? plan.school.id : null, lampsOn)
+  const lamps = useMemo(() => (plan?.lamps ? { posts: plan.lamps.map((p): P2 => [(p[0] - frame.width / 2) / u, (p[1] - frame.height / 2) / (u * frame.squash)]), wall: [] } : listed), [plan, listed, frame, u])
   const fit = useMemo(() => planFit(frame.width, frame.height, u, frame.squash), [frame, u])
   const litAt = (p: P2) => {
     const near = ways?.crossings.map((c) => ({ c, d: Math.hypot((p[0] - fit.e) / fit.a - c.at[0], (p[1] - fit.f) / fit.d - c.at[1]) })).sort((a, b) => a.d - b.d)[0]
@@ -550,6 +558,7 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
             )}
             <Names plan={plan} s={sq} over={taken} />
             {ways && shown.crossings && <Crossings ways={ways} fit={fit} s={sq} small={narrow} />}
+            {lampsOn && lamps && <LampPosts lamps={lamps} fit={fit} s={sq} small={narrow} />}
             {ways?.shops.map((x) => { const [a, b] = placeOf(fit, x.at); return <NamedShop key={x.title} x={a} y={b} s={sq} name={x.title} /> })}
           </g>
         )}
@@ -669,7 +678,7 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
       )}
       {children}
       </div>
-      {ways && <WaysKey key={String(narrow)} shown={shown} set={setShown} widths={ways.walks.length > 0} folds={narrow} />}
+      {ways && <WaysKey key={String(narrow)} shown={shown} set={setShown} widths={ways.walks.length > 0} folds={narrow} lamps={{ on: lampsOn, set: onLamps ?? setLampsOn, some: !lamps || lamps.posts.length + lamps.wall.length > 0, wall: !plan?.lamps, ours: !plan?.lamps }} />}
     </div>
   )
 }

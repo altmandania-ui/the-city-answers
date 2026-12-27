@@ -2,6 +2,7 @@
 // analysed (AtSchool.tsx). Addresses: #city, #city/haifa, #city/haifa/<school>, .../plan?<layers and stations> for a plan that
 // was sent, and #city/r1382460/... for a city that was not saved, by the number of its boundary in OpenStreetMap.
 import { useEffect, useState } from 'react'
+import { SavedMaps } from '../variants/SavedMaps'
 import { ToArnon } from '../components/ToArnon'
 import '../find/find.css'
 import { AtSchool } from './AtSchool'
@@ -54,6 +55,7 @@ function Choose() {
     <main className="stage cy-choose">
       <h1>ניתוח מפה חדשה</h1>
       <p className="cy-lead">בוחרים עיר ובית ספר, מנתחים את הסביבה שלו לפי השכבות שתבחרו, ומציבים בה תחנות.</p>
+      <SavedMaps />
       <ul className="cy-cities" aria-busy={!rows}>
         <li><a href="#find"><b>תל אביב־יפו</b><span>בתי ספר שעוד לא ניתחנו</span></a></li>
         {rows?.map((r) => <li key={r.id}><a href={`#city/${r.id}`}><b>{r.name}</b><span>{r.schools} בתי ספר</span></a></li>)}

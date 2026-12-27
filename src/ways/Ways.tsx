@@ -1,6 +1,7 @@
 // The sidewalks by their width, and the two kinds of crossing, drawn the same way on every map of the site.
 import { memo, useMemo, useState, type ReactElement } from 'react'
 import { EDGES, layOn, place, type Fit, type Level, type P2, type Street, type Ways } from './data'
+import { LampSign } from './Lamps'
 import './ways.css'
 
 const INK = '#2F2C2A'
@@ -109,13 +110,15 @@ export function NamedShop({ x, y, s, name, toward }: { x: number; y: number; s: 
 
 export type Shown = { walks: boolean; crossings: boolean }
 export const ALL: Shown = { walks: true, crossings: true }
+/** the lamps in the legend. `some`: this map has any; `ours`: the list is the city of Tel Aviv's */
+export type LampsKey = { on: boolean; set: (on: boolean) => void; some: boolean; wall: boolean; ours: boolean }
 /** the legend of these marks, the same strip under every map. The two headings switch their marks on and off.
  *  `widths` false: the crossings are here, and nobody has the widths (a city outside Tel Aviv). `folds`: it starts as one button */
-export function WaysKey({ shown, set, widths = true, folds }: { shown: Shown; set: (s: Shown) => void; widths?: boolean; folds?: boolean }) {
+export function WaysKey({ shown, set, lamps, widths = true, folds }: { shown: Shown; set: (s: Shown) => void; lamps: LampsKey; widths?: boolean; folds?: boolean }) {
   const [open, setOpen] = useState(!folds)
-  if (!open) return <button type="button" className="wy-open" aria-expanded={false} onClick={() => setOpen(true)}><i /><i /><i />מקרא: מדרכות ומעברי חצייה</button>
+  if (!open) return <button type="button" className="wy-open" aria-expanded={false} onClick={() => setOpen(true)}><i /><i /><i />מקרא: מדרכות, מעברי חצייה ותאורה</button>
   return (
-    <section className="wy-key" aria-label="מקרא: מדרכות ומעברי חצייה">
+    <section className="wy-key" aria-label="מקרא: מדרכות, מעברי חצייה ותאורה">
       <div className="wy-part">
         <button type="button" aria-pressed={shown.walks} disabled={!widths} onClick={() => set({ ...shown, walks: !shown.walks })}>רוחב מדרכה</button>
         {widths ? (
@@ -134,12 +137,24 @@ export function WaysKey({ shown, set, widths = true, folds }: { shown: Shown; se
           <li><svg width="24" height="16" viewBox="-12 -8 24 16" aria-hidden="true"><CrossingSign lit={false} /></svg>בלי רמזור</li>
         </ul>
       </div>
+      <div className="wy-part">
+        <button type="button" aria-pressed={lamps.on && lamps.some} disabled={!lamps.some} onClick={() => lamps.set(!lamps.on)}>עמודי תאורה</button>
+        {lamps.some ? (
+          <ul className={lamps.on ? '' : 'is-off'}>
+            <li><svg width="12" height="18" viewBox="-6 -15 12 18" aria-hidden="true"><LampSign /></svg>עמוד</li>
+            {lamps.wall && <li><svg width="12" height="12" viewBox="-6 -6 12 12" aria-hidden="true"><LampSign wall /></svg>פנס על קיר</li>}
+          </ul>
+        ) : (
+          <p>לא מסומנים במפה כאן</p>
+        )}
+      </div>
       <details className="wy-how">
         <summary>איך יודעים?</summary>
         <div>
           <p>כל מעבר מצויר לרוחב הכביש: חוצים לאורך הסימן, מקצה לקצה.</p>
           {widths && <p>רוחב המדרכה נמדד בתצלום האוויר של העירייה מ־2026, מגבול המגרש עד שפת הכביש. עצים ושביל אופניים על המדרכה נכללים. ייתכן הפרש של חצי מטר, וליד אתרי בנייה גם יותר.</p>}
           <p>{widths ? 'המעברים: מ־OpenStreetMap ומהפסים שנראים בתצלום. ' : 'המעברים: מ־OpenStreetMap, ואולי חסרים. הכיוון לפי הרחוב, והאורך משוער. '}בלי רמזור: לא מצאנו נתון על רמזור.</p>
+          {lamps.some && <p>{lamps.ours ? 'עמודי התאורה: מהרשימה של עיריית תל אביב־יפו, 27.12.2026. עמודי חשמל בלי פנס לא נכללים.' : 'עמודי התאורה: מ־OpenStreetMap או מה־GIS של העירייה, ואולי חסרים.'}</p>}
         </div>
       </details>
       {folds && <button type="button" className="wy-close" aria-label="לסגור את המקרא" onClick={() => setOpen(false)}>×</button>}

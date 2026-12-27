@@ -11,11 +11,13 @@ import { CATALOG } from './catalog'
 import { savedPlanUrl, type City, type CitySchool } from './city'
 import { schoolName } from './CityMap'
 import { thingsAround, type Gis } from './gis'
-import { bestOf, choiceOf, countOf, fits, itemOf, kindOf, LAYERS, placeAt, placesOf, reasonsOf, streetBy, suggest, wordsOf, type Choice, type LayerId, type Stand } from './layers'
+import { bestOf, choiceOf, countOf, fits, isLayer, itemOf, kindOf, LAYERS, placeAt, placesOf, reasonsOf, streetBy, suggest, wordsOf, type Choice, type LayerId, type Stand } from './layers'
 import { askAround, type Element } from './osm'
 import { unpack, type Packed } from './pack'
 import { Back, Connect, day, Osm } from './parts'
 import { gap, waysOf } from './ways'
+import { VariantBar } from '../variants/VariantBar'
+import { bookKey, openBook } from '../variants/variants'
 
 const NARROW = '(max-width: 760px)'
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -36,9 +38,17 @@ function groundOf(city: City, s: CitySchool): Promise<Ground> {
 }
 
 const EMPTY: Choice = { asked: false, on: [], gate: null, stands: [] }
-const keyOf = (city: City, s: CitySchool) => `city-plan/${city.id}/${s.id}`
-const kept = (key: string): Choice | null => { try { const t = localStorage.getItem(key); return t ? choiceOf(t) : null } catch { return null } }
-const keep = (key: string, c: Choice) => { try { if (c.asked) localStorage.setItem(key, wordsOf(c)); else localStorage.removeItem(key) } catch { /* the page works without it */ } }
+const oldKey = (city: City, s: CitySchool) => `city-plan/${city.id}/${s.id}`
+/** a plan as this browser kept it before a map had variants */
+const kept = (key: string): string => { try { const t = localStorage.getItem(key); return t ? wordsOf(choiceOf(t)) : '' } catch { return '' } }
+/** all that a person decided here, as one line: the layers they are about to lay, or the whole plan */
+const stateOf = (c: Choice, picked: LayerId[] | null) => (c.asked ? wordsOf(c) : picked ? `p=${picked.join(',')}` : '')
+const readState = (words: string): { choice: Choice; picked: LayerId[] | null } => {
+  if (words.startsWith('p=')) return { choice: EMPTY, picked: words.slice(2).split(',').filter(isLayer) }
+  if (!words) return { choice: EMPTY, picked: null }
+  const choice = choiceOf(words)
+  return { choice, picked: choice.on }
+}
 
 const inCatalog = (n: number) => n <= 12 || n > 200
 /** a station's drawing; the ones that were drawn as they stand in the street are shown so */
@@ -62,10 +72,11 @@ export function AtSchool({ city, school, gis, link, sent }: { city: City; school
   const [things, setThings] = useState<{ gis: Gis; got: CityThing[]; silent: number } | null>(null)
   const [tries, setTries] = useState(0)
   const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches)
-  const [first] = useState(() => (sent !== null ? choiceOf(sent) : kept(keyOf(city, school))))
-  const [choice, setChoice] = useState<Choice>(first ?? EMPTY)
-  const [picked, setPicked] = useState<LayerId[] | null>(first?.on ?? null) // null: the recommended ones, until the person touches them
-  const [entered, setEntered] = useState(first ? 99 : 0) // how many layers have come in
+  const [book] = useState(() => openBook(bookKey(city.id, school.id), { title: schoolName(school), where: city.name, href: `#city/${city.id}/${school.id}` }, kept(oldKey(city, school)), '', sent === null ? null : wordsOf(choiceOf(sent))))
+  const [first] = useState(() => readState(book.list.find((v) => v.id === book.now)!.words))
+  const [choice, setChoice] = useState<Choice>(first.choice)
+  const [picked, setPicked] = useState<LayerId[] | null>(first.picked) // null: the recommended ones, until the person touches them
+  const [entered, setEntered] = useState(first.choice.asked ? 99 : 0) // how many layers have come in
   const [arriving, setArriving] = useState(false)
   const [place, setPlace] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -97,7 +108,8 @@ export function AtSchool({ city, school, gis, link, sent }: { city: City; school
     thingsAround(gis, school.at).then(({ things: got, silent }) => live && setThings({ gis, got, silent: silent.length }))
     return () => void (live = false)
   }, [gis, school])
-  useEffect(() => keep(keyOf(city, school), choice), [city, school, choice])
+  // the plan that was sent is a variant now; from here on the address is the school's
+  useEffect(() => void (sent !== null && history.replaceState(null, '', `#city/${city.id}/${school.id}`)), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- what is known ----------
   const ready = typeof ground === 'object' ? ground : null
@@ -133,7 +145,12 @@ export function AtSchool({ city, school, gis, link, sent }: { city: City; school
     setChoice((c) => ({ ...c, asked: true, on: wanted }))
     requestAnimationFrame(() => (narrow ? map.current?.querySelector('.fs-map') : title.current)?.scrollIntoView({ block: narrow ? 'start' : 'nearest', behavior: calm() ? 'auto' : 'smooth' }))
   }
-  const restart = () => (setChoice(EMPTY), setPicked(null), setEntered(0), setOpen(null), setPlace(null), setAim(null), setPicker(false), setSkip(new Set()), setUndo(null))
+  /** the page as another variant, or another step, has it */
+  const show = (words: string) => {
+    const next = readState(words)
+    ;(setChoice(next.choice), setPicked(next.picked), setEntered(next.choice.asked ? 99 : 0), setOpen(null), setPlace(null), setAim(null), setPicker(false), setSkip(new Set()), setUndo(null), setSaid(null), setCopied(null))
+  }
+  const [early, setEarly] = useState(false) // the lamps, while no layer was laid yet
   const change = useCallback((next: (s: Stand[]) => Stand[], text?: string) => {
     setCopied(null)
     setChoice((c) => (setUndo(text ? { stands: c.stands, text } : null), { ...c, stands: next(c.stands) }))
@@ -265,7 +282,8 @@ export function AtSchool({ city, school, gis, link, sent }: { city: City; school
   const live = /^r\d/.test(city.id)
   return (
     <main className="stage sch-page fs-page cy-page cy-school" ref={map}>
-      <FindMap plan={plan} name={schoolName(school)} marks={marks} dim={asked} focus={focus} narrow={narrow} arriving={arriving} onHover={() => {}} ring={null}
+      <VariantBar at={bookKey(city.id, school.id)} first={book} words={stateOf(choice, picked)} open={show} blank="" />
+      <FindMap lampsOn={asked ? on.has('lamp') : early} onLamps={(v) => (asked ? flip('lamp') : setEarly(v))} plan={plan} name={schoolName(school)} marks={marks} dim={asked} focus={focus} narrow={narrow} arriving={arriving} onHover={() => {}} ring={null}
         onPlace={(id) => (setOpen(null), setPlace(place === id ? null : id))}
         ground={under} walks={on.has('ways') ? ways?.ways : undefined} aim={aim ? 'gate' : null} onAim={aimed} pins={pins}>
         {aim && <p className="cy-aim" role="status">{aim.do === 'gate' ? 'לחצו על המפה במקום של השער' : aim.do === 'put' ? `לחצו איפה להציב: ${itemOf(aim.item).name}` : 'לחצו על המקום החדש'} <button type="button" onClick={() => setAim(null)}>ביטול</button></p>}
@@ -369,7 +387,6 @@ export function AtSchool({ city, school, gis, link, sent }: { city: City; school
             {asked && !coming && (
               <div className="ft-row cy-tools">
                 <button type="button" className="ft-tool" aria-pressed={aim?.do === 'gate'} onClick={() => (aim?.do === 'gate' ? setAim(null) : start({ do: 'gate' }))}><SignIcon kind="gate" unsure={!gate} />{gate ? 'להזיז את השער' : 'לסמן את השער'}</button>
-                <button type="button" className="fs-link" onClick={restart}>להתחיל מחדש</button>
               </div>
             )}
             {!gis && <Connect city={city} gis={gis} link={link} />}

@@ -9,7 +9,9 @@ import { Around, ROAD } from './Around'
 import { AyaGround, AyaKey, AyaMarks, lightsOf } from './aya'
 import { rootOf, type Board, type Key } from './Facts'
 import { SchoolData } from './SchoolData'
-import { ThinkPanel, useThinking } from './Think'
+import { ThinkPanel, askOf, useThinking, wordsOfAsk } from './Think'
+import { VariantBar } from '../variants/VariantBar'
+import { bookKey, openBook } from '../variants/variants'
 import { allSchools, canThink, parkingOf, streetOf, type Parking, type Street, heldPlan, planOf, search, typedWords, type Plan, type PlanPlace, type School, type Suggestion } from './api'
 import { ID_OF, TAB_EVENT, foundOf, setFrom as leaveFor, takeTab, takeWalk, type Tab } from './back'
 import { FIRST_ON, LayersGround, LayersMarks, layersOfSchool, type Said } from './Layers'
@@ -233,6 +235,15 @@ function Building({ again }: { again?: () => void }) {
   )
 }
 
+/** the square a new analysis starts on */
+const FIRST_MODE: Tab = canThink ? 'think' : 'all'
+const BLANK = `${wordsOfAsk(askOf(''))}&m=${FIRST_MODE}`
+/** the variants of a new analysis of a school of Tel Aviv */
+function NewMap({ plan, words, open, sent }: { plan: Plan; words: string; open: (words: string) => void; sent: string | null }) {
+  const at = bookKey('tel-aviv', plan.school.id)
+  const [book] = useState(() => openBook(at, { title: plan.school.name, where: 'תל אביב־יפו', href: hashOf(plan.school.id) }, sent === null ? words : BLANK, BLANK, sent === null ? null : `${wordsOfAsk(askOf(sent))}&m=${FIRST_MODE}`))
+  return <VariantBar at={at} first={book} words={words} open={open} blank={BLANK} />
+}
 /** the height of the menu that stays at the top of the window */
 const bar = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
 
@@ -332,6 +343,18 @@ export function FindSchool() {
   // the walk is offered on every square, so its way is asked for whenever the map is open
   const t = useThinking(id, canThink && !!plan && !place, link)
   const [aim, setAim] = useState<'gate' | 'home' | null>(null)
+  // a school that is not one of the project's is a new analysis: it has variants, and each remembers what was asked, the square and the lamps
+  const [lampsHere, setLampsHere] = useState(false)
+  const isNew = !!plan && !plan.school.known
+  const words = `${wordsOfAsk(t.ask)}&m=${mode}${lampsHere ? '&e=1' : ''}`
+  const showWords = (w: string) => {
+    const q = new URLSearchParams(w)
+    const m = q.get('m') as Tab
+    const { home, mine } = t.ask // the home is private, and is not kept
+    t.set({ ...askOf(w), home, mine })
+    setMode(m === 'around' || m === 'all' ? m : FIRST_MODE)
+    setLampsHere(q.get('e') === '1')
+  }
   const [picked, setPicked] = useState<string | null>(null)
   // "הנתונים" and "הסביבה": the pressed answer, and the one under the pointer; the map lights what they speak of
   const [pin, setPin] = useState<Key | null>(held.id === id ? held.pin : null)
@@ -613,7 +636,8 @@ export function FindSchool() {
 
   return (
     <main className={`stage sch-page fs-page${id ? '' : ' is-search'}`} ref={page}>
-      <FindMap plan={plan} name={school?.name ?? ''} view={view} marks={thinking ? thought : lifted ? NONE : layered ? marks.filter((m) => m.place.kind === 'gate').map((m) => ({ ...m, small: false })) : about ? stands : marks} schoolLit={!!aya && !!lightsOf(lit).school} ring={about && lit?.startsWith('ring/') ? Number(lit.slice(5)) : null} ground={layered ? <g className={lifted ? 'fl-under' : undefined}><LayersGround school={layered} on={laid} /></g> : aya ? <AyaGround school={aya} lit={lit} /> : speed !== null && plan ? <Speeds plan={plan} only={speed} /> : undefined} over={layered ? (s, still) => <><g className={lifted ? 'fl-under' : undefined}><LayersMarks school={layered} on={laid} s={s} narrow={narrow} still={still} said={lifted ? null : said} onSay={setSaid} /></g>{lifted && <LiftedLayers stops={stops} up={lift === 'up'} s={s} narrow={narrow} still={still} held={inHand} onHold={setInHand} />}</> : aya ? (s, still) => <AyaMarks school={aya} lit={lit} s={s} narrow={narrow} still={still} onKey={find} /> : undefined} cars={(about && !aya && lit === 'cars') || (thinking && picked) ? cars?.cars : null} walks={thinking ? t.answer?.walks : undefined} trip={thinking ? t.answer?.trip?.line : null} home={thinking ? t.ask.home : null} aim={thinking ? aim : null} onAim={aimed} dim={thinking || !!layered || about || !!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => layered ? undefined : thinking ? setPicked((was) => { const k = t.answer?.picks.find((p) => p.place.id === pid)?.key ?? null; return k === was ? null : k }) : about ? aya || !plan ? undefined : find(`${plan.places.find((p) => p.id === pid)!.kind}/${pid}`) : openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => about ? !aya && point(pid && plan ? `${plan.places.find((p) => p.id === pid)!.kind}/${pid}` : null) : !narrow && setHover(pid ? { place: pid } : null)}>
+      {isNew && t.ready && <NewMap key={plan.school.id} plan={plan} words={words} open={showWords} sent={link} />}
+      <FindMap {...(isNew ? { lampsOn: lampsHere, onLamps: setLampsHere } : {})} plan={plan} name={school?.name ?? ''} view={view} marks={thinking ? thought : lifted ? NONE : layered ? marks.filter((m) => m.place.kind === 'gate').map((m) => ({ ...m, small: false })) : about ? stands : marks} schoolLit={!!aya && !!lightsOf(lit).school} ring={about && lit?.startsWith('ring/') ? Number(lit.slice(5)) : null} ground={layered ? <g className={lifted ? 'fl-under' : undefined}><LayersGround school={layered} on={laid} /></g> : aya ? <AyaGround school={aya} lit={lit} /> : speed !== null && plan ? <Speeds plan={plan} only={speed} /> : undefined} over={layered ? (s, still) => <><g className={lifted ? 'fl-under' : undefined}><LayersMarks school={layered} on={laid} s={s} narrow={narrow} still={still} said={lifted ? null : said} onSay={setSaid} /></g>{lifted && <LiftedLayers stops={stops} up={lift === 'up'} s={s} narrow={narrow} still={still} held={inHand} onHold={setInHand} />}</> : aya ? (s, still) => <AyaMarks school={aya} lit={lit} s={s} narrow={narrow} still={still} onKey={find} /> : undefined} cars={(about && !aya && lit === 'cars') || (thinking && picked) ? cars?.cars : null} walks={thinking ? t.answer?.walks : undefined} trip={thinking ? t.answer?.trip?.line : null} home={thinking ? t.ask.home : null} aim={thinking ? aim : null} onAim={aimed} dim={thinking || !!layered || about || !!(unit || place)} focus={focus} narrow={narrow} arriving={fresh === id} onPlace={(pid) => layered ? undefined : thinking ? setPicked((was) => { const k = t.answer?.picks.find((p) => p.place.id === pid)?.key ?? null; return k === was ? null : k }) : about ? aya || !plan ? undefined : find(`${plan.places.find((p) => p.id === pid)!.kind}/${pid}`) : openPlace(pid, units.some((u) => u.key === unit && u.places.some((p) => p.id === pid)) ? unit : null)} onHover={(pid) => about ? !aya && point(pid && plan ? `${plan.places.find((p) => p.id === pid)!.kind}/${pid}` : null) : !narrow && setHover(pid ? { place: pid } : null)}>
         {aya && <AyaKey school={aya} lit={lit} />}
         {heldItem !== null && (
           <p className="fs-said" role="status" dir="rtl">
