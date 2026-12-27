@@ -135,17 +135,14 @@ const spot = (kind: PlanPlace['kind'], title: string, p: XY, more: Partial<Spot>
 /** one thing the city's own GIS has: its kind, where it is, and its name when it has one */
 export type CityThing = { kind: 'lamp' | 'bench' | 'bollards' | 'crossing' | 'signal' | 'garden' | 'playground' | 'kinder' | 'site' | 'fence'; at: LatLon; name: string | null }
 
-function spots(elements: Element[], from: (p: LatLon) => XY, streets: Street[], things: CityThing[]): Spot[] {
-  const line = (e: Element) => (e.geometry ?? []).filter((p): p is LatLon => !!p).map(from)
-  const point = (e: Element): XY | null => (e.lat !== undefined ? from({ lat: e.lat, lon: e.lon! }) : null)
-  const nodes = (test: (t: Record<string, string>) => boolean) => elements.flatMap((e) => (e.type === 'node' && e.tags && test(e.tags) ? [{ p: point(e)!, t: e.tags }] : []))
-  const city = (kind: CityThing['kind']) => things.filter((x) => x.kind === kind).map((x) => ({ p: from(x.at), name: x.name }))
-  const out: Spot[] = []
-
-  // crossings: one place a junction, and it stands on the fast one if there is one
+/** every crossing on its own, and the poles of the traffic lights */
+function crossingsIn(elements: Element[], from: (p: LatLon) => XY, streets: Street[], things: CityThing[]) {
+  const nodes = (test: (t: Record<string, string>) => boolean) => elements.flatMap((e) => (e.type === 'node' && e.lat !== undefined && e.tags && test(e.tags) ? [{ p: from({ lat: e.lat, lon: e.lon! }), t: e.tags }] : []))
+  const city = (kind: CityThing['kind']) => things.filter((x) => x.kind === kind).map((x) => ({ p: from(x.at) }))
   const signals = [...nodes((t) => t.highway === 'traffic_signals').map((x) => x.p), ...city('signal').map((x) => x.p)]
-  const drawn = nodes((t) => t.highway === 'crossing')
-  const lines = [
+  // a place to cross with nothing painted on the road is not a crossing
+  const drawn = nodes((t) => t.highway === 'crossing' && t.crossing !== 'unmarked')
+  const crossings = [
     ...drawn.map((x) => ({ p: x.p, source: 'osm' as const, lit: x.t.crossing === 'traffic_signals' || x.t['crossing:signals'] === 'yes' })),
     ...city('crossing').filter((x) => !drawn.some((d) => far(d.p, x.p) < 14)).map((x) => ({ p: x.p, source: 'city' as const, lit: false })),
   ].map((x) => {
@@ -154,7 +151,18 @@ function spots(elements: Element[], from: (p: LatLon) => XY, streets: Street[], 
     // a street whose speed nobody wrote says nothing: then it is not known, never "slow"
     return { ...x, safe, fast: safe ? false : crossed?.kmh ? crossed.kmh >= FAST : null }
   })
-  for (const g of groups(lines, 14)) {
+  return { signals, crossings }
+}
+function spots(elements: Element[], from: (p: LatLon) => XY, streets: Street[], things: CityThing[]): Spot[] {
+  const line = (e: Element) => (e.geometry ?? []).filter((p): p is LatLon => !!p).map(from)
+  const point = (e: Element): XY | null => (e.lat !== undefined ? from({ lat: e.lat, lon: e.lon! }) : null)
+  const nodes = (test: (t: Record<string, string>) => boolean) => elements.flatMap((e) => (e.type === 'node' && e.tags && test(e.tags) ? [{ p: point(e)!, t: e.tags }] : []))
+  const city = (kind: CityThing['kind']) => things.filter((x) => x.kind === kind).map((x) => ({ p: from(x.at), name: x.name }))
+  const out: Spot[] = []
+
+  // crossings: one place a junction, and it stands on the fast one if there is one
+  const { signals, crossings } = crossingsIn(elements, from, streets, things)
+  for (const g of groups(crossings, 14)) {
     const hot = g.filter((x) => x.fast)
     const x = middleOf(hot.length ? hot : g)
     const fast = hot.length ? true : g.some((c) => c.fast === null) ? null : false
@@ -369,6 +377,7 @@ export function planAround(school: CitySchool, elements: Element[], pulled: stri
     school: { id: school.id, name: school.name ?? '', street: school.street, house: null, stage: null, kind: null, known: null, at: toMap([0, 0]) },
     frame: { width: SIDE[0], height: SIDE[1], unitsPerMetre: U, squash: SQUASH, radius: RADIUS, rings: [100, 200, 300] },
     base, places, ...propose(places), notes: [],
+    crossings: crossingsIn(elements, from, streets, city?.things ?? []).crossings.filter((x) => Math.abs(x.p[0]) < RADIUS && Math.abs(x.p[1]) < RADIUS).map((x) => ({ at: toMap(x.p), lit: x.safe })),
     sources: [{ name: 'OpenStreetMap', pulled }, ...(city?.things.length ? [{ name: city.name, pulled: city.pulled }] : [])],
   }
 }

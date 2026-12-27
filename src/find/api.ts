@@ -67,6 +67,8 @@ export type Plan = {
     trees: P2[]
   }
   places: PlanPlace[]
+  /** every crossing on its own, in a city outside Tel Aviv (src/city); around a school of Tel Aviv they are in src/ways */
+  crossings?: { at: P2; lit: boolean }[]
   suggestions: Suggestion[]
   unplaced: Unplaced[]
   notes: { key: string; text: string }[]

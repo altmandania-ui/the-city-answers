@@ -167,7 +167,7 @@ const mk = (p: Omit<Place, 'maybe'>): Place => ({ ...p, maybe: fits(p) })
 const near = (a: [number, number], b: [number, number], r: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) < r
 const stationNear = (p: [number, number]) => Object.values(STATION_AT).some((s) => near(s, p, 90))
 
-const CALLOUT_KINDS: Record<string, Kind[]> = { 'אתרי בנייה פעילים': ['construction'], 'הורדה מרכב': ['dropoff'], 'am:pm': ['shop'], 'מכולת שכונתית': ['shop'], 'גינה שכונתית פרטית': ['garden'], 'גינת משחקים קטנה': ['garden'] }
+const CALLOUT_KINDS: Record<string, Kind[]> = { 'אתרי בנייה פעילים': ['construction'], 'הורדה מרכב': ['dropoff'], 'am:pm': ['shop'], 'מכולת שכונתית': ['shop'], 'ספר שכונתי': ['shop'], 'גינה שכונתית פרטית': ['garden'], 'גינת משחקים קטנה': ['garden'] }
 const STATED: Record<string, number[]> = { 'שער בית הספר': [12, 8, 6] }
 const callouts = routeMap.callouts.filter((c) => c.title !== 'נקודות סיכון')
 /** each gathering patch belongs to the one note nearest to it (within 260), and each note to at most one patch: the closest pairs first */

@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { cells, stationById } from '../data'
 import { itemsForCode } from '../catalog/catalogData'
+import { GATE_FIT, GATE_STREET, ROUTE_FIT, ROUTE_STREET, useWays } from '../ways/data'
+import { ALL, Crossings, Sidewalks, WaysKey } from '../ways/Ways'
 import { legend, legendPeople, mapInk, mapFrames, type Callout, type MapFrame, type Pt } from './mapData'
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -227,6 +229,9 @@ type SvgProps = {
 export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: SvgProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; y: number; vb: Box; moved: boolean } | null>(null)
+  const ways = useWays('30015')
+  const [shown, setShown] = useState(ALL)
+  const fit = frame.id === 'gate' ? GATE_FIT : ROUTE_FIT
   // the view keeps the box's own proportions, so the map fills it
   const [aspect, setAspect] = useState(1.5)
   const [boxW, setBoxW] = useState(1000)
@@ -400,6 +405,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
         }}
       >
         <MapArt src={`${import.meta.env.BASE_URL}${frame.image}`} w={frame.w} h={frame.h} />
+        <clipPath id={`map-sheet-${frame.id}`}><rect width={frame.w} height={frame.h} /></clipPath>
+        {ways && shown.walks && <g clipPath={`url(#map-sheet-${frame.id})`}><Sidewalks ways={ways} fit={fit} s={vb.w / boxW} street={frame.id === 'gate' ? GATE_STREET : ROUTE_STREET} /></g>}
 
         <g className="map-streets" aria-hidden="true">
           {frame.streets.map((s) => (
@@ -408,6 +415,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
             </text>
           ))}
         </g>
+
+        {ways && shown.crossings && <g clipPath={`url(#map-sheet-${frame.id})`}><Crossings ways={ways} fit={fit} s={vb.w / boxW} small={boxW < 700} /></g>}
 
         {show.risks && (
           <g className="map-risks" aria-hidden="true">
@@ -482,6 +491,7 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
           onClose={() => onPick(null)}
         />
       )}
+      {ways && <div className="wy-onmap"><WaysKey shown={shown} set={setShown} /></div>}
       <p className="map-credit">{frame.footnote.text}</p>
       <MapLegend show={show} setShow={setShow} />
     </div>

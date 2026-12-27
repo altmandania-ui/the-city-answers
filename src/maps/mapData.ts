@@ -2,7 +2,8 @@
 //   "מפה · הדרך לבית הספר (לרוחב)" (node 107:14991) and "השער · תקריב" (node 107:19013).
 // The picture (public/maps/*.webp) is the frames' ground and buildings layers, exported as they are.
 // Everything below is the frames' markings layer, copied from Figma: every text exactly as written,
-// every position in the frame's own units (the map frame's top-left is 0,0). Nothing here is added.
+// every position in the frame's own units (the map frame's top-left is 0,0). Nothing here is added, but for the barber,
+// which aya asked for later; the sidewalks and the crossings without a number are drawn from src/ways.
 
 export type Pt = readonly [number, number]
 export type Callout = {
@@ -100,6 +101,8 @@ export const routeMap: MapFrame = {
     { title: 'שער בית הספר', body: 'רחוב דוד ילין נסגר לרכב בין 07:30 ל־08:15. רק לשעה.', bodyH: 49, x: 4188, y: 1910.1, w: CALLOUT_W_ROUTE, dot: [2411.6, 2110.1] },
     { title: 'הורדה מרכב', body: 'רכבים עוצרים לאורך רחוב ילין, ממש מול השער.', bodyH: 49, x: 4188, y: 2026.1, w: CALLOUT_W_ROUTE, dot: [2489.3, 2147.1] },
     { title: 'גינת משחקים קטנה', x: 4188, y: 2674.6, w: CALLOUT_W_ROUTE, dot: [3228.3, 2874.6] },
+    // not in the frame: aya asked for it on 27.12.2026. The place is the city's business licence (GIS layer 964), מוזר 16
+    { title: 'ספר שכונתי', body: 'מספרת אילונה, מוזר 16. לפי רישוי העסקים של העירייה.', bodyH: 49, x: 4188, y: 1186, w: CALLOUT_W_ROUTE, dot: [3660.9, 1386] },
   ],
   legend: true,
   footnote: {
@@ -177,7 +180,7 @@ export type LegendItem = {
 export const legend: LegendItem[] = [
   { label: 'זרם הליכה ראשי', tx: 1034, ty: 2643, swatch: { kind: 'line', x: 1050, y: 2656, w: 60, colour: '#c4473a', width: 9 } },
   { label: 'זרם משני', tx: 1034, ty: 2701, swatch: { kind: 'line', x: 1050, y: 2714, w: 60, colour: '#c4473a', width: 4, dash: '10 7' } },
-  { label: 'מעבר חצייה', tx: 1034, ty: 2759, toggles: 'crossings', swatch: { kind: 'crossing', x: 1063, y: 2755, d: 34 } },
+  { label: 'מעבר חצייה ממוספר', tx: 1034, ty: 2759, toggles: 'crossings', swatch: { kind: 'crossing', x: 1063, y: 2755, d: 34 } },
   { label: 'נקודת סיכון', tx: 1034, ty: 2817, toggles: 'risks', swatch: { kind: 'triangle', x: 1064, y: 2815, w: 32, h: 26 } },
   { label: 'אלמנט במסלול', tx: 674, ty: 2643, toggles: 'tags', swatch: { kind: 'tag', x: 693, y: 2641, w: 54, h: 30 } },
   { label: 'מקום שהייה והתכנסות', tx: 674, ty: 2701, swatch: { kind: 'ellipse', x: 701, y: 2695, d: 38, fill: '#f6d55c', stroke: '#b8860f', width: 1.4, dash: '5 4' } },

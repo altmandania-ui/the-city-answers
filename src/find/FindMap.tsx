@@ -3,6 +3,8 @@
 // there and a broken ink line for what is missing. No walk line: these schools have no analysed route.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { P2, Plan, PlanPlace } from './api'
+import { place as placeOf, planFit, useWays, type Ways } from '../ways/data'
+import { ALL, Crossings, CrossingSign, NamedShop, Sidewalks, WaysKey } from '../ways/Ways'
 
 const PAPER = '#fdfaeb'
 const INK = '#2F2C2A'
@@ -145,7 +147,7 @@ const Walks = memo(function Walks({ walks, faint, k }: { walks: { share: number;
 export type SignKind = PlanPlace['kind'] | 'shade'
 
 /** the sign of a kind of place, drawn around 0,0 in screen pixels */
-export function Sign({ kind, fast, unsure }: { kind: SignKind; fast?: boolean | null; unsure?: boolean }): ReactElement {
+export function Sign({ kind, fast, unsure, lit }: { kind: SignKind; fast?: boolean | null; unsure?: boolean; /** a crossing: whether it has a traffic light, where that is known */ lit?: boolean }): ReactElement {
   switch (kind) {
     case 'gate':
       // where the gate really is, is not always known: then the circle is broken and has no centre
@@ -161,7 +163,7 @@ export function Sign({ kind, fast, unsure }: { kind: SignKind; fast?: boolean | 
       return (
         <>
           {fast && <circle r={10.5} fill={PAPER} fillOpacity={0.85} stroke={RED} strokeWidth={1.8} />}
-          {[-6, -2.5, 1, 4.5].map((x) => (
+          {lit !== undefined ? <CrossingSign lit={lit} /> : [-6, -2.5, 1, 4.5].map((x) => (
             <rect key={x} x={x} y={-5} width={2} height={10} fill={INK} />
           ))}
         </>
@@ -283,6 +285,8 @@ type Props = {
   onAim?: (at: P2) => void
 }
 
+const SAME_CROSSING = 16 // metres: a place this close to a crossing is that crossing
+
 /** how far past its north edge the map may slide, for the layers that stand up from it */
 const SKY = 1500
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -301,6 +305,18 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
     return () => ro.disconnect()
   }, [])
   const u = frame.unitsPerMetre
+  // the sidewalks and the crossings: measured in Tel Aviv; in another city its plan has the crossings, and nobody has the widths
+  const [shown, setShown] = useState(ALL)
+  const measured = useWays(plan && !plan.crossings ? plan.school.id : null)
+  const ways = useMemo<Ways | null>(() => {
+    if (!plan?.crossings) return measured
+    return { walks: [], shops: [], crossings: plan.crossings.map((c) => ({ lit: c.lit, at: [(c.at[0] - frame.width / 2) / u, (c.at[1] - frame.height / 2) / (u * frame.squash)] })) }
+  }, [plan, measured, frame, u])
+  const fit = useMemo(() => planFit(frame.width, frame.height, u, frame.squash), [frame, u])
+  const litAt = (p: P2) => {
+    const near = ways?.crossings.map((c) => ({ c, d: Math.hypot((p[0] - fit.e) / fit.a - c.at[0], (p[1] - fit.f) / fit.d - c.at[1]) })).sort((a, b) => a.d - b.d)[0]
+    return near && near.d <= SAME_CROSSING ? near.c.lit : undefined
+  }
   const aspect = size.w / size.h
   /** the camera never leaves what is drawn: no edge of the city's data shows in the panel */
   const clamp = useCallback(
@@ -520,6 +536,7 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
           <g className="fs-base" clipPath="url(#fs-reveal)" aria-hidden="true">
             <Ground plan={plan} />
             <Buildings plan={plan} over={over} />
+            {ways && shown.walks && <Sidewalks ways={ways} fit={fit} s={sq} />}
             {ground}
             {!!walks?.length && <Walks walks={walks} faint={!!trip} k={narrow ? 0.7 : 1} />}
             {!!cars?.length && <Cars cars={cars} />}
@@ -530,6 +547,8 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
               </>
             )}
             <Names plan={plan} s={sq} over={taken} />
+            {ways && shown.crossings && <Crossings ways={ways} fit={fit} s={sq} small={narrow} />}
+            {ways?.shops.map((x) => { const [a, b] = placeOf(fit, x.at); return <NamedShop key={x.title} x={a} y={b} s={sq} name={x.title} /> })}
           </g>
         )}
         <g className="fs-rings" aria-hidden="true">
@@ -600,7 +619,7 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
                       {(!ground || lit) && <circle r={lit ? 16 : 14} fill={lit ? '#ffe84f' : PAPER} stroke={lit ? INK : '#D9D5CE'} strokeWidth={lit ? 2 : 0.8} />}
                       {(!ground || lit) && (
                         <g transform="scale(1.15)">
-                          <Sign kind={sign} fast={place.fast} unsure={unsure} />
+                          <Sign kind={sign} fast={place.fast} unsure={unsure} lit={sign === 'crossing' ? litAt(place.at) : undefined} />
                         </g>
                       )}
                       {n !== undefined && (
@@ -628,6 +647,7 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
             <button type="button" aria-label="להקטין" onClick={() => zoom(1.4)}>−</button>
             <button type="button" className="is-word" aria-label="כל המפה" onClick={() => fly(reach(300))}>כל</button>
           </div>
+          {ways && <div className="wy-corner"><WaysKey shown={shown} set={setShown} widths={ways.walks.length > 0} folds={narrow} /></div>}
           <div className="fs-pan" role="group" aria-label="הזזת המפה">
             {(
               [

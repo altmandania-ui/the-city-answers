@@ -27,6 +27,10 @@ import { TREES, CANOPIES, SHADE, GARDENS, PLAYGROUNDS, KINDERGARTENS, SUN_SHADE,
 import { EXISTING, ASSET_INFO, type AssetId } from './existing'
 import { UNITS_PER_METRE_WALK, WALK_WIDTH, CROSSING_WIDTH, CROSSING_ENDS, WALK_EDGES, PLATES, PLATES_LENGTH, GATE_LINE, FAR_SIDE, EXTENSION } from './streets'
 import { PLACES, placeOf, placesOfItem, placeLayers, itemLayerMap, STATION_AT, UNPLACED, setPlaces, makePlace, type Place } from './places'
+import { EMPTY_FRAME } from '../find/FindMap'
+import { MOVED } from '../find/aya'
+import { ROUTE_FIT, SCHOOL_ID, place as placeOnFit, planFit, useWays, type Fit, type Ways } from '../ways/data'
+import { ALL, Crossings, CrossingSign, NamedShop, Sidewalks, WaysKey } from '../ways/Ways'
 
 const INK = '#5B5752'
 const RED = '#c4473a' // the map's own red (mapData mapInk.red)
@@ -90,6 +94,15 @@ function Base({ x, y, k = 1, opacity, style }: { x?: number; y?: number; k?: num
   )
 }
 
+/** the grocery and the barber north of ארנון, in metres from the school (public/ways/30015.json): its map opens with them in view */
+const ARNON_SHOPS_AT: P2[] = [[60, -87], [86, -152]]
+/** from metres around the school to this map: ארנון's walk is Aya's turned drawing, a school's map only lies flat (find/aya.tsx MOVED) */
+const waysFit = (): Fit => {
+  if (!SCHOOL) return ROUTE_FIT
+  const [dx, dy] = MOVED[SCHOOL.slug]
+  const p = planFit(EMPTY_FRAME.width, EMPTY_FRAME.height, EMPTY_FRAME.unitsPerMetre, EMPTY_FRAME.squash)
+  return { ...p, e: p.e - dx, f: p.f - dy }
+}
 type Mode = 'flat' | 'lifted' | 'spread'
 type Sel =
   | { kind: 'intro' }
@@ -245,10 +258,10 @@ function useFrames() {
     // flat: the map at full height, centred on the stations; its far sides run under the edges
     const k0 = (H - STRIP - 20) / VIEW_H
     // another school is centred on its whole walk, so the walk is all on the plate when the map opens
-    const seen: P2[] = SCHOOL ? SCHOOL.walk : ORDER.map((s) => PT[s])
+    const seen: P2[] = SCHOOL ? [...SCHOOL.walk, ...(SCHOOL.slug === 'school-arnon' ? ARNON_SHOPS_AT.map((p) => placeOnFit(waysFit(), p)) : [])] : ORDER.map((s) => PT[s])
     const cx = (Math.min(...seen.map((q) => q[0])) + Math.max(...seen.map((q) => q[0]))) / 2
     const fit = (o: number, size: number, room: number) => Math.max(room - size * k0, Math.min(0, o))
-    const ox0 = SCHOOL ? fit((PANEL_X - 24) / 2 - cx * k0, MAP_W, PANEL_X - 30) : (PANEL_X - 24) / 2 - cx * k0
+    const ox0 = SCHOOL ? fit((PANEL_X - 24) / 2 - cx * k0, MAP_W, PANEL_X - 30) : (PANEL_X - 24) / 2 - cx * k0 - (PHONE ? 0 : 62) // a little to the east, so the barber is in the picture as well as the am:pm
     // ארנון's map fills the height; a wider neighbourhood is centred on its stations
     const cy = (Math.min(...seen.map((q) => q[1])) + Math.max(...seen.map((q) => q[1]))) / 2
     const oy0 = SCHOOL ? fit((H - STRIP - 20) / 2 - cy * k0, MAP_H, H - STRIP - 12) : 10
@@ -526,6 +539,25 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
       if (!next.delete(group)) next.add(group)
       return next
     })
+  const ways = useWays(SCHOOL_ID[SCHOOL?.slug ?? 'school-arnon'] ?? null)
+  const [shown, setShown] = useState(ALL)
+  const fit = useMemo(waysFit, [])
+  /** at a school whose own layer of crossings is on, its places are the crossings nearest to them: `own` says which of them have a
+   *  light, and `rest` is every other crossing, so none is drawn twice */
+  const { own, rest } = useMemo(() => {
+    const own = new Map<string, boolean>()
+    if (!ways || !SCHOOL || !over.has('k:crossing')) return { own, rest: ways }
+    const taken = new Set<Ways['crossings'][number]>()
+    for (const pl of PLACES) {
+      if (pl.kind !== 'crossing') continue
+      const at = [(pl.at[0] - fit.e) / fit.a, (pl.at[1] - fit.f) / fit.d]
+      const near = ways.crossings.map((c) => ({ c, d: Math.hypot(c.at[0] - at[0], c.at[1] - at[1]) })).sort((a, b) => a.d - b.d)[0]
+      if (!near || near.d > 16) continue
+      own.set(pl.id, near.c.lit)
+      taken.add(near.c)
+    }
+    return { own, rest: { ...ways, crossings: ways.crossings.filter((c) => !taken.has(c)) } }
+  }, [ways, over, fit])
   const F = useFrames()
   const caps = useMemo(() => capsFor(F), [F])
   const [mode, setMode] = useState<Mode>(() => readLink(location.hash).mode)
@@ -902,6 +934,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
           </g>
           <polygon points={g.poly(0)} fill="none" stroke={INK} strokeWidth={1.2} opacity={g.e} />
           <g opacity={flat} clipPath="url(#km-left)">
+            {ways && shown.walks && <g transform={`translate(${g.ox} ${g.oy}) scale(${g.k})`}><Sidewalks ways={ways} fit={fit} s={1 / g.k} /></g>}
             {/* ארנון's walk is drawn in its map and only tinted here; another school's walk is this line alone */}
             {walkOn && <polyline points={path(ROUTE)} fill="none" stroke="#C96A35" strokeOpacity={SCHOOL ? 0.9 : 0.35} strokeWidth={SCHOOL ? 5 : 9} strokeLinejoin="round" strokeLinecap="round" />}
             {SPURS.map(([a, b], i) => (
@@ -980,6 +1013,8 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
                 })}
             </g>
           )}
+          {rest && shown.crossings && <g transform={`translate(${g.ox} ${g.oy}) scale(${g.k})`}><Crossings ways={rest} fit={fit} s={1 / g.k} small={PHONE} /></g>}
+          {SCHOOL && ways?.shops.map((x) => { const [a, b] = g.S(placeOnFit(fit, x.at)); return <NamedShop key={x.title} x={a} y={b} s={PHONE ? 0.8 : 1} name={x.title} /> })}
           <g clipPath="url(#km-left)">
           {PLACES.filter((pl) => SCHOOL || !['kinder', 'playground', 'garden'].includes(pl.kind)).map((pl) => {
             const [x, y] = g.S(pl.at)
@@ -994,7 +1029,13 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
                 <g key={pl.id} className="km-place" opacity={assetOn || !passes(pl) ? 0.15 : 1} {...press({ kind: 'place', id: pl.id }, pl.title)}>
                   <title>{pl.title}</title>
                   <circle cx={x} cy={y} r={10} fill="transparent" />
-                  {pl.kind === 'risk' ? <path d={`M${x},${y - 4} L${x + 3.6},${y + 2.6} L${x - 3.6},${y + 2.6} Z`} fill={RED} /> : <circle cx={x} cy={y} r={3.4} fill={INK} />}
+                  {pl.kind === 'risk' ? (
+                    <path d={`M${x},${y - 4} L${x + 3.6},${y + 2.6} L${x - 3.6},${y + 2.6} Z`} fill={RED} />
+                  ) : pl.kinds.includes('shop') ? (
+                    <NamedShop x={x} y={y} s={PHONE ? 0.8 : 1} name={pl.title} toward={x > MAP_RIGHT - 110 ? 'left' : x < 40 ? 'right' : undefined} />
+                  ) : pl.kind === 'crossing' && ways && shown.crossings ? null : (
+                    <circle cx={x} cy={y} r={3.4} fill={INK} />
+                  )}
                 </g>
               )
             return (
@@ -1029,7 +1070,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
                         {/* the ring of colours: the layers the catalog could give at this crossing (a proposal, as on ארנון's map) */}
                         {typeRing(x, y, 11.5, ringTypes(pl))}
                         <circle cx={x} cy={y} r={8.6} fill="#fff" />
-                        {[-4.5, -1.5, 1.5, 4.5].map((d) => <rect key={d} x={x + d - 1} y={y - 5} width={2} height={10} fill="#2F2C2A" />)}
+                        {own.has(pl.id) ? <g transform={`translate(${x} ${y}) scale(0.72)`}><CrossingSign lit={own.get(pl.id)!} /></g> : [-4.5, -1.5, 1.5, 4.5].map((d) => <rect key={d} x={x + d - 1} y={y - 5} width={2} height={10} fill="#2F2C2A" />)}
                       </>
                     )
                   if (!E || !w?.metres) {
@@ -1706,6 +1747,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
         {/* the legend: a box on the map, as on the city map page; it holds every sign the map is showing now */}
         <foreignObject x={10} y={PHONE ? 106 : 150} width={258} height={PHONE ? H - 114 : H - 158} pointerEvents="none">
           <div className="km-maplegend">
+            {ways && mode === 'flat' && !legendOpen && <div style={{ pointerEvents: 'auto', alignSelf: 'flex-end' }}><WaysKey shown={shown} set={setShown} folds={PHONE} /></div>}
             <div className={`km-legendbox${legendOpen ? '' : ' is-closed'}`} style={{ pointerEvents: 'auto' }}>
               <button type="button" className="km-legendhead" aria-expanded={legendOpen} aria-label="מקרא" title="מקרא" onClick={() => setLegendOpen(true)}>
                 {/* the legend's own sign: three of its marks; closed, the legend is only this small round button */}
