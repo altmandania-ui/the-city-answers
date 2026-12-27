@@ -367,6 +367,14 @@ function World() {
   useEffect(() => {
     const el = stage.current
     if (!open || !el) return
+    // on a phone the row of pictures slides; the chosen one stays in sight
+    const row = el.querySelector<HTMLElement>('.gl-strip')
+    const chosen = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (row && chosen) {
+      const r = row.getBoundingClientRect()
+      const c = chosen.getBoundingClientRect()
+      row.scrollBy({ left: c.left + c.width / 2 - r.left - r.width / 2 })
+    }
     const bar = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
     const room = innerHeight - bar
     // with the globe when both fit, else the project alone
@@ -404,7 +412,7 @@ function World() {
               <span className="gl-step"><button type="button" aria-label="המדינה הקודמת" onClick={() => step(-1)}>→</button><button type="button" aria-label="המדינה הבאה" onClick={() => step(1)}>←</button></span>
             </div>
             {list.length > 1 && (
-              <div className="gl-strip" role="group" aria-label={`הפרויקטים ב${open.country}`}>
+              <div className={`gl-strip${list.length > 8 ? ' is-many' : ''}`} role="group" aria-label={`הפרויקטים ב${open.country}`}>
                 {list.map((p) => <button key={p.id} type="button" aria-pressed={p.id === open.id} aria-label={p.he} title={p.he} onClick={() => setOpen(p)}><Picture p={p} className="gl-thumb" /></button>)}
               </div>
             )}

@@ -140,8 +140,9 @@
 .gl-where .gl-flag { width: 32px; height: 24px; }
 .gl-step { display: flex; gap: 6px; margin-inline-start: auto; }
 .gl-step button { width: 40px; padding: 0; }
-.gl-strip { display: flex; gap: 6px; }
+.gl-strip { display: flex; flex-wrap: wrap; gap: 6px; }
 .gl-strip button { flex: 0 1 84px; min-width: 0; padding: 0; background: none; border: 0; border-radius: 9px; cursor: pointer; opacity: 0.6; transition: opacity 0.15s; }
+.gl-strip.is-many button { flex-basis: 70px; }
 .gl-strip button:hover, .gl-strip button[aria-pressed='true'] { opacity: 1; }
 .gl-strip button[aria-pressed='true'] { box-shadow: 0 0 0 3px #ee6aa7; }
 .gl-thumb { display: block; width: 100%; border-radius: 9px; }
@@ -197,7 +198,9 @@ img.gl-thumb { aspect-ratio: 160 / 110; object-fit: cover; }
   .gl-step button { width: 44px; padding: 0; }
   .gl-where { font-size: 17px; }
   .gl-where .gl-flag { width: 26px; height: 19.5px; }
-  .gl-strip button { flex-basis: 56px; }
+  /* many projects in one country: the pictures keep a size a finger can press, and the row slides */
+  .gl-strip { flex-wrap: nowrap; overflow-x: auto; margin: -4px; padding: 4px; scrollbar-width: none; }
+  .gl-strip button { flex: 0 0 56px; }
   .gl-card { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .gl-photo .gl-big { height: 17svh; }
   .gl-photo figcaption { margin-top: 3px; font-size: 11.5px; line-height: 1.25; }
