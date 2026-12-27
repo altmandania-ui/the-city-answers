@@ -29,13 +29,13 @@ import { UNITS_PER_METRE_WALK, WALK_WIDTH, CROSSING_WIDTH, CROSSING_ENDS, WALK_E
 import { PLACES, placeOf, placesOfItem, placeLayers, itemLayerMap, STATION_AT, UNPLACED, setPlaces, makePlace, type Place } from './places'
 import { EMPTY_FRAME } from '../find/FindMap'
 import { MOVED } from '../find/aya'
-import { ROUTE_FIT, SCHOOL_ID, place as placeOnFit, planFit, useWays, type Fit, type Ways } from '../ways/data'
-import { ALL, Crossings, CrossingSign, NamedShop, Sidewalks, WaysKey } from '../ways/Ways'
+import { ROUTE_FIT, SCHOOL_ID, place as placeOnFit, planFit, useWays, type Fit } from '../ways/data'
+import { ALL, Crossings, NamedShop, Sidewalks, WaysKey } from '../ways/Ways'
 
 const INK = '#5B5752'
 const RED = '#c4473a' // the map's own red (mapData mapInk.red)
 /** the strip under the map, as on the city map page */
-const STRIP = 8
+let STRIP = 8 // under the plate of the map: on a wide screen the legend of the sidewalks and the crossings stands there
 const PAPER = '#fdfaeb'
 // the drawing's own size. On a wide screen it is one plate of 1440 × 900: the map on the left, the text panel on the right.
 // On a phone the plate is the map alone, as wide as the screen and one unit to a pixel (so every button keeps its finger size),
@@ -469,6 +469,7 @@ function layout() {
   W = PHONE ? Math.max(320, Math.min(760, innerWidth)) : 1440
   H = PHONE ? Math.max(430, Math.min(620, Math.round(innerHeight * 0.62))) : 900
   PANEL_X = PHONE ? W + 24 : 1010
+  STRIP = PHONE ? 8 : 50
   MAP_RIGHT = PANEL_X - 24
   HAND_PLATE = handPlate()
   return `${W}x${H}`
@@ -542,22 +543,18 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
   const ways = useWays(SCHOOL_ID[SCHOOL?.slug ?? 'school-arnon'] ?? null)
   const [shown, setShown] = useState(ALL)
   const fit = useMemo(waysFit, [])
-  /** at a school whose own layer of crossings is on, its places are the crossings nearest to them: `own` says which of them have a
-   *  light, and `rest` is every other crossing, so none is drawn twice */
-  const { own, rest } = useMemo(() => {
-    const own = new Map<string, boolean>()
-    if (!ways || !SCHOOL || !over.has('k:crossing')) return { own, rest: ways }
-    const taken = new Set<Ways['crossings'][number]>()
-    for (const pl of PLACES) {
-      if (pl.kind !== 'crossing') continue
-      const at = [(pl.at[0] - fit.e) / fit.a, (pl.at[1] - fit.f) / fit.d]
-      const near = ways.crossings.map((c) => ({ c, d: Math.hypot(c.at[0] - at[0], c.at[1] - at[1]) })).sort((a, b) => a.d - b.d)[0]
-      if (!near || near.d > 16) continue
-      own.set(pl.id, near.c.lit)
-      taken.add(near.c)
-    }
-    return { own, rest: { ...ways, crossings: ways.crossings.filter((c) => !taken.has(c)) } }
-  }, [ways, over, fit])
+  /** at a school with its own layer of crossings, the crossing that each of its places stands for */
+  const own = useMemo(() => {
+    const own = new Map<string, P2>()
+    if (ways && SCHOOL)
+      for (const pl of PLACES) {
+        if (pl.kind !== 'crossing') continue
+        const at = [(pl.at[0] - fit.e) / fit.a, (pl.at[1] - fit.f) / fit.d]
+        const near = ways.crossings.map((c) => ({ c, d: Math.hypot(c.at[0] - at[0], c.at[1] - at[1]) })).sort((a, b) => a.d - b.d)[0]
+        if (near && near.d <= 16) own.set(pl.id, placeOnFit(fit, near.c.at))
+      }
+    return own
+  }, [ways, fit])
   const F = useFrames()
   const caps = useMemo(() => capsFor(F), [F])
   const [mode, setMode] = useState<Mode>(() => readLink(location.hash).mode)
@@ -1013,7 +1010,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
                 })}
             </g>
           )}
-          {rest && shown.crossings && <g transform={`translate(${g.ox} ${g.oy}) scale(${g.k})`}><Crossings ways={rest} fit={fit} s={1 / g.k} small={PHONE} /></g>}
+          {ways && shown.crossings && <g transform={`translate(${g.ox} ${g.oy}) scale(${g.k})`}><Crossings ways={ways} fit={fit} s={1 / g.k} small={PHONE} /></g>}
           {SCHOOL && ways?.shops.map((x) => { const [a, b] = g.S(placeOnFit(fit, x.at)); return <NamedShop key={x.title} x={a} y={b} s={PHONE ? 0.8 : 1} name={x.title} /> })}
           <g clipPath="url(#km-left)">
           {PLACES.filter((pl) => SCHOOL || !['kinder', 'playground', 'garden'].includes(pl.kind)).map((pl) => {
@@ -1064,15 +1061,19 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
                   const k = pl.title.replace(/\D/g, '')
                   const E = SCHOOL ? undefined : CROSSING_ENDS[k]
                   const w = SCHOOL ? undefined : CROSSING_WIDTH[k]
-                  if (SCHOOL)
+                  if (SCHOOL) {
+                    // the ring of colours: the layers the catalog could give at this crossing (a proposal, as on ארנון's map).
+                    // The crossing itself is drawn on the road under it
+                    const on = shown.crossings ? own.get(pl.id) : undefined
+                    const [cx, cy] = on ? g.S(on) : [x, y]
                     return (
                       <>
-                        {/* the ring of colours: the layers the catalog could give at this crossing (a proposal, as on ארנון's map) */}
-                        {typeRing(x, y, 11.5, ringTypes(pl))}
-                        <circle cx={x} cy={y} r={8.6} fill="#fff" />
-                        {own.has(pl.id) ? <g transform={`translate(${x} ${y}) scale(0.72)`}><CrossingSign lit={own.get(pl.id)!} /></g> : [-4.5, -1.5, 1.5, 4.5].map((d) => <rect key={d} x={x + d - 1} y={y - 5} width={2} height={10} fill="#2F2C2A" />)}
+                        {typeRing(cx, cy, 11.5, ringTypes(pl))}
+                        {!on && <circle cx={x} cy={y} r={8.6} fill="#fff" />}
+                        {!on && [-4.5, -1.5, 1.5, 4.5].map((d) => <rect key={d} x={x + d - 1} y={y - 5} width={2} height={10} fill="#2F2C2A" />)}
                       </>
                     )
+                  }
                   if (!E || !w?.metres) {
                     return (
                       <>
@@ -1744,10 +1745,14 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
             </ul>
           </foreignObject>
         )}
+        {ways && mode === 'flat' && !PHONE && (
+          <foreignObject x={6} y={H - STRIP - 6} width={PANEL_X - 36} height={STRIP} overflow="visible">
+            <WaysKey shown={shown} set={setShown} />
+          </foreignObject>
+        )}
         {/* the legend: a box on the map, as on the city map page; it holds every sign the map is showing now */}
-        <foreignObject x={10} y={PHONE ? 106 : 150} width={258} height={PHONE ? H - 114 : H - 158} pointerEvents="none">
+        <foreignObject x={10} y={PHONE ? 106 : 150} width={258} height={PHONE ? H - 114 : H - 150 - STRIP} pointerEvents="none">
           <div className="km-maplegend">
-            {ways && mode === 'flat' && !legendOpen && <div style={{ pointerEvents: 'auto', alignSelf: 'flex-end' }}><WaysKey shown={shown} set={setShown} folds={PHONE} /></div>}
             <div className={`km-legendbox${legendOpen ? '' : ' is-closed'}`} style={{ pointerEvents: 'auto' }}>
               <button type="button" className="km-legendhead" aria-expanded={legendOpen} aria-label="מקרא" title="מקרא" onClick={() => setLegendOpen(true)}>
                 {/* the legend's own sign: three of its marks; closed, the legend is only this small round button */}
@@ -1895,6 +1900,7 @@ function TheMap({ schools, extra }: { schools?: ReactElement; extra?: Extra }) {
           </div>
         </PanelHost>
       </svg>
+      {PHONE && ways && mode === 'flat' && <WaysKey shown={shown} set={setShown} folds />}
       {/* on a phone the text panel is an ordinary block under the map */}
       {PHONE && <div ref={setUnder} className="km-under" />}
     </div>

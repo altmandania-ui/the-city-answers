@@ -491,8 +491,8 @@ export function MapSvg({ frame, picked, onPick, show, setShow, code, onTag }: Sv
           onClose={() => onPick(null)}
         />
       )}
-      {ways && <div className="wy-onmap"><WaysKey shown={shown} set={setShown} /></div>}
       <p className="map-credit">{frame.footnote.text}</p>
+      {ways && <WaysKey shown={shown} set={setShown} />}
       <MapLegend show={show} setShow={setShow} />
     </div>
   )

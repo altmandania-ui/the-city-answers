@@ -310,7 +310,8 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
   const measured = useWays(plan && !plan.crossings ? plan.school.id : null)
   const ways = useMemo<Ways | null>(() => {
     if (!plan?.crossings) return measured
-    return { walks: [], shops: [], crossings: plan.crossings.map((c) => ({ lit: c.lit, at: [(c.at[0] - frame.width / 2) / u, (c.at[1] - frame.height / 2) / (u * frame.squash)] })) }
+    const metres = (p: P2): P2 => [(p[0] - frame.width / 2) / u, (p[1] - frame.height / 2) / (u * frame.squash)]
+    return { walks: [], shops: [], crossings: plan.crossings.map((c) => ({ lit: c.lit, at: metres(c.at), ends: c.ends && [metres(c.ends[0]), metres(c.ends[1])] })) }
   }, [plan, measured, frame, u])
   const fit = useMemo(() => planFit(frame.width, frame.height, u, frame.squash), [frame, u])
   const litAt = (p: P2) => {
@@ -512,7 +513,8 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
     return Math.min(span(0), span(1)) > 14
   }
   return (
-    <div className={`sch-map fs-map${plan ? '' : ' is-empty'}`} ref={box}>
+    <div className={`sch-map fs-map${plan ? '' : ' is-empty'}`}>
+      <div className="fs-plate" ref={box}>
       <svg
         ref={svg}
         className={`sch-svg fs-svg${dragging ? ' is-dragging' : ''}${dim ? ' is-picked' : ''}${aim ? ' is-aiming' : ''}${schoolLit ? ' is-school-lit' : ''}`}
@@ -647,7 +649,6 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
             <button type="button" aria-label="להקטין" onClick={() => zoom(1.4)}>−</button>
             <button type="button" className="is-word" aria-label="כל המפה" onClick={() => fly(reach(300))}>כל</button>
           </div>
-          {ways && <div className="wy-corner"><WaysKey shown={shown} set={setShown} widths={ways.walks.length > 0} folds={narrow} /></div>}
           <div className="fs-pan" role="group" aria-label="הזזת המפה">
             {(
               [
@@ -667,6 +668,8 @@ export function FindMap({ plan, name, marks, dim, focus, view, narrow, arriving,
         </>
       )}
       {children}
+      </div>
+      {ways && <WaysKey key={String(narrow)} shown={shown} set={setShown} widths={ways.walks.length > 0} folds={narrow} />}
     </div>
   )
 }

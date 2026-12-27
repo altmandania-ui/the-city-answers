@@ -2079,7 +2079,7 @@ button {
 .map-credit {
   position: absolute;
   inset-inline: 0.6rem;
-  top: calc(100vh - 300px - 1.5rem);
+  top: calc(100vh - 334px - 1.8rem);
   margin: 0;
   padding: 0.1rem 0.4rem;
   font-size: 0.68rem;
@@ -2594,7 +2594,7 @@ b, strong, th { font-weight: 500; }
 /* the grid: tighter */
 .iso-grid { gap: 0.2rem 0.6rem; }
 .item-body .iso-detail-body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
-.item-body .iso-detail-img img { max-height: calc(100vh - 290px); }
+.item-body .iso-detail-img img { max-height: calc(100vh - 334px); }
 .item-body .iso-detail-info { max-width: 30rem; padding-top: 1rem; }
 .iso-specs { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; font-size: 0.95rem; line-height: 1.4; }
 .iso-specs li { padding-bottom: 0.35rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
@@ -2633,7 +2633,7 @@ b, strong, th { font-weight: 500; }
 /* ---------- the item's three drawings share one layout ---------- */
 .item-drawing { display: grid; gap: 0.6rem; align-content: start; }
 .item-views { justify-self: start; }
-.item-drawing .sheet-svg { height: calc(100vh - 290px); }
+.item-drawing .sheet-svg { height: calc(100vh - 334px); }
 .item-img { max-height: calc(100vh - 270px); }
 .item-missing { margin: 0; font-size: 0.85rem; color: var(--muted); }
 /* design options in the item: the drawings, then the same side column */
@@ -2697,7 +2697,7 @@ b, strong, th { font-weight: 500; }
 .map-line-sources summary { cursor: pointer; color: var(--muted); }
 .map-line-sources p { position: absolute; inset-inline-end: 0; top: 1.6rem; z-index: 5; width: 32rem; margin: 0; padding: 0.7rem 0.9rem; font-size: 0.82rem; line-height: 1.45; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 6px; }
 .map-label .sheet-label-name { font-family: var(--font-map); font-size: 1em; }
-.map-svg { height: calc(100vh - 290px); }
+.map-svg { height: calc(100vh - 334px); }
 .callout-dot:focus { outline: none; }
 
 /* ---------- design options: the drawing speaks, the side is short ---------- */

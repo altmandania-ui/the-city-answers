@@ -10,17 +10,20 @@ export type P2 = [number, number]
 export type Ways = {
   /** each stretch of sidewalk as its middle line. `level` 0: too covered to be measured */
   walks: { level: Level; line: P2[] }[]
-  crossings: { at: P2; lit: boolean }[]
+  crossings: Crossing[]
   /** shops that matter to the children of this school, by name */
   shops: { at: P2; title: string; note: string }[]
 }
+/** a crossing: its middle, and the two kerbs that it joins. `ends` null: only its place is known, not from where to where */
+export type Crossing = { at: P2; ends: [P2, P2] | null; lit: boolean }
 export type Level = 0 | 1 | 2 | 3
 /** the classes of width. The edges of the classes are metres */
 export const EDGES = [2, 3.5] as const
 const levelOf = (metres: number): Level => (!metres ? 0 : metres < EDGES[0] ? 1 : metres < EDGES[1] ? 2 : 3)
 
-/** as it is saved: tenths of a metre, the north up. A walk is its width and then its points */
-type Saved = { walks: number[][]; crossings: [number, number, 0 | 1][]; shops?: { at: P2; title: string; note: string }[] }
+/** as it is saved: tenths of a metre, the north up. A walk is its width and then its points, a crossing its
+ *  two ends and whether it has a light */
+type Saved = { walks: number[][]; crossings: [number, number, number, number, 0 | 1][]; shops?: { at: P2; title: string; note: string }[] }
 const point = (x: number, y: number): P2 => [x / 10, -y / 10]
 
 const held = new Map<string, Promise<Ways | null>>()
@@ -28,11 +31,11 @@ const held = new Map<string, Promise<Ways | null>>()
 export function waysOf(id: string): Promise<Ways | null> {
   let w = held.get(id)
   if (!w) {
-    w = fetch(`${import.meta.env.BASE_URL}ways/${encodeURIComponent(id)}.json`)
+    w = fetch(`${import.meta.env.BASE_URL}ways/${encodeURIComponent(id)}.json?v=2`)
       .then((r) => (r.ok ? (r.json() as Promise<Saved>) : Promise.reject(new Error(String(r.status)))))
       .then((d) => ({
         walks: d.walks.map(([w, ...xy]) => ({ level: levelOf(w / 10), line: Array.from({ length: xy.length / 2 }, (_, i) => point(xy[2 * i], xy[2 * i + 1])) })),
-        crossings: d.crossings.map(([x, y, lit]) => ({ at: point(x, y), lit: lit === 1 })),
+        crossings: d.crossings.map(([x, y, x2, y2, lit]) => ({ at: point((x + x2) / 2, (y + y2) / 2), ends: [point(x, y), point(x2, y2)] as [P2, P2], lit: lit === 1 })),
         shops: (d.shops ?? []).map((s) => ({ ...s, at: point(...s.at) })),
       }))
       .catch(() => (held.delete(id), null))

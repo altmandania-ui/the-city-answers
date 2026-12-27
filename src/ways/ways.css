@@ -1,40 +1,36 @@
-/* the legend of the sidewalks and the crossings, on every map */
-.wy-key { direction: rtl; width: max-content; max-width: 190px; padding: 8px 10px; background: #fdfaeb; border: 1.4px solid #2f2c2a; border-radius: 4px; color: #2b2624; font-size: 14px; line-height: 1.25; text-align: right; }
-.wy-key ul { list-style: none; margin: 2px 0 7px; padding: 0; }
-.wy-key ul:last-child { margin-bottom: 0; }
-.wy-key li { display: flex; align-items: center; gap: 7px; min-height: 21px; white-space: nowrap; }
+/* the legend of the sidewalks and the crossings: a strip under every map, so it covers nothing of it */
+.wy-key { direction: rtl; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 26px; padding: 6px 4px; color: #2b2624; font-size: 14px; line-height: 1.25; text-align: right; }
+.wy-part { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+.wy-key ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.wy-key li { display: flex; align-items: center; gap: 6px; min-height: 22px; white-space: nowrap; }
 .wy-key li svg { flex: none; }
 .wy-key ul.is-off { opacity: 0.35; }
-.wy-key p { margin: 2px 0 7px; font-size: 13px; }
-.wy-key button { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
-.wy-key button::before { content: ''; width: 12px; height: 12px; border: 1.4px solid #2f2c2a; border-radius: 2px; background: #fff; }
-.wy-key button[aria-pressed='true']::before { background: #2f2c2a; box-shadow: inset 0 0 0 2px #fdfaeb; }
+.wy-key p { margin: 0; }
+.wy-key button { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.wy-part button::before { content: ''; width: 12px; height: 12px; border: 1.4px solid #2f2c2a; border-radius: 2px; background: #fff; }
+.wy-part button[aria-pressed='true']::before { background: #2f2c2a; box-shadow: inset 0 0 0 2px #fdfaeb; }
 .wy-key button:disabled { cursor: default; }
 .wy-key button:disabled::before { display: none; }
-.wy-key button:focus-visible { outline: 2px solid #2f2c2a; outline-offset: 2px; }
-.wy-key { position: relative; }
-.wy-how { margin-top: 6px; }
-.wy-how summary { min-height: 24px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
-.wy-how p { margin: 2px 0 4px; font-size: 13px; }
-.wy-key .wy-close { position: absolute; left: 6px; top: 4px; min-width: 32px; min-height: 32px; justify-content: center; font-size: 20px; font-weight: 400; }
-.wy-key .wy-close::before { display: none; }
-.wy-open { display: flex; align-items: center; gap: 3px; direction: rtl; min-height: 40px; padding: 0 12px; border: 1.4px solid #2f2c2a; border-radius: 4px; background: #fdfaeb; color: #2b2624; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.wy-key button:focus-visible, .wy-open:focus-visible, .wy-how summary:focus-visible { outline: 2px solid #2f2c2a; outline-offset: 2px; }
+.wy-how { position: relative; }
+.wy-how summary { line-height: 28px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+/* the explanation opens upwards, only while it is asked for */
+.wy-how div { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 5; width: 330px; padding: 10px 12px; background: #fdfaeb; border: 1.4px solid #2f2c2a; border-radius: 4px; }
+.wy-how p + p { margin-top: 6px; }
+.wy-key .wy-close { position: absolute; left: 0; top: 0; min-width: 40px; min-height: 40px; justify-content: center; font-size: 22px; font-weight: 400; }
+.wy-open { display: flex; align-items: center; gap: 3px; direction: rtl; min-height: 40px; padding: 0 4px; border: 0; background: none; color: #2b2624; font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wy-open i { width: 5px; height: 16px; background: #c2264b; }
 .wy-open i:nth-child(2) { background: #e9a820; }
 .wy-open i:nth-child(3) { background: #1f7f8c; margin-left: 5px; }
-@media (max-width: 700px) {
-  .wy-key { padding: 6px 8px; font-size: 13px; }
-  .wy-key li { min-height: 18px; }
+@media (max-width: 760px) {
+  .wy-key { display: grid; gap: 4px; padding: 6px 8px; background: #fdfaeb; }
+  .wy-part { gap: 0 12px; }
+  .wy-how div { position: static; width: auto; margin-top: 4px; border: 0; padding: 0; }
 }
+/* the map of a school (src/find, src/city): the plate, and the strip under it in the same box */
+.fs-page .sch-map.fs-map { display: flex; flex-direction: column; overflow: visible; background: none; }
+.fs-plate { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 18px; background: #fdfaeb; }
+.fs-plate:has(.fs-svg:focus-visible)::after { content: ''; position: absolute; inset: 3px; border: 2px solid #2F2C2A; border-radius: 15px; pointer-events: none; }
 /* their thickness is worked out from the zoom, whatever a map says about its other lines */
-.wy-walks path, .wy-shop path { vector-effect: none !important; }
-/* where a map has nothing of its own in that corner */
-.wy-corner { position: absolute; left: 14px; bottom: 14px; z-index: 2; }
-@media (max-width: 700px) { .wy-corner { left: 8px; bottom: 8px; } }
-/* on Aya's two maps: under the zoom buttons, clear of the credit line; on a phone in the page, under the map */
-.wy-onmap { position: absolute; left: 0.6rem; top: 3.4rem; z-index: 2; }
-@media (max-width: 700px) {
-  .wy-onmap { position: static; }
-  .wy-onmap .wy-key { width: auto; max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; grid-auto-flow: column; column-gap: 14px; }
-  .wy-onmap .wy-how { grid-column: 1 / -1; grid-row: 3; }
-}
+.wy-walks path, .wy-shop path, .fs-base .wy-crossings path, .wy-crossings path { vector-effect: none !important; }
+.km.is-phone > .wy-open, .km.is-phone > .wy-key { margin: 0 14px; }
