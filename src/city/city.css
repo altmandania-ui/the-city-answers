@@ -1,8 +1,10 @@
 /* "ניתוח מפה חדשה": a city, its GIS, its schools. The map and the rows are those of the school search (find.css) */
-.stage.cy-choose { display: block; direction: rtl; max-width: 72rem; margin: 0 0 0 auto; }
-.cy-choose h1 { margin: 2vh 0 10px; font: 600 clamp(34px, 4.6vw, 60px)/1.08 var(--font-text); color: #2b2624; }
+/* one column in the middle of the page, as wide as the one of "איך הגענו לכאן" (.st in history.css), on every screen of this tab */
+.stage:is(.cy-choose, .fs-page) { box-sizing: border-box; width: 100%; max-width: calc(82rem + 2 * clamp(1rem, 3vw, 2rem)); margin-inline: auto; }
+.stage.cy-choose { display: block; direction: rtl; }
+.cy-choose h1 { margin: 2vh 0 10px; font: 600 clamp(27px, 2.8vw, 38px)/1.1 var(--font-text); color: #2b2624; }
 .cy-lead { margin: 0 0 26px; font-size: 20px; line-height: 1.45; color: #2b2624; }
-.cy-cities { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.cy-cities { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .cy-cities a { display: grid; gap: 2px; padding: 14px 18px; color: #2b2624; text-decoration: none; background: #F2EEE7; border-radius: 14px; }
 .cy-cities a:hover { background: #FBE58B; }
 .cy-cities b { font-size: 20px; font-weight: 600; line-height: 1.2; }
@@ -44,6 +46,7 @@
 .cy-credit { font-size: 13px; padding-bottom: 12px; }
 .cy-side details p { margin: 6px 0; }
 
+@media (max-width: 1080px) { .cy-cities { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } }
 @media (max-width: 760px) {
   .cy-cities { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cy-cities a { padding: 12px 14px; }
