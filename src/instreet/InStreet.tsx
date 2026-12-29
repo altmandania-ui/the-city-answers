@@ -65,6 +65,7 @@ export default function InStreet({ item, name, side }: { item: number; name: str
   /** the posts that were found in the picture; null: not looked for yet */
   const [onStreet, setFound] = useState<Post[] | null>(null)
   /** which of the marks is held */
+  const [cleared, setCleared] = useState<{ shot: Shot; stand: Stand | null; step: Step; setting: boolean } | null>(null)
   const [mark, setMark] = useState<number | null>(null)
   /** what a drag does: along the ground, or up and down */
   const [way, setWay] = useState<'floor' | 'up'>('floor')
@@ -135,6 +136,7 @@ export default function InStreet({ item, name, side }: { item: number; name: str
   useEffect(() => {
     if (was.current === item) return
     was.current = item
+    setCleared(null)
     setStand(null)
     setPicture(null)
     setDone(null)
@@ -155,6 +157,7 @@ export default function InStreet({ item, name, side }: { item: number; name: str
       last = { street: typed, own: null, light: 'soft', road: 'right', lines: startLines('right'), ...more, photo: small, w: c.width, h: c.height, mm }
       setShot(last)
       setTrust(null)
+      setCleared(null)
       setStand(null)
       setPicture(null)
       setStep('lines')
@@ -186,6 +189,32 @@ export default function InStreet({ item, name, side }: { item: number; name: str
       setWord('השמירה לא הצליחה. ייתכן שאין מקום בדפדפן.')
     }
   }
+  /** back to the empty page. The saved tests stay, and what was cleared can be brought back until another photograph comes */
+  const reset = () => {
+    if (!shot) return
+    setCleared({ shot, stand, step: step === 'done' ? 'move' : step, setting })
+    last = null
+    setShot(null)
+    setEarly('')
+    setTrust(null)
+    setStand(null)
+    setPicture(null)
+    setMark(null)
+    setSetting(false)
+    setFound(null)
+    setSketches([])
+    setWord(null)
+    setStep('photo')
+  }
+  const restore = () => {
+    if (!cleared) return
+    last = cleared.shot
+    setShot(cleared.shot)
+    setStand(cleared.stand)
+    setSetting(cleared.setting)
+    setStep(cleared.step)
+    setCleared(null)
+  }
   const begin = (p: Stand) => {
     setStand(p)
     setPicture(null)
@@ -202,6 +231,7 @@ export default function InStreet({ item, name, side }: { item: number; name: str
     begin(other?.stand ?? s.on([]))
   }
   const reopen = (t: Test) => {
+    setCleared(null)
     last = t.shot
     setShot(t.shot)
     setTrust(null)
@@ -517,8 +547,12 @@ export default function InStreet({ item, name, side }: { item: number; name: str
         )}
 
         {shot && !busy && (
-          <label className="ins-swap">תמונה אחרת<input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f) }} /></label>
+          <div className="ins-acts">
+            <label className="ins-swap">תמונה אחרת<input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f) }} /></label>
+            <button type="button" className="ins-quiet" onClick={reset}>איפוס</button>
+          </div>
         )}
+        {!shot && cleared && <button type="button" className="ins-quiet" onClick={restore}>להחזיר את מה שאופס</button>}
         {mine.length > 0 && !busy && (
           <section>
             <h3>שמורים</h3>
