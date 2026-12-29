@@ -90,6 +90,24 @@ export default function InStreet({ item, name, side }: { item: number; name: str
   const view: View | null = useGis ? byGis : guess
   const viewKey = view ? [view.width, view.eye, ...view.across.toArray(), view.camera.rotation.x].join() : ''
 
+  // the sidewalk as the path of the board: a square for every metre
+  const tiles = useMemo(() => {
+    if (!view || !shot || shot.front) return ''
+    const [near, far] = [0, 1].map((i) => [shot.lines.wall[i], shot.lines.kerb[i]].map((p) => groundAt(view, p)?.s ?? 0))
+    const on = (s: number, t: number) => { const v = pointOf(view, s, t).project(view.camera); return `${((v.x + 1) / 2).toFixed(4)},${((1 - v.y) / 2).toFixed(4)}` }
+    let d = ''
+    // the ends of the two lines are seldom opposite each other, and there a joint is cut short
+    const cut = ([w, k]: number[], s: number) => (Math.abs(k - w) < 0.01 ? 0 : Math.max(0, Math.min(1, (s - w) / (k - w)))) * view.width
+    const first = Math.min(...near)
+    for (let s = Math.ceil(first + 0.05); s < Math.min(Math.max(...far), first + 10); s++) {
+      let [a, b] = [0, view.width]
+      if (s < Math.max(...near)) near[0] < near[1] ? (b = cut(near, s)) : (a = cut(near, s))
+      if (s > Math.min(...far)) far[0] > far[1] ? (b = Math.min(b, cut(far, s))) : (a = Math.max(a, cut(far, s)))
+      if (b > a) d += `M${on(s, a)}L${on(s, b)}`
+    }
+    return d
+  }, [view, shot])
+
   // ---------- the stage ----------
   const photo = shot?.photo
   useEffect(() => {
@@ -358,23 +376,29 @@ export default function InStreet({ item, name, side }: { item: number; name: str
         {shot && (
           <ol className="ins-steps">
             {steps.map((s, i) => (
-              <li key={s.id}><button type="button" disabled={!s.can || busy} aria-current={step === s.id ? 'step' : undefined} onClick={() => setStep(s.id)}><b>{i + 1}</b> {s.name}</button></li>
+              <li key={s.id}><button type="button" disabled={!s.can || busy} aria-current={step === s.id ? 'step' : undefined} onClick={() => setStep(s.id)}><i className="ins-coin">{i + 1}</i>{s.name}</button></li>
             ))}
           </ol>
         )}
         {!shot && (
           <label className={`ins-drop${over ? ' is-over' : ''}`} onDragOver={(e) => (e.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void take(f) }}>
             <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && void take(e.target.files[0])} />
-            <svg viewBox="0 0 220 130" aria-hidden="true"><path className="is-ground" d="M4,126 L96,46 H124 L216,126 Z" /><path className="is-wall" d="M4,126 L96,46" /><path className="is-kerb" d="M216,126 L124,46" /></svg>
-            <b>להוסיף תמונה של הרחוב</b>
-            <span>לוחצים או גוררים לכאן. הכי טוב תמונה שצולמה מהמדרכה ולאורכה, ששני השוליים שלה נראים בה.</span>
+            {/* one square of the board, large: whoever brings a street stands on it, and it turns yellow as the street arrives */}
+            <svg className="ins-tile" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
+              <path className="is-side" d="M22,510 Q480,460 942,488 L942,520 Q480,492 22,542 Z" />
+              <path className="is-face" d="M40,64 Q500,8 968,48 L942,488 Q480,460 22,510 Z" />
+              <path className="is-now" d="M62,86 Q500,32 944,70 L920,466 Q480,440 46,487 Z" />
+            </svg>
+            <img className="ins-child" src={`${import.meta.env.BASE_URL}illustrations/child-catalog.svg`} alt="" />
+            <b><i className="ins-coin" aria-hidden="true">+</i>להוסיף תמונה של הרחוב</b>
+            <span>לוחצים או גוררים לכאן. אפשר תמונה לאורך המדרכה או מול הקיר, העיקר ששני השוליים של המדרכה נראים בה.</span>
           </label>
         )}
         {shot && step === 'pick' && host && host.kind !== 'fence' && !onStreet && <p className="ins-word" role="status">מחפשים {host.many} בתמונה</p>}
         {shot && step === 'pick' && (
           <ul className="ins-sketches">
-            {sketches.map((k) => (
-              <li key={k.name}><button type="button" onClick={() => begin(k.stand)}><img src={k.src} alt={`סקיצה: ${name}, ${k.name}`} /><b>{k.name}</b></button></li>
+            {sketches.map((k, i) => (
+              <li key={k.name}><button type="button" onClick={() => begin(k.stand)}><img src={k.src} alt={`סקיצה: ${name}, ${k.name}`} /><b><i className="ins-coin" aria-hidden="true">{i + 1}</i>{k.name}</b></button></li>
             ))}
           </ul>
         )}
@@ -386,6 +410,8 @@ export default function InStreet({ item, name, side }: { item: number; name: str
                 <>
                   <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
                     <path className="is-ground" d={`M${shot.lines.wall[0].join()}L${shot.lines.wall[1].join()}L${shot.lines.kerb[1].join()}L${shot.lines.kerb[0].join()}Z`} />
+                    {tiles && <path className="is-joint" d={tiles} />}
+                    {(['wall', 'kerb'] as const).map((k) => <path key={`${k}-line`} className="is-line" d={`M${shot.lines[k][0].join()}L${shot.lines[k][1].join()}`} />)}
                     {(['wall', 'kerb'] as const).map((k) => <path key={k} className={`is-${k}`} d={`M${shot.lines[k][0].join()}L${shot.lines[k][1].join()}`} />)}
                   </svg>
                   {(['wall', 'kerb'] as const).flatMap((k) => ([0, 1] as const).map((i) => {
@@ -400,7 +426,7 @@ export default function InStreet({ item, name, side }: { item: number; name: str
                   }))}
                 </>
               )}
-              {step === 'move' && stand?.posts && view && stand.posts.map((p, i) => {
+              {step === 'move' && !busy && stand?.posts && view && stand.posts.map((p, i) => {
                 const [x, y] = onPicture(p)
                 return (
                   <button key={i} type="button" className="ins-grip is-mark" aria-pressed={mark === i} disabled={busy} style={{ left: `${x * 100}%`, top: `${y * 100}%` }} aria-label={`${host?.one ?? ''} ${i + 1}. החצים מזיזים, מקש המחיקה מוחק`}
@@ -411,7 +437,7 @@ export default function InStreet({ item, name, side }: { item: number; name: str
                 )
               })}
               {step === 'done' && picture && !before && <img className="ins-picture" src={picture.url} alt={`הדמיה: ${name}${typed ? `, ${typed}` : ''}`} />}
-              {busy && <div className="ins-wait" role="status"><progress value={done ?? 0} /><span>מרנדרים {Math.round((done ?? 0) * 100)}%</span></div>}
+              {busy && <div className="ins-wait" role="status"><div className="ins-way" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={(done ?? 0) * 10 > i + 0.5 ? 'is-past' : undefined} />)}<img src={`${import.meta.env.BASE_URL}illustrations/child-catalog.svg`} alt="" style={{ insetInlineStart: `${Math.min(95, (done ?? 0) * 100)}%` }} /></div><span>מרנדרים {Math.round((done ?? 0) * 100)}%</span></div>}
             </div>
           </div>
         )}
@@ -440,7 +466,7 @@ export default function InStreet({ item, name, side }: { item: number; name: str
               {([false, true] as const).map((f) => <button key={`${f}`} type="button" aria-pressed={!!shot.front === f} onClick={() => !!shot.front !== f && change({ front: f, lines: startLines(shot.road, f) })}>{f ? 'מול הקיר' : 'לאורך המדרכה'}</button>)}
             </div>
             <h3>איפה המדרכה בתמונה?</h3>
-            <p>גוררים את ארבע הנקודות כך ששני הקווים ישבו על שולי המדרכה: אחד ליד הקיר ואחד ליד הכביש. לפי הקווים והרוחב הפרט מקבל את הגודל הנכון.</p>
+            <p>גוררים את ארבע הנקודות כך ששני הקווים ישבו על שולי המדרכה: אחד ליד הקיר ואחד ליד הכביש. {!shot.front && 'כל משבצת ורודה היא מטר. '}לפי הקווים והרוחב הפרט מקבל את הגודל הנכון.</p>
             {!shot.front && <div className="ins-choice" role="group" aria-label="באיזה צד הכביש">
               {(['right', 'left'] as const).map((r) => <button key={r} type="button" aria-pressed={shot.road === r} onClick={() => shot.road !== r && change({ road: r, lines: { wall: shot.lines.kerb, kerb: shot.lines.wall } })}>{r === 'right' ? 'הכביש מימין' : 'הכביש משמאל'}</button>)}
             </div>}
