@@ -6,7 +6,7 @@ import { city, survey, type Keep, type Land } from './city'
 import { dress } from './dress'
 import { heads, inside, GARDEN, HOUSE, LANE, OTHER, PAVED, ROAD, SCHOOL, ZEBRA, even, far, nearestStreet, onLine, wayThrough } from './ground'
 import { UNDERFOOT, WAITING, build } from './items'
-import { Cells } from './cells'
+import { Cells, idle } from './cells'
 import { blocks as lightBlocks, crowns } from './light'
 import { along as more } from './more'
 import { Ahead, alike, pause } from './ahead'
@@ -244,7 +244,7 @@ export class Walk {
     this.making = making
     let rested = performance.now()
     const breathe = async () => {
-      if (performance.now() - rested < 9) return
+      if (performance.now() - rested < 16) return
       await pause()
       rested = performance.now()
     }
@@ -259,13 +259,24 @@ export class Walk {
     const door = this.point(0)
     cells.known = cells.round(door, FIRST)
     for (const k of this.stands) k.known = far([k.at.x, k.at.z], door) < FIRST
-    const first = [...this.loose(), ...cells.ground, ...[...cells.known].flatMap((k) => cells.inside(k)), ...this.stands.filter((k) => k.known).flatMap((k) => within(k.kit.group))]
+    const all = [...this.loose(), ...cells.ground, ...[...cells.known].flatMap((k) => cells.inside(k)), ...this.stands.filter((k) => k.known).flatMap((k) => within(k.kit.group))]
+    this.lasting = new Set(cells.ground)
+    // and of that, first what can be seen from the door. The others are there too, but nobody draws them yet
+    this.settleAt()
+    this.scene.updateMatrixWorld()
+    const first = all.filter((o) => this.atDoor(o))
+    this.late = all.filter((o) => !first.includes(o))
+    for (const o of this.late) o.layers.disable(0)
     await ahead.programs(first, this.scene, this.camera, this.film.sheet, (part) => (making.k = 0.82 + part * 0.1))
+
     await ahead.pictures(first)
+
     for (const [o, to] of this.film.passes()) await ahead.programs([o], this.scene, this.camera, to)
+
     this.seed = this.film.seed()
     cells.tick(door, this.camera, true)
     await ahead.paint(first, this.scene, this.camera, this.seed, this.sun)
+
     if (this.gone) return false
     // now that everything stands, the place to come down to is known for good
     this.porchSide = 0
@@ -282,6 +293,31 @@ export class Walk {
     return true
   }
   private seed: THREE.WebGLRenderTarget | null = null
+  /** what was not seen from the door, and waits until the machine knows it */
+  private late: THREE.Object3D[] = []
+  private atDoor(o: THREE.Object3D) {
+    if (this.lasting.has(o)) return true
+    const own = o as THREE.InstancedMesh
+    if (!own.geometry || !own.isMesh) return true
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === this.girl.group || q === this.door?.group || q === this.sky.mesh || q === this.ribbon) return true
+    const ball = new THREE.Sphere()
+    if (own.isInstancedMesh) {
+      // whoever drives and walks comes by later
+      if (own.instanceMatrix.usage !== THREE.StaticDrawUsage) return false
+      if (!own.boundingSphere) own.computeBoundingSphere()
+      ball.copy(own.boundingSphere!)
+    } else {
+      if (!own.geometry.boundingSphere) own.geometry.computeBoundingSphere()
+      ball.copy(own.geometry.boundingSphere!)
+    }
+    ball.applyMatrix4(o.matrixWorld)
+    if (ball.center.distanceTo(this.camera.position) - ball.radius > 55) return false
+    ball.radius += 1.5
+    return this.eye1.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)).intersectsSphere(ball)
+  }
+  private eye1 = new THREE.Frustum()
+  /** the ground and the light form of the city: without them there is a hole */
+  private lasting = new Set<THREE.Object3D>()
   /** all that hangs in the street and is neither a piece of it nor an installation */
   private loose() {
     const not = new Set<THREE.Object3D>([...this.cells.all, ...this.stands.map((k) => k.kit.group)])
@@ -290,6 +326,19 @@ export class Walk {
   /** what is further along comes one square and one installation at a time, always the nearest to her. Until then the light form of the houses stands there */
   private async rest() {
     const { ahead, cells } = this
+    ahead.rest = 60
+    const middle = (o: THREE.Object3D) => (o as THREE.InstancedMesh).boundingSphere?.center ?? new THREE.Vector3().setFromMatrixPosition(o.matrixWorld)
+    const late = this.late.map((o) => ({ o, d: middle(o).distanceTo(this.camera.position) })).sort((a, b) => a.d - b.d).map((x) => x.o)
+    this.late = []
+    for (let i = 0; i < late.length && !this.gone; i += 24) {
+      const some = late.slice(i, i + 24)
+      await ahead.programs(some, this.scene, this.camera, this.film.sheet)
+      await ahead.pictures(some)
+      if (this.gone) return
+      await ahead.paint(some, this.scene, this.camera, this.seed!, null)
+      for (const o of some) o.layers.enable(0)
+      this.stale = true
+    }
     const todo: { at: P2; things: () => THREE.Object3D[]; done: () => void }[] = this.stands.filter((k) => !k.known).map((k) => ({ at: [k.at.x, k.at.z], things: () => within(k.kit.group), done: () => (k.known = true) }))
     const keys = new Set(this.path.filter((_, i) => i % 20 === 0).flatMap((p) => [...cells.round(p, STEPS[this.power].reach)]))
     for (const key of keys) if (!cells.known?.has(key)) todo.push({ at: key.split(',').map((v) => (+v + 0.5) * 72) as P2, things: () => cells.inside(key), done: () => cells.known?.add(key) })
@@ -395,8 +444,9 @@ export class Walk {
     lite.add(lightBlocks(plan, land, town.heights, false), crowns(street, land, plan.school.id))
     for (const o of lite.children) o.castShadow = true
     yield* this.cells.take(lite, true)
-    this.scene.add(lite)
-    this.scene.add(town.group)
+    yield* this.cells.pack()
+    this.scene.add(this.cells.still, lite, town.group)
+    for (const k of this.stands) k.kit.group.updateMatrixWorld(), idle(k.kit.group)
     yield
     this.solid = dressed.solid
     this.pools = dressed.pools
@@ -573,7 +623,7 @@ export class Walk {
   /** a machine that cannot keep up gets a plainer picture, not a slower one */
   private ease1(real: number) {
     if (!this.ready || document.hidden || !this.film.shown) return
-    const by = this.pulse.beat(real, this.power)
+    const by = this.pulse.beat(real, this.power, (this.each * this.gap1) / 1000)
     if (!by) return
     this.setPower(Math.min(3, Math.max(0, this.power + by)) as Power)
     remember(this.power)
@@ -1475,8 +1525,32 @@ export class Walk {
     }
   }
 
+  private beats: number[] = []
+  private each = 1
+  private skipped = 0
+  private gap1 = 16.7
+  private beat = 0
+  /** a screen of 120 or 144 pictures a second asks for twice the work and shows hardly more: there every second or third one is drawn */
+  private due(now: number) {
+    const gap = now - this.beat
+    this.beat = now
+    if (gap > 2 && gap < 40) this.beats.push(gap)
+    if (this.beats.length >= 40) {
+      // a machine that is late misses some: the short gaps tell what the screen can do
+      this.gap1 = this.beats.sort((a, b) => a - b)[6]
+      const rate = 1000 / this.gap1
+      const n = Math.max(1, Math.ceil(rate / 66))
+      this.each = n > 1 && rate / n < 45 ? n - 1 : n
+      this.beats = []
+    }
+    // what came late anyway is drawn at once
+    if (++this.skipped < this.each && now - this.last < 15.5) return false
+    this.skipped = 0
+    return true
+  }
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick)
+    if (!this.due(now)) return
     // frames are shown evenly though they are not made evenly: time is dealt out in even steps, and what is owed is paid back slowly
     const took = (now - this.last) / 1000
     const real = Math.min(0.05, Math.max(0, took))

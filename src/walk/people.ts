@@ -1,6 +1,7 @@
 // Real-looking people: the open Rocketbox library of Microsoft (MIT), made light for the web, with its recorded walks.
 // Every body stands in for one drawn figure: the drawn one is there until the real one has loaded.
 import * as THREE from 'three'
+import { idle } from './cells'
 import { pause } from './ahead'
 import { schoolbag } from './bag'
 import { matter } from './matter'
@@ -192,7 +193,7 @@ const [v1, v2, v3, q1, q2] = [new THREE.Vector3(), new THREE.Vector3(), new THRE
 export class Person {
   readonly group: THREE.Group
   skeleton: THREE.Skeleton | null = null
-  private model = new THREE.Group()
+  private model = idle(new THREE.Group())
   private body: Body | null = null
   private clips: Record<ClipName, Clip> | null = null
   private gait: 'walkF' | 'walkM' = 'walkF'
@@ -278,7 +279,7 @@ export class Person {
     this.away = d
     this.hidden = d > (Person.sparing ? 60 : 130)
     // nobody stands in the watcher's own face
-    this.model.visible = d > 1.35
+    this.model.visible = d > 1.35 && !this.hidden
     this.near.visible = d < (small ? 9 : 17)
     this.far!.visible = !this.near.visible && !this.hidden
     this.flat!.visible = d >= real && d < (small ? 26 : 55)

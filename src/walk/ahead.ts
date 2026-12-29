@@ -5,9 +5,9 @@ import * as THREE from 'three'
 
 /** what is only tried out is drawn on a layer of its own */
 const LAYER = 5
-/** lets the page live for a moment. A page that nobody sees gets its timers only once a second, so there it goes on by a message */
+/** lets the page live for a moment. A timer waits longer than it is asked to, and once a second when nobody sees the page: so it goes on by a message */
 export const pause = (ms = 0) => new Promise<void>((f) => {
-  if (!document.hidden) return void setTimeout(f, ms)
+  if (!document.hidden && ms) return void setTimeout(f, ms)
   const { port1, port2 } = new MessageChannel()
   port1.onmessage = () => (port1.close(), f())
   port2.postMessage(0)
@@ -56,6 +56,8 @@ export class Ahead {
   private shaded = new Set<string>()
   private painted = new Set<THREE.Texture>()
   gone = false
+  /** somebody walks already: between one program and the next the street gets time to be drawn, in milliseconds */
+  rest = 0
   constructor(three: THREE.WebGLRenderer) {
     this.three = three
     this.gl = three.getContext() as WebGL2RenderingContext
@@ -99,8 +101,10 @@ export class Ahead {
     // the lamps count too, but the thousands of other things need not be asked each time
     const lamps: THREE.Object3D[] = []
     scene.traverseVisible((o) => (o as THREE.Light).isLight && lamps.push(o))
-    for (let i = 0; i < fresh.length && !this.gone && turn === this.turn; i += 4) {
-      const some = fresh.slice(i, i + 4)
+    // one at a time while somebody walks: several together are one long halt
+    const step = this.rest ? 1 : 4
+    for (let i = 0; i < fresh.length && !this.gone && turn === this.turn; i += step) {
+      const some = fresh.slice(i, i + step)
       for (const f of some) for (const k of f.kinds) this.seen.add(k)
       const only = { traverse: (f: (o: THREE.Object3D) => void) => some.forEach((x) => f(x.o)), traverseVisible: () => {} } as unknown as THREE.Object3D
       const was = this.three.getRenderTarget()
@@ -126,6 +130,7 @@ export class Ahead {
         this.three.state.useProgram(own.program)
       }
       await this.done()
+      if (this.rest) await pause(this.rest)
     }
   }
   async pictures(things: Iterable<THREE.Object3D>) {
@@ -155,7 +160,7 @@ export class Ahead {
     for (let i = 0; i < things.length && !this.gone; ) {
       const some: { o: THREE.Object3D; visible: boolean; culled: boolean }[] = []
       let news = 0
-      while (i < things.length && some.length < 14) {
+      while (i < things.length && some.length < (this.rest ? 5 : 14)) {
         const o = things[i] as THREE.Mesh
         if (sun && o.castShadow) {
           const k = `${o.customDepthMaterial?.uuid ?? [o.material].flat()[0]?.side} ${this.kind(o, o.customDepthMaterial ?? ({ uuid: '', version: 0 } as THREE.Material))}`
@@ -178,6 +183,7 @@ export class Ahead {
       if (sun) sun.shadow.needsUpdate = wide || !!news
       for (const { o, visible, culled } of some) (o.visible = visible), (o.frustumCulled = culled), o.layers.disable(LAYER)
       await this.done()
+      if (this.rest) await pause(12)
     }
   }
 }

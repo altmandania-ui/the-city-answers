@@ -1,7 +1,7 @@
 // The edge of a building site as the city asks for it (הנחיות לתכנון ולארגון אתרי בנייה, עיריית תל אביב-יפו): a smooth closed fence of one
 // colour, two metres high, whose posts do not stand over it; a deep pit is held by concrete barriers; the gate is part of the fence;
 // a board that tells what is built, by what permit and who answers for it; and the warnings. Who really builds there is not written:
-// where a name, a number or a telephone belongs there is only a grey line.
+// where a name, a number or a telephone belongs there is only a grey line. One name is written: the architect is איה אליסר, of this project.
 import * as THREE from 'three'
 import { Form } from './models'
 import { FLAT } from './flat'
@@ -148,7 +148,8 @@ export const small = () => print(320, 240, (g) => {
   ;[g.strokeStyle, g.lineWidth] = [INK, 9], g.strokeRect(9, 9, 302, 222)
   say(g, 'סכנה', 160, 70, 74, RED), say(g, 'כאן בונים', 160, 136, 50, INK), say(g, 'הכניסה אסורה', 160, 192, 38, INK, 'center', 280)
 })
-const ROWS = ['יזם', 'אדריכל', 'קונסטרוקטור', 'קבלן מבצע', 'מנהל עבודה', 'בטיחות', 'חשמל', 'תנועה']
+const ARCHITECT = 'אדריכלית'
+const ROWS = ['יזם', ARCHITECT, 'קונסטרוקטור', 'קבלן מבצע', 'מנהל עבודה', 'בטיחות', 'חשמל', 'תנועה']
 /** the big board, 3.2 by 2.4: the house as it will be, the permits, and the table of who answers for what */
 export const board = (n: number) => print(1280, 960, (g) => {
   g.fillStyle = '#FBFBF8', g.fillRect(0, 0, 1280, 960)
@@ -176,7 +177,10 @@ export const board = (n: number) => print(1280, 960, (g) => {
   for (const [t, x] of [['מקצוע', 1236], ['שם', 1000], ['טלפון', 790]] as const) say(g, t, x, top + 29, 30, INK, 'right')
   ROWS.forEach((r, i) => {
     const y = top + 56 + i * 68
-    say(g, r, 1236, y + 35, 31, INK, 'right'), line(1000, y + 35, 150 - ((i * 37) % 44)), line(790, y + 35, 128)
+    say(g, r, 1236, y + 35, 31, INK, 'right')
+    if (r === ARCHITECT) say(g, 'איה אליסר', 1000, y + 35, 34, INK, 'right', 180)
+    else line(1000, y + 35, 150 - ((i * 37) % 44))
+    line(790, y + 35, 128)
     g.fillStyle = '#C5C9CB', g.fillRect(630, y + 67, 620, 2)
   })
   for (const x of [630, 806, 1016, 1248]) (g.fillStyle = '#C5C9CB'), g.fillRect(x, top, 2, 56 + 68 * ROWS.length)

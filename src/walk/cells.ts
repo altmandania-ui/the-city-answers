@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const SIDE = 72
-type Piece = { o: THREE.Object3D; at: THREE.Vector3; r: number; /** the corner square it belongs to */ x: number; z: number; what: 'full' | 'light' | 'always'; on: boolean; /** many small things: their shadows are seen only from near by */ small: boolean; casts: boolean }
+type Piece = { o: THREE.Object3D; at: THREE.Vector3; r: number; /** the corner square it belongs to */ x: number; z: number; what: 'full' | 'light' | 'always'; on: boolean; /** many small things: their shadows are seen only from near by */ small: boolean; casts: boolean; /** how far away one of them is still more than a few dots high */ to: number }
 
 const keyOf = (x: number, z: number) => `${Math.floor(x / SIDE)},${Math.floor(z / SIDE)}`
 
@@ -77,6 +77,15 @@ function same<T extends THREE.Object3D>(o: T, from: THREE.Object3D): T {
   return o
 }
 
+/** while it is not shown, nobody asks where its parts are */
+export function idle<T extends THREE.Object3D>(o: T): T {
+  const go = o.updateMatrixWorld
+  o.updateMatrixWorld = function (force) {
+    if (this.visible) go.call(this, force)
+  }
+  return o
+}
+
 /** the same stuff laid sheet by sheet (a yard for every house) becomes one sheet, before it is cut into squares */
 function join(group: THREE.Object3D, keep: Set<THREE.Object3D>) {
   const alike = new Map<string, THREE.Mesh[]>()
@@ -97,8 +106,58 @@ function join(group: THREE.Object3D, keep: Set<THREE.Object3D>) {
   }
 }
 
+/** one of many is left out where it would be no higher than some four dots of the screen */
+function farthest(o: THREE.InstancedMesh) {
+  if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere()
+  const e = o.instanceMatrix.array
+  let big = 0
+  for (let i = 0; i < o.count; i++) big = Math.max(big, Math.hypot(e[i * 16], e[i * 16 + 1], e[i * 16 + 2]), Math.hypot(e[i * 16 + 4], e[i * 16 + 5], e[i * 16 + 6]), Math.hypot(e[i * 16 + 8], e[i * 16 + 9], e[i * 16 + 10]))
+  return Math.max(28, o.geometry.boundingSphere!.radius * 2 * big * 170)
+}
+/** several shapes of one material become one, with only the points that they use */
+function fuse(list: THREE.Mesh[]) {
+  const names = Object.keys(list[0].geometry.attributes)
+  const used = list.map((o) => {
+    const { index } = o.geometry
+    const n = o.geometry.getAttribute('position').count
+    const now = new Int32Array(n).fill(-1)
+    const old: number[] = []
+    const total = index ? index.count : n
+    const l = new Uint32Array(total)
+    for (let i = 0; i < total; i++) {
+      const v = index ? index.array[i] : i
+      if (now[v] < 0) (now[v] = old.length), old.push(v)
+      l[i] = now[v]
+    }
+    return { l, old }
+  })
+  const points = used.reduce((a, u) => a + u.old.length, 0)
+  const g = new THREE.BufferGeometry()
+  for (const name of names) {
+    const first = list[0].geometry.getAttribute(name) as THREE.BufferAttribute
+    const n = first.itemSize
+    const to = new (first.array.constructor as Float32ArrayConstructor)(points * n)
+    let at = 0
+    list.forEach((o, i) => {
+      const from = (o.geometry.getAttribute(name) as THREE.BufferAttribute).array
+      for (const v of used[i].old) for (let k = 0; k < n; k++) to[at++] = from[v * n + k]
+    })
+    g.setAttribute(name, new THREE.BufferAttribute(to, n, first.normalized))
+  }
+  const index = new (points > 65535 ? Uint32Array : Uint16Array)(used.reduce((a, u) => a + u.l.length, 0))
+  let [at, base] = [0, 0]
+  for (const u of used) {
+    for (const v of u.l) index[at++] = v + base
+    base += u.old.length
+  }
+  g.setIndex(new THREE.BufferAttribute(index, 1))
+  return g
+}
+
 export class Cells {
   private pieces: Piece[] = []
+  /** all pieces hang here */
+  readonly still = new THREE.Group()
   private frustum = new THREE.Frustum()
   private m = new THREE.Matrix4()
   private ball = new THREE.Sphere()
@@ -129,6 +188,7 @@ export class Cells {
       if (Array.isArray(mesh.material) || mesh.geometry.drawRange.count !== Infinity) continue
       const box = new THREE.Box3()
       let parts: Map<string, THREE.Object3D>
+      const to = many && many.count > 1 ? farthest(many) : Infinity
       if (many && many.count > 1) parts = deal(many)
       else if (many) {
         // a single one that was set down as one of many: it stands where its triangles are
@@ -157,7 +217,7 @@ export class Cells {
         if (!ball) (g.computeBoundingSphere(), (ball = g.boundingSphere!))
         // the ground is one sheet under everything: it is never missing
         const tall = part === o ? size.y : this.high(part)
-        this.pieces.push({ o: part, at: ball.center.clone(), r: ball.radius, x: Math.floor(ball.center.x / SIDE), z: Math.floor(ball.center.z / SIDE), what: tall < 0.7 && ball.radius > 6 ? 'always' : light ? 'light' : 'full', on: true, small: !!many && !o.name.startsWith('tree'), casts: part.castShadow })
+        this.pieces.push({ o: part, at: ball.center.clone(), r: ball.radius, x: Math.floor(ball.center.x / SIDE), z: Math.floor(ball.center.z / SIDE), what: tall < 0.7 && ball.radius > 6 ? 'always' : light ? 'light' : 'full', on: true, small: !!many && !o.name.startsWith('tree'), casts: part.castShadow, to })
         if (part !== o) group.add(part)
         // each light and each eye passes over what it cannot see; the wind and a step of the road are in the two metres
         const round = new THREE.Sphere(ball.center.clone(), ball.radius + 2)
@@ -168,6 +228,39 @@ export class Cells {
       if (!parts.has('one')) group.remove(o)
       yield
     }
+  }
+  /** whatever is of one material and stands in one square is drawn in one go */
+  *pack() {
+    const alike = new Map<string, Piece[]>()
+    for (const p of this.pieces) {
+      const o = p.o as THREE.Mesh
+      if (!o.isMesh || (o as THREE.InstancedMesh).isInstancedMesh || !o.parent || o.children.length || p.r > SIDE * 1.2 || Array.isArray(o.material) || Object.keys(o.geometry.morphAttributes).length) continue
+      const all = Object.entries(o.geometry.attributes)
+      if (all.some(([, a]) => (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute)) continue
+      // the ground is always there, so it can lie in larger sheets
+      const wide = p.what === 'always' ? 3 : 1
+      const key = [Math.floor(p.x / wide), Math.floor(p.z / wide), p.what, o.material.uuid, p.casts, o.receiveShadow, o.renderOrder, o.name, o.customDepthMaterial?.uuid, all.map(([n, a]) => `${n}${a.itemSize}${a.array.constructor.name}${a.normalized}`).sort()].join('|')
+      const l = alike.get(key)
+      if (l) l.push(p)
+      else alike.set(key, [p])
+    }
+    const gone = new Set<Piece>()
+    for (const l of alike.values()) {
+      if (l.length < 2) continue
+      const from = l.map((p) => p.o as THREE.Mesh)
+      const made = same(new THREE.Mesh(fuse(from), from[0].material), from[0])
+      const ball = l.reduce((b, p) => b.union(new THREE.Sphere(p.at, p.r)), new THREE.Sphere(l[0].at.clone(), l[0].r))
+      made.geometry.boundingSphere = new THREE.Sphere(ball.center.clone(), ball.radius + 2)
+      made.frustumCulled = true
+      from[0].parent!.add(made)
+      for (const p of l) p.o.removeFromParent(), gone.add(p)
+      this.pieces.push({ ...l[0], o: made, at: ball.center.clone(), r: ball.radius })
+      yield
+    }
+    this.pieces = this.pieces.filter((p) => !gone.has(p))
+    // they stand where they stand: nobody has to reckon again, in each picture, where that is
+    for (const p of this.pieces) p.o.updateMatrix(), p.o.matrixWorld.copy(p.o.matrix), this.still.add(p.o)
+    this.still.updateMatrixWorld = () => {}
   }
   private high(o: THREE.Object3D) {
     const g = (o as THREE.Mesh).geometry
@@ -205,7 +298,7 @@ export class Cells {
     for (const p of this.pieces) {
       const here = p.what === 'always' || this.near.has(`${p.x},${p.z}`) === (p.what === 'full')
       p.on = here
-      p.o.visible = here && (all || this.frustum.intersectsSphere(this.ball.set(p.at, p.r + 2)))
+      p.o.visible = here && (all || camera.position.distanceTo(p.at) - p.r < p.to) && (all || this.frustum.intersectsSphere(this.ball.set(p.at, p.r + 2)))
     }
     return changed
   }
@@ -233,7 +326,7 @@ export class Cells {
   whole(at?: [number, number]) {
     const free = !at
     if (free !== this.free) for (const p of this.pieces) p.o.frustumCulled = !(this.free = free)
-    for (const p of this.pieces) (p.o.visible = p.on), (p.o.castShadow = p.casts && (!p.small || !at || Math.hypot(p.at.x - at[0], p.at.z - at[1]) < p.r + 45))
+    for (const p of this.pieces) (p.o.visible = p.on && (!at || Math.hypot(p.at.x - at[0], p.at.z - at[1]) - p.r < p.to)), (p.o.castShadow = p.casts && (!p.small || !at || Math.hypot(p.at.x - at[0], p.at.z - at[1]) < p.r + 45))
   }
   get count() {
     return { pieces: this.pieces.length, shown: this.pieces.filter((p) => p.o.visible).length, near: this.near.size }

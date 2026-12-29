@@ -62,7 +62,7 @@ export class Pulse {
   /** a pause: something is being changed, and what is measured now says nothing */
   private rest = 1.2
   /** seconds of one picture; returns how many steps to go, down (+) or back (-) */
-  beat(s: number, power: Power): number {
+  beat(s: number, power: Power, /** how long one picture is meant to stand */ meant = 0): number {
     // the page was hidden, or the computer slept
     if (this.settled || s > 3) return 0
     if ((this.rest -= s) > 0) return 0
@@ -78,7 +78,7 @@ export class Pulse {
       return -1
     }
     this.before = 0
-    if (power === 3 || each < 1 / 46) return 0
+    if (power === 3 || each < Math.max(1 / 46, meant * 1.3)) return 0
     this.before = each
     this.rest = 0.9
     return each > 1 / 14 ? 3 - power : each > 1 / 24 ? Math.min(2, 3 - power) : 1

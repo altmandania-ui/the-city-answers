@@ -63,8 +63,8 @@ export class Sharp {
   /** to where the eyes look. True when its sheet is to be drawn in this picture */
   follow(eye: THREE.Camera, sparing: boolean) {
     this.light.shadow.intensity = this.sun.shadow.intensity
-    // things that stand keep their shadow where it was drawn, so every other picture is enough
-    if (++this.turn % (sparing ? 4 : 2)) return false
+    // things that stand keep their shadow where it was drawn, so every third picture is enough
+    if (++this.turn % (sparing ? 4 : 3)) return false
     const e = eye.matrixWorld.elements
     const n = Math.hypot(e[8], e[10]) || 1
     // from high up the eyes look down on it
