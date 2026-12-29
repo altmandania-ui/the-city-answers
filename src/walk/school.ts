@@ -10,6 +10,7 @@ import { Mass, skins, type V3 } from './schools/mass'
 import { ACCENTS, houses } from './schools/plain'
 import { Setter, lettering, placed, roll, signs } from './stagehand'
 import { Class, Cloth, GAMES, Net, bell, bench, grit, letters, mural, pin, sails, slide, type Piece } from './yard'
+import { FLAT } from './flat'
 
 /** what moves in the yard: the time, and where she is if the walk tells it; `ringing` while the bell sounds */
 export type Yard = (t: number, here?: P2 | null, ringing?: boolean) => void
@@ -35,7 +36,7 @@ const flag = () => {
   const c = document.createElement('canvas')
   c.width = 220
   c.height = 160
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.fillStyle = '#fff'
   g.fillRect(0, 0, 220, 160)
   g.fillStyle = '#1E4FA3'

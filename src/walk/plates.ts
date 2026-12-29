@@ -9,6 +9,7 @@ import { PAVED, far, nearestStreet, onLine } from './ground'
 import { roomLight } from './matter'
 import { bend } from './fold'
 import { depthOf, placed, rising } from './stagehand'
+import { FLAT } from './flat'
 
 type G = CanvasRenderingContext2D
 export type Box = [number, number, number, number]
@@ -28,7 +29,7 @@ export class Album {
     this.k = k
     this.c.width = 2048 * k
     this.c.height = high * k
-    this.g = this.c.getContext('2d')!
+    this.g = this.c.getContext('2d', FLAT)!
     this.g.scale(k, k)
     this.g.fillStyle = '#8b8d8c'
     this.g.fillRect(0, 0, 2048, high)
@@ -184,14 +185,27 @@ const LAW: Record<'cross' | 'school' | 'oneway' | 'noentry' | 'stop' | 'giveway'
     g.strokeStyle = RED
     limb(g, 52, 118, 118, 394, 394)
   },
+  // after a photograph of the sign: a square P under a roof on two legs that open a little. It is drawn for a plate wider than high
   park: (g: G) => {
-    g.fillStyle = BLUE
-    g.fillRect(0, 0, 512, 512)
-    g.strokeStyle = '#FFFFFF'
-    g.lineWidth = 12
-    g.strokeRect(22, 22, 468, 468)
     g.fillStyle = '#FFFFFF'
-    say(g, 'P', 262, 392, 390, 400, 700)
+    g.fillRect(0, 0, 512, 512)
+    g.fillStyle = BLUE
+    g.fillRect(6, 8, 500, 496)
+    g.strokeStyle = '#FFFFFF'
+    g.lineWidth = 8
+    g.beginPath()
+    g.roundRect(17, 21, 478, 470, 10)
+    g.stroke()
+    poly(g, [[84, 81], [427, 81], [437, 431], [393, 431], [386, 127], [160, 127], [163, 431], [115, 431], [109, 127], [86, 127]], '#FFFFFF')
+    g.fillStyle = '#FFFFFF'
+    g.beginPath()
+    g.roundRect(196, 165, 154, 146, [8, 30, 30, 0])
+    g.rect(196, 300, 52, 131)
+    g.fill()
+    g.fillStyle = BLUE
+    g.beginPath()
+    g.roundRect(248, 209, 54, 56, 8)
+    g.fill()
   },
   ahead: (g: G) => {
     g.fillStyle = BLUE
@@ -368,10 +382,10 @@ export function plates(group: THREE.Group, real: Real, land: Land, path: P2[], {
   const signs: { what: string; at: P2; out: P2 }[] = (group.userData.signs = [])
   const open = (p: P2) => free(p) && !posts.some((q) => far(p, q) < 0.9)
   /** signs on one post, one under the other, looking the way `out` */
-  const law = (p: P2, out: P2, all: { law?: Law; box?: Box | null; w: number; h?: number; both?: Law }[], low = 2.15) => {
+  const law = (p: P2, out: P2, all: { law?: Law; box?: Box | null; w: number; h?: number; both?: Law }[], low = 2.15, gap = 0.04) => {
     const turn = Math.atan2(out[0], out[1])
-    signs.push({ what: all[0].law ?? 'words', at: p, out })
-    const tall = all.reduce((s, a) => s + (a.h ?? a.w) + 0.04, 0)
+    signs.push({ what: all.some((a) => a.law === 'park') ? 'park' : (all[0].law ?? 'words'), at: p, out })
+    const tall = all.reduce((s, a) => s + (a.h ?? a.w) + gap, 0)
     stand(p, low + tall + 0.02)
     let y = low + tall
     for (const a of all) {
@@ -381,7 +395,7 @@ export function plates(group: THREE.Group, real: Real, land: Land, path: P2[], {
       board(a.law ? face : told, on, a.law ? SHAPE[a.law] : RECT, a.w, a.law === 'school' || a.law === 'giveway' ? a.w : h, m.clone().multiply(placed(0, 0, 0.042)), { glow: 0.05 })
       if (a.both) board(face, laws.add(a.both, 512, 512, LAW[a.both]), SHAPE[a.both], a.w, h, m.clone().multiply(placed(0, 0, -0.042, Math.PI)))
       for (const d of [0.3, -0.3]) metal.put(clamp, m.clone().multiply(placed(0, h * d, 0.008)), TIN)
-      y -= h + 0.04
+      y -= h + gap
     }
   }
 
@@ -436,6 +450,47 @@ export function plates(group: THREE.Group, real: Real, land: Land, path: P2[], {
     if (en) say(g, en, w / 2, ar ? 228 : 218, ar ? 44 : 54, w - 72, 600)
   })
 
+  /** the lit box at a corner, as it stands all over the city: white, black letters in three tongues, a black frame with round corners */
+  const lightbox = (name: string) => words.add(`box ${name}`, 512, 300, (g) => {
+    const [w, h] = [512, 300]
+    const { text, sort, en, ar } = plateOf(name)
+    g.fillStyle = '#141416'
+    g.fillRect(-2, -2, w + 4, h + 4)
+    g.fillStyle = '#F7F6F0'
+    g.beginPath()
+    g.roundRect(13, 13, w - 26, h - 26, 40)
+    g.fill()
+    g.fillStyle = '#101012'
+    // the letters stand high and narrow
+    const line = (big: string, small: string | null, y: number, size: number, serif: boolean, rtl: boolean) => {
+      const font = (s: number, k: number) => `${k} ${s}px ${serif ? '"Times New Roman", "Frank Ruehl", serif' : 'Heebo, "Arial Hebrew", sans-serif'}`
+      g.save()
+      g.direction = rtl ? 'rtl' : 'ltr'
+      g.textBaseline = 'alphabetic'
+      g.font = font(size, 800)
+      const a = g.measureText(big).width
+      g.font = font(size * 0.56, 700)
+      const b = small ? g.measureText(small).width + 14 : 0
+      const k = Math.min(1.02, (w - 84) / (a + b))
+      g.translate(w / 2, y)
+      g.scale(k, 1)
+      const from = (a + b) / 2
+      g.textAlign = rtl ? 'right' : 'left'
+      if (small) g.fillText(small, rtl ? from : from - b + 14, 0)
+      g.font = font(size, 800)
+      g.fillText(big, rtl ? from - b : -from, 0)
+      g.restore()
+    }
+    line(text, sort, ar ? 116 : 136, ar ? 90 : 104, false, true)
+    if (ar) line(ar, null, 180, 50, false, true)
+    if (en) {
+      const m = /^(.*?)[ ,]*\b(st|street|blvd|boulevard|ave|road|rd|sq|square|alley|lane)\.?$/i.exec(en)
+      const short: Record<string, string> = { street: 'ST.', st: 'ST.', boulevard: 'BLVD.', blvd: 'BLVD.', road: 'RD.', rd: 'RD.', square: 'SQ.', sq: 'SQ.' }
+      line((m ? m[1] : en).toUpperCase(), m ? (short[m[2].toLowerCase()] ?? m[2].toUpperCase()) : 'ST.', ar ? 252 : 240, 66, true, false)
+    }
+  })
+
+  const onStilts = new Set((real.houses?.houses ?? []).filter((h) => (h.stilts ?? 0) > 0).map((h) => blocks.at(to(h.at))))
   // ---- the corners: where two streets of different names meet
   type Corner = { at: P2; a: Street2; b: Street2; da: P2; db: P2 }
   type Street2 = (typeof streets)[number]
@@ -475,15 +530,15 @@ export function plates(group: THREE.Group, real: Real, land: Land, path: P2[], {
     const first = spots[0]
     const across = first && spots.find((s) => s.x === -first.x && s.y === -first.y)
     for (const s of first ? [first, ...(across && near(c.at) < 26 ? [across] : [])] : []) {
-      stand(s.p, 3.02)
+      stand(s.p, 3.3)
       signs.push({ what: 'corner', at: s.p, out: [-c.da[1], c.da[0]] })
       const flag = (name: string, dir: P2, side: number, y: number) => {
-        const m = placed(s.p[0], y, s.p[1], Math.atan2(-dir[1], dir[0])).multiply(placed(side * 0.45, 0, -0.008))
-        board(told, nameplate(name), RECT, 0.8, 0.34, m, { thick: 0.016, both: true, glow: 0.1 })
+        const m = placed(s.p[0], y, s.p[1], Math.atan2(-dir[1], dir[0])).multiply(placed(side * 0.5, 0, -0.07))
+        board(told, lightbox(name), RECT, 0.88, 0.515, m, { thick: 0.14, both: true, glow: 0.34, tin: new THREE.Color('#17181A') })
         for (const h of [0.12, -0.12]) metal.put(clamp, placed(s.p[0], y + h, s.p[1], Math.atan2(-dir[1], dir[0])).multiply(placed(side * 0.05, 0, 0)), TIN)
       }
-      flag(c.a.name!, c.da, s.x, 2.83)
-      flag(c.b.name!, c.db, s.y, 2.47)
+      flag(c.a.name!, c.da, s.x, 2.95)
+      flag(c.b.name!, c.db, s.y, 2.95)
     }
     // on the walls of the houses at the corner, a plate for each of the two streets
     for (const st of [c.a, c.b]) {
@@ -491,7 +546,8 @@ export function plates(group: THREE.Group, real: Real, land: Land, path: P2[], {
       const seen = new Set<number>()
       for (let r = 6; r < 24; r += 4) for (let a = 0; a < 8; a++) {
         const h = blocks.at([c.at[0] + Math.cos(a * 0.785) * r, c.at[1] + Math.sin(a * 0.785) * r], 3)
-        if (h < 0 || seen.has(h) || land.ours[h]) continue
+        // not under the balconies of a house on stilts: there it would hang in the dark, cut by the beam
+        if (h < 0 || seen.has(h) || land.ours[h] || onStilts.has(h)) continue
         seen.add(h)
         for (const w of blocks.walls(h)) {
           if (w.long < 2.6 || w.street > 13) continue
@@ -634,7 +690,7 @@ export function plates(group: THREE.Group, real: Real, land: Land, path: P2[], {
     // the words of the sign as the city has them, line by line
     const tall = Math.min(420, 60 + s.says.length * 32)
     const box = words.add(`load ${s.says.join()}`, 300, tall, (g, w, h) => {
-      g.fillStyle = '#FFFFFF'
+      g.fillStyle = '#F4B81F'
       g.fillRect(-2, -2, w + 4, h + 4)
       g.strokeStyle = '#1a1a1a'
       g.lineWidth = 4

@@ -9,6 +9,7 @@ import { MODELS } from './models'
 import { DEEP } from './paving'
 import { Heap, RECT, sheen, type plates } from './plates'
 import { Setter, placed, roll } from './stagehand'
+import { FLAT } from './flat'
 
 type Told = ReturnType<typeof plates>
 
@@ -56,6 +57,23 @@ const text = (g: CanvasRenderingContext2D, s: string, x: number, y: number, size
   g.fillText(s, x, y)
 }
 
+/** the narrow letters of the yellow plates: a line too long for its place is pressed, not made smaller */
+const tight = (g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, wide: number) => {
+  g.save()
+  g.direction = 'rtl'
+  g.textAlign = 'center'
+  g.font = `600 ${size}px Heebo, "Arial Hebrew", Arial, sans-serif`
+  g.translate(x, y)
+  g.scale(Math.min(0.86, wide / g.measureText(s).width), 1)
+  g.fillText(s, 0, 0)
+  g.restore()
+}
+const yellow = (g: CanvasRenderingContext2D, w: number, h: number) => {
+  g.fillStyle = '#DE9A22'
+  g.fillRect(-2, -2, w + 4, h + 4)
+  g.strokeStyle = g.fillStyle = '#1C140A'
+}
+
 export function facts(told: Told, real: Real, plan: Plan, land: Land, path: P2[], keep: Keep) {
   const f = real.facts
   if (!f) return
@@ -63,19 +81,39 @@ export function facts(told: Told, real: Real, plan: Plan, land: Land, path: P2[]
   // ---- paid parking: at the head of each stretch, and again where it is long
   if (f.parking) {
     const { zone, hours } = f.parking
-    const plate = told.words.add(`paid ${zone}`, 300, 300, (g, w, h) => {
-      g.fillStyle = '#F6F6F2'
-      g.fillRect(-2, -2, w + 4, h + 4)
-      g.strokeStyle = g.fillStyle = '#17479A'
-      g.lineWidth = 6
-      g.strokeRect(9, 9, w - 18, h - 18)
-      g.direction = 'rtl'
-      text(g, 'חניה בתשלום', w / 2, 62, 42, w - 40)
-      g.fillRect(18, 82, w - 36, 74)
-      g.fillStyle = '#FFFFFF'
-      text(g, `אזור ${zone}`, w / 2, 138, 56, w - 60, 800)
-      g.fillStyle = '#1a1a1a'
-      hours.forEach((l, i) => text(g, l, w / 2, 204 + i * 50, 34, w - 36, 600))
+    const strip = told.words.add('paid side', 460, 78, (g, w, h) => {
+      yellow(g, w, h)
+      g.lineWidth = 4
+      g.beginPath()
+      g.roundRect(8, 7, w - 16, h - 14, 14)
+      g.stroke()
+      tight(g, 'חניה בצד זה מוגבלת', w / 2, 57, 50, w - 44)
+    })
+    // the table under the P: who may stand here, by the tag on the window. The hours are those the city has for the zone
+    const rows = hours.map((l) => /^(.*?)\s+(\d\d:\d\d)-(\d\d:\d\d)$/.exec(l)).filter((m) => !!m)
+    const tall = 230 + rows.length * 150
+    const table = told.words.add(`paid ${zone}`, 460, tall, (g, w, h) => {
+      yellow(g, w, h)
+      tight(g, `אזור ${zone} - רחבי העיר תל אביב-יפו`, w / 2, 46, 42, w - 20)
+      const [x0, x1, y0, y1] = [10, w - 10, 64, h - 10]
+      g.lineWidth = 4
+      g.beginPath()
+      g.roundRect(x0, y0, x1 - x0, y1 - y0, 24)
+      g.stroke()
+      // from the right: the hours, then the three kinds of tag
+      const cuts = [x1, 330, 222, 114, x0]
+      for (const x of cuts.slice(1, 4)) g.fillRect(x - 2, y0, 4, y1 - y0)
+      const top = y0 + 146
+      const step = (y1 - top) / rows.length
+      rows.forEach((_, i) => g.fillRect(x0, top + i * step - 2, x1 - x0, 4))
+      const cell = (c: number, y: number, lines: string[], size: number) => lines.forEach((l, i) => tight(g, l, (cuts[c] + cuts[c + 1]) / 2, y + (i - (lines.length - 1) / 2) * size * 1.08 + size * 0.36, size, cuts[c] - cuts[c + 1] - 14))
+      const head = [['ימים', 'ושעות'], ['תו אזור', zone], ['תו אזור', 'אחר'], ['ללא תו', 'אזור']]
+      head.forEach((l, c) => cell(c, y0 + 73, l, 46))
+      rows.forEach((m, i) => {
+        const y = top + (i + 0.5) * step
+        cell(0, y, [m[1], `מ-${m[2]}`, `עד ${m[3]}`], 40)
+        ;['חינם', 'תשלום', 'תשלום'].forEach((l, c) => cell(c + 1, y, [l], 46))
+      })
     })
     const put: P2[] = []
     const runs = f.kerbs.filter((k) => k.paint === 'blue-white' && k.zone === zone).map((k) => even(k.line.map(to), 1)).filter((l) => l.length > 14)
@@ -93,7 +131,8 @@ export function facts(told: Told, real: Real, plan: Plan, land: Land, path: P2[]
       const flow = told.flows(p, d)
       const way = flow.length === 1 ? flow[0] : ([d[0] * side, d[1] * side].map((v) => -v) as P2)
       put.push(p)
-      told.law(at, [-way[0], -way[1]], [{ law: 'park', w: 0.42 }, { box: plate, w: 0.42, h: 0.42 }], 2.1)
+      // the arrow of a one-way street stands on top, where the street is one
+      told.law(at, [-way[0], -way[1]], [...(flow.length === 1 ? [{ law: 'oneway' as const, w: 0.58 }] : []), { box: strip, w: 0.5, h: (0.5 * 78) / 460 }, { law: 'park', w: 0.5, h: 0.385 }, { box: table, w: 0.5, h: (0.5 * tall) / 460 }], 2.05, 0.004)
     }
   }
   // ---- the turns that are ordered, on the right of the road that comes to the junction
@@ -148,6 +187,8 @@ export function facts(told: Told, real: Real, plan: Plan, land: Land, path: P2[]
       const o = onLine(p, path).at
       let out: P2 = [-(b[1] - a[1]) / n, (b[0] - a[0]) / n]
       if (out[0] * (o[0] - p[0]) + out[1] * (o[1] - p[1]) < 0) out = [-out[0], -out[1]]
+      // it is read from the street, never from inside
+      if (inside([p[0] + out[0], p[1] + out[1]], ring)) continue
       hung.push(p)
       told.board(told.told, box, RECT, 1.15, 0.8, placed(p[0] + out[0] * 0.13, 1.45, p[1] + out[1] * 0.13, Math.atan2(out[0], out[1])), { thick: 0.012, glow: 0.05 })
     }
@@ -161,7 +202,7 @@ function scraps() {
   const c = document.createElement('canvas')
   c.width = CELL * 4
   c.height = CELL * 2
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   const torn = (n: number, w: number, h: number, rough: number) => {
     g.beginPath()
     const m = 44

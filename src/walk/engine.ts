@@ -7,8 +7,9 @@ import { dress } from './dress'
 import { heads, inside, GARDEN, HOUSE, LANE, OTHER, PAVED, ROAD, SCHOOL, ZEBRA, even, far, nearestStreet, onLine, wayThrough } from './ground'
 import { UNDERFOOT, WAITING, build } from './items'
 import { Cells } from './cells'
-import { Flight, blocks as lightBlocks, crowns } from './light'
+import { blocks as lightBlocks, crowns } from './light'
 import { along as more } from './more'
+import { Ahead, alike, pause } from './ahead'
 import { Noise } from './noise'
 import { ringBell } from './yard'
 import { works } from './works'
@@ -16,7 +17,8 @@ import { carLight } from './carlight'
 import { Blooms } from './blooms'
 import { C, Kit, figure, walks, type Hold } from './kit'
 import { Life } from './life'
-import { Cast } from './people'
+import type { Making } from './Opening'
+import { Cast, Person } from './people'
 import { lightRoom, roomLight } from './matter'
 import { gateOf, school, type Gate } from './school'
 import { air, setHour } from './air'
@@ -25,9 +27,11 @@ import { openTo } from './open'
 import { FOLDED, bend, foldedAt, teach } from './fold'
 import { dim } from './matter'
 import { SKY, SUN, sky } from './sky'
+import { Pulse, STEPS, guess, keep as remember, type Power } from './power'
 import { Sharp } from './sharp'
 import { Lights, STRIDE, overs, squared, type Crossing, type Over } from './traffic'
 import { breeze, lettering, placed, rise, signs } from './stagehand'
+import { FLAT } from './flat'
 
 export type Eyes = 'along' | 'child' | 'adult' | 'above' | 'fold'
 export type Stop = { key: string; s: number; n: number }
@@ -43,7 +47,16 @@ export const MORNING = 8
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const settle = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 
-type Stand = { key: string; item: number; n: number; s: number; at: THREE.Vector3; kit: Kit; open: number; /** until when it still answers a touch */ warm: number; met: number }
+/** how far round her door everything is ready before the walk begins, in metres */
+const FIRST = 40
+/** a thing and all that hangs in it, but not what is left out */
+function within(o: THREE.Object3D, not?: Set<THREE.Object3D>, out: THREE.Object3D[] = []) {
+  if (not?.has(o)) return out
+  if ((o as THREE.Mesh).material) out.push(o)
+  for (const c of o.children) within(c, not, out)
+  return out
+}
+type Stand = { /** the machine knows its things */ known?: boolean; key: string; item: number; n: number; s: number; at: THREE.Vector3; kit: Kit; open: number; /** until when it still answers a touch */ warm: number; met: number }
 
 const FOV = 62
 
@@ -81,7 +94,9 @@ export class Walk {
   /** how far the city is folded, 0 to 1 */
   private folded = 0
   private wave: { at: P2; born: number; high: number } | null = null
-  private slow = { sum: 0, n: 0 }
+  private pulse = new Pulse()
+  /** how much this machine can do: 0 everything, 3 the least */
+  power: Power = 0
   private flutter: (t: number, here?: P2 | null, ringing?: boolean) => void = () => {}
   /** until when the bell of the school rings, in the watcher's seconds; it rings once, as she comes in */
   private bell = 0
@@ -155,7 +170,11 @@ export class Walk {
   private hints: { stand: Stand; m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }[] = []
   private solid: P2[] = []
   private fence: P2[] = []
-  private small = matchMedia('(max-width: 760px)').matches
+  private phone = matchMedia('(max-width: 760px)').matches
+  /** drawn sparingly: on a phone, and on a weak computer */
+  private get small() {
+    return this.phone || this.power > 1
+  }
   private darken: () => void
   private told = ''
 
@@ -172,7 +191,10 @@ export class Walk {
     Kit.turn = 0
     this.girl = walks(figure(C.child, 1.22, true, -1))
     this.three = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: 'high-performance' })
-    this.three.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    this.power = guess(this.three.getContext())
+    this.ahead = new Ahead(this.three)
+    this.three.setPixelRatio(Math.min(devicePixelRatio, 1.5) * (this.power > 1 ? STEPS[this.power].points : 1))
+    this.cells.reach = STEPS[this.power].reach
     this.three.shadowMap.enabled = true
     this.three.shadowMap.type = THREE.PCFShadowMap
     this.three.shadowMap.autoUpdate = false
@@ -188,8 +210,6 @@ export class Walk {
 
   }
   private plan0: Plan
-  /** the film before the walk, while there is one */
-  private flight: Flight | null = null
   private cells = new Cells()
   private shaded = 0
   private stale = false
@@ -202,77 +222,100 @@ export class Walk {
   }
   /** the whole neighbourhood at once and in full, for a machine that can; or only what is round the walk */
   fine(on: boolean) {
-    this.cells.reach = on ? Infinity : 110
-    this.film.plainer = false
-    this.three.setPixelRatio(Math.min(devicePixelRatio, on ? 2 : 1.5))
+    this.pulse.stop()
+    this.setPower(on ? 0 : this.power, on)
+    this.cells.reach = on ? Infinity : STEPS[this.power].reach
+  }
+  /** a step down, or back: fewer points, fewer passers-by, less of the city whole. The street itself stays as it is */
+  private setPower(p: Power, fine = false) {
+    const step = STEPS[p]
+    if (!fine) this.power = p
+    this.cells.reach = step.reach
+    this.film.power = p
+    Person.sparing = p > 1
+    this.life.share = step.people
+    const points = fine ? Math.min(devicePixelRatio, 2) : p < 2 ? Math.min(devicePixelRatio, step.points) : step.points
+    if (points !== this.three.getPixelRatio()) this.three.setPixelRatio(points)
     this.fit()
   }
   private gone = false
-  private filmed = false
   /** builds the street a little at a time, so that the page stays awake. False when it was closed meanwhile */
-  async raise(answer: Answer, trip: Trip, parking: Parking | null, street: Street, flying: () => void, /** a film of this very way that is shown meanwhile: over when it has been seen */ seen: Promise<void> | null = null) {
-    this.filmed = !!seen
+  async raise(answer: Answer, trip: Trip, parking: Parking | null, street: Street, /** how far it is, for the drawing that is shown meanwhile */ making: Making, /** it stands; and then: when the drawing has been seen */ stands: () => Promise<void>) {
+    this.making = making
     let rested = performance.now()
-    let landed: () => void = () => {}
-    const down = new Promise<void>((f) => (landed = f))
-    // the film runs in its own light world while the street is made behind it
-    const film = (now: number) => {
-      if (this.gone || !this.flight) return
-      if (!this.flight.take(this.three, now, this.camera)) return landed()
-      this.frame = requestAnimationFrame(film)
+    const breathe = async () => {
+      if (performance.now() - rested < 9) return
+      await pause()
+      rested = performance.now()
     }
     for (const _ of this.make(answer, trip, parking, street)) {
       void _
-      if (this.flight && !this.frame) (this.frame = requestAnimationFrame(film)), flying()
-      if (performance.now() - rested < 9) continue
-      await new Promise((f) => setTimeout(f))
+      await breathe()
       if (this.gone) return false
-      rested = performance.now()
     }
-    await this.film.warm(this.scene, this.camera)
+    making.k = 0.82
+    // first only what is round her door. The rest comes while she stands there and walks: see `rest`
+    const { ahead, cells } = this
+    const door = this.point(0)
+    cells.known = cells.round(door, FIRST)
+    for (const k of this.stands) k.known = far([k.at.x, k.at.z], door) < FIRST
+    const first = [...this.loose(), ...cells.ground, ...[...cells.known].flatMap((k) => cells.inside(k)), ...this.stands.filter((k) => k.known).flatMap((k) => within(k.kit.group))]
+    await ahead.programs(first, this.scene, this.camera, this.film.sheet, (part) => (making.k = 0.82 + part * 0.1))
+    await ahead.pictures(first)
+    for (const [o, to] of this.film.passes()) await ahead.programs([o], this.scene, this.camera, to)
+    this.seed = this.film.seed()
+    cells.tick(door, this.camera, true)
+    await ahead.paint(first, this.scene, this.camera, this.seed, this.sun)
     if (this.gone) return false
-    // what stands round her door goes to the machine piece by piece, while the film still runs
-    const seed = new THREE.WebGLRenderTarget(8, 8)
-    for (const _ of this.cells.feed(this.point(0), this.camera, () => (this.three.setRenderTarget(seed), this.three.render(this.scene, this.camera), this.three.setRenderTarget(null)))) {
-      void _
-      await new Promise((f) => setTimeout(f))
-      if (this.gone) return false
-    }
-    seed.dispose()
     // now that everything stands, the place to come down to is known for good
     this.porchSide = 0
     this.settleAt()
-    if (seen) {
-      // it already lives behind the film, so that nothing is new to the machine when the film ends
-      this.playing = false
-      this.last = performance.now()
-      this.frame = requestAnimationFrame(this.tick)
-      flying()
-      await seen
-      if (this.gone) return false
-      this.playing = !this.home
-      return true
-    }
-    this.flight!.land()
-    await down
-    if (this.gone) return false
-    // the last picture of the film stays until the street is there, and melts into it
-    const over = document.createElement('canvas')
-    const own = this.three.domElement
-    ;[over.width, over.height] = [own.width, own.height]
-    over.getContext('2d')!.drawImage(own, 0, 0)
-    over.className = 'wk-melt'
-    over.setAttribute('aria-hidden', 'true')
-    this.host.append(over)
-    setTimeout(() => over.classList.add('is-gone'), 180)
-    setTimeout(() => over.remove(), 1000)
-    this.flight!.dispose()
-    this.flight = null
-    this.playing = !this.home
+    // it already lives behind the drawing, so that nothing is new to the machine when that goes
+    this.playing = false
     this.last = performance.now()
     this.frame = requestAnimationFrame(this.tick)
+    making.k = 1
+    await stands()
+    if (this.gone) return false
+    this.playing = !this.home
+    void this.rest()
     return true
   }
+  private seed: THREE.WebGLRenderTarget | null = null
+  /** all that hangs in the street and is neither a piece of it nor an installation */
+  private loose() {
+    const not = new Set<THREE.Object3D>([...this.cells.all, ...this.stands.map((k) => k.kit.group)])
+    return within(this.scene, not)
+  }
+  /** what is further along comes one square and one installation at a time, always the nearest to her. Until then the light form of the houses stands there */
+  private async rest() {
+    const { ahead, cells } = this
+    const todo: { at: P2; things: () => THREE.Object3D[]; done: () => void }[] = this.stands.filter((k) => !k.known).map((k) => ({ at: [k.at.x, k.at.z], things: () => within(k.kit.group), done: () => (k.known = true) }))
+    const keys = new Set(this.path.filter((_, i) => i % 20 === 0).flatMap((p) => [...cells.round(p, STEPS[this.power].reach)]))
+    for (const key of keys) if (!cells.known?.has(key)) todo.push({ at: key.split(',').map((v) => (+v + 0.5) * 72) as P2, things: () => cells.inside(key), done: () => cells.known?.add(key) })
+    while (todo.length && !this.gone) {
+      const here = this.point(this.s)
+      const next = todo.reduce((b, t) => (far(t.at, here) < far(b.at, here) ? t : b))
+      todo.splice(todo.indexOf(next), 1)
+      const things = next.things()
+      await ahead.programs(things, this.scene, this.camera, this.film.sheet)
+      await ahead.pictures(things)
+      await ahead.paint(things, this.scene, this.camera, this.seed!, null)
+      next.done()
+    }
+    if (this.gone) return
+    cells.known = null
+    this.seed?.dispose()
+    this.seed = null
+  }
+  /** while the street is still being built the machine already gets ready for what stands */
+  private soon(root: THREE.Object3D) {
+    alike(root)
+    teach(root)
+    void this.ahead.programs(within(root), this.scene, this.camera, this.film.sheet)
+  }
+  private ahead: Ahead
+  private making: Making = { k: 0, path: null, stands: [] }
   private *make(answer: Answer, trip: Trip, parking: Parking | null, street: Street) {
     const plan = this.plan0
     this.intro = 1
@@ -280,7 +323,6 @@ export class Walk {
     this.box = new ResizeObserver(() => this.fit())
     this.box.observe(this.host)
     this.fit()
-    if (!this.filmed) this.flight = new Flight(plan, street, this.calm)
     yield
     const land = survey(plan, parking?.cars ?? [], street)
     this.land = land
@@ -288,10 +330,11 @@ export class Walk {
     this.law = new Lights(street.things.filter((t) => t.kind === 'signal').map((t) => land.to(t.at)), land.crossings, land.streets)
     // the waiting square belongs to one crossing: the walk goes over that very one
     const waits = answer.picks.find((p) => WAITING.has(p.item) && p.place.kind === 'crossing')
-    this.route(trip.line.map(land.to), waits ? land.to(waits.place.at) : null, trip === answer.example, street, answer.picks.map((p) => land.to(p.place.at)))
+    yield* this.route(trip.line.map(land.to), waits ? land.to(waits.place.at) : null, trip === answer.example, street, answer.picks.map((p) => land.to(p.place.at)))
     this.lay()
     this.settleAt()
-    this.flight?.along(this.path)
+    this.making.path = this.path
+    this.making.k = 0.12
     yield
     // the ones that were chosen, and more of the catalog where this way has a place for them
     const extra = more(plan, land, street, this.path, this.over, this.gateS, answer.picks)
@@ -310,21 +353,38 @@ export class Walk {
     }
     this.picks = [...answer.picks, ...extra.map((x) => x.pick)]
     yield* this.furnish(new Map(extra.map((x) => [x.pick.key, x.s])), trip, land)
-    const small = matchMedia('(max-width: 760px)').matches
+    const { small } = this
+    // every lamp hangs from the beginning: how many there are is part of every program
+    this.sun.castShadow = true
+    this.scene.add(...this.near1)
+    this.film = new Film(this.three, this.phone ? 2 : STEPS[this.power].edges)
+    this.film.power = this.power
+    Person.sparing = this.power > 1
+    if (!small) this.scene.add(...(this.sharp = new Sharp(this.sun, this.three)).parts)
+    this.fit()
+    // her own things, and the installations near her door
+    this.soon(this.girl.group)
     const keep: Keep = [{ at: this.gate?.at ?? this.point(this.length), r: 3.2 }, ...(this.home ? [...outOf(this.home), this.home.at].map((at) => ({ at, r: 2.4 })) : []), ...this.stands.map((k) => ({ at: [k.at.x, k.at.z] as P2, r: UNDERFOOT.has(k.item) ? 1.6 : 3.3 })),
       // and nothing between her eyes and an installation she stops at
       ...this.stands.filter((k) => k.s >= 0 && !UNDERFOOT.has(k.item)).flatMap((k) => [3, 5, 7].map((b) => ({ at: ((q) => [q[0] + (k.at.x - q[0]) * 0.5, q[1] + (k.at.z - q[1]) * 0.5] as P2)(this.point(k.s - b)), r: 1.7 })))]
+    this.making.stands = this.stands.filter((k) => k.n).map((k) => ({ n: k.n, at: [k.at.x, k.at.z] as P2 }))
+    this.making.k = 0.3
     const town = yield* city(plan, land, street, this.path, this.sights, keep)
     yield
-    const dressed = dress(town.group, plan, street, land, this.path, this.sights, keep, small, this.law)
+    this.making.k = 0.5
+    this.soon(town.group)
+    const dressed = yield* dress(town.group, plan, street, land, this.path, this.sights, keep, small, this.law)
     yield
     const street1 = new Set(town.group.children)
     if (this.gate) this.flutter = school(town.group, plan.school.name, plan.school.id, land, this.gate, this.path, keep, town.heights, this.fence)
     else town.group.add(this.sign(plan.school.name))
     for (const o of town.group.children) if (!street1.has(o)) o.userData.whole = true
     yield
-    this.sites = works(town.group, plan, land, this.path, keep)
+    const work = works(town.group, plan, land, this.path, keep, street)
+    this.sites = work.rings
     yield
+    this.making.k = 0.62
+    this.soon(town.group)
     // cut into pieces: whole round the walk, light further away
     const held = new Set<THREE.Object3D>([dressed.pools, ...Object.values(dressed.lenses ?? {}), ...Object.values(dressed.men ?? {})].filter((o): o is THREE.InstancedMesh => o instanceof THREE.Object3D))
     const round = new THREE.Box2().setFromPoints(this.path.map((p) => new THREE.Vector2(...p)))
@@ -345,10 +405,12 @@ export class Walk {
       for (let i = 0; i < this.pools.count; i++) this.pools.getMatrixAt(i, m), this.lampAt.push([m.elements[12], m.elements[14]])
     }
     if (this.home) this.scene.add((this.door = doorway(this.home)).group)
-    this.scene.add(...this.near1)
     this.pin()
     yield
-    this.life = new Life(this.scene, land, street, dressed, this.path, small, this.law)
+    this.life = new Life(this.scene, land, dressed, this.path, small, this.law)
+    yield* this.life.fill(this.scene, land, street, this.path, small, work.crew)
+    this.life.share = STEPS[this.power].people
+    yield
     // the flowers of the catalog are on the fences of the whole way, not only at the gate
     if (this.stands.some((k) => k.item === 214)) this.scene.add((this.blooms = new Blooms(land.ledges, this.path, this.over, this.stands.map((k): P2 => [k.at.x, k.at.z]))).group)
     for (const o of this.waiting.keys()) {
@@ -360,6 +422,7 @@ export class Walk {
     }
     this.scene.add(this.girl.group)
     yield
+    this.making.k = 0.74
     yield* this.crowd(answer, land)
     Kit.cast = null
     yield
@@ -367,7 +430,6 @@ export class Walk {
     // the shadows are drawn once: nothing that throws a long one moves
     const reach = plan.frame.radius
     this.reach = reach
-    this.sun.castShadow = true
     const size = Math.min(this.three.capabilities.maxTextureSize, small ? 2048 : 4096)
     this.sun.shadow.mapSize.set(size, size)
     // only the part of the city that the walk sees needs fine shadows
@@ -376,17 +438,17 @@ export class Walk {
     const half = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) / 2 + 60
     this.sun.target.position.set(mid.x, 0, mid.y)
     Object.assign(this.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 10, far: reach * 3 })
-    this.film = new Film(this.three, small)
     this.trees = dressed.crowns
     const open = yield* openTo(land, town.heights, dressed.crowns, this.path)
     this.film.sky.map.value = open.map
     this.film.sky.frame.value.copy(open.frame)
     this.at(this.hour)
+    alike(this.scene)
     teach(this.scene)
     this.sun.shadow.normalBias = 0.12
     this.sun.shadow.intensity = 0.92
     this.sun.shadow.autoUpdate = false
-    if (!small) this.scene.add(...(this.sharp = new Sharp(this.sun, this.three)).parts), (this.cast.real = 24)
+    if (!small) this.cast.real = 24
     this.fit()
   }
 
@@ -468,7 +530,7 @@ export class Walk {
       if (k.s < 0) continue
       const c = document.createElement('canvas')
       c.width = c.height = 128
-      const g = c.getContext('2d')!
+      const g = c.getContext('2d', FLAT)!
       g.fillStyle = '#ffe84f'
       g.strokeStyle = '#2F2C2A'
       g.lineWidth = 7
@@ -509,17 +571,12 @@ export class Walk {
   }
   private foldTurn: number | null = null
   /** a machine that cannot keep up gets a plainer picture, not a slower one */
-  private ease1(dt: number) {
-    // the first seconds, and a single stumble, say nothing about the machine
-    if (!this.ready || document.hidden || this.clock1 < 5 || dt > 0.045) return
-    this.slow.sum += dt
-    if (++this.slow.n < 100) return
-    const each = this.slow.sum / this.slow.n
-    this.slow = { sum: 0, n: 0 }
-    if (each < 1 / 48) return
-    const now = this.three.getPixelRatio()
-    if (now > 1.15) this.three.setPixelRatio(Math.max(1, now * 0.85)), this.fit()
-    else this.film.plainer = true
+  private ease1(real: number) {
+    if (!this.ready || document.hidden || !this.film.shown) return
+    const by = this.pulse.beat(real, this.power)
+    if (!by) return
+    this.setPower(Math.min(3, Math.max(0, this.power + by)) as Power)
+    remember(this.power)
   }
   /** the nearest spot that is well on the pavement, with no road at its feet */
   private porch(trip: P2[]): P2 | null {
@@ -538,13 +595,13 @@ export class Walk {
     return all.length > 1 ? all.map((o) => ({ o, c: cost(o) })).reduce((b, x) => (x.c < b.c ? x : b)).o.at : (all[0]?.at ?? null)
   }
   /** the way on foot: from the pavement nearest to where it starts, by pavements and crossings, to the school's own gate and in */
-  private route(trip: P2[], wait: P2 | null, free: boolean, real: Street, picks: P2[]) {
+  private *route(trip: P2[], wait: P2 | null, free: boolean, real: Street, picks: P2[]) {
     const land = this.land
     this.gate = gateOf(land)
     let { gate } = this
     const walkable = [PAVED, ZEBRA, GARDEN, LANE]
     // nobody sets out from the middle of a crossing
-    const home = (this.home = land.home = homeOf(land, real, trip, this.gate?.at ?? trip[trip.length - 1], wait && this.crossingAt(wait), picks))
+    const home = (this.home = land.home = yield* homeOf(land, real, trip, this.gate?.at ?? trip[trip.length - 1], wait && this.crossingAt(wait), picks))
     if (home) free = false
     const out = home ? outOf(home) : []
     const from = home?.foot ?? this.porch(trip) ?? land.floor.nearest(trip[0], [PAVED, GARDEN], 30) ?? land.floor.nearest(trip[0], walkable, 30) ?? trip[0]
@@ -933,27 +990,14 @@ export class Walk {
     else o.s = Math.max(o.s, end - 0.001)
   }
   /** what stands or walks near her, for the ear */
-  private coolers: P2[] | null = null
   private trees: { at: P2; r: number }[] = []
   private around(here: P2) {
-    const { floor } = this.land
-    // where a wall stands near the pavement something hums on it, every so often
-    this.coolers ??= this.path.flatMap((p, i): P2[] => {
-      if (i % 23 !== 11 || i > this.path.length - 3) return []
-      const [q, n] = [this.path[i + 1], far(p, this.path[i + 1]) || 1]
-      for (let r = 2; r < 11; r++) for (const k of [1, -1]) {
-        const at: P2 = [p[0] - ((q[1] - p[1]) / n) * r * k, p[1] + ((q[0] - p[0]) / n) * r * k]
-        if (floor.at(at) === HOUSE) return [at]
-      }
-      return []
-    })
-    const cooler = this.coolers.reduce<P2 | null>((b, c) => (!b || far(c, here) < far(b, here) ? c : b), null)
     let tree: { at: P2; away: number } | null = null
     for (const t of this.trees) {
       const away = Math.max(0, far(t.at, here) - t.r)
       if (!tree || away < tree.away) tree = { at: t.at, away }
     }
-    return { walkers: [...this.life.afoot, ...this.others.map((o) => o.ear)], bikes: this.life.wheels, cooler, tree }
+    return { walkers: [...this.life.afoot, ...this.others.map((o) => o.ear)], tree }
   }
   private move(dt: number, here: P2) {
     for (const o of this.others) {
@@ -1169,7 +1213,7 @@ export class Walk {
   /** a finger on the street: the installation it meets answers */
   tap(x: number, y: number) {
     const u = this.under(x, y)
-    if (!u) return false
+    if (!u) return !!this.close?.kit.onAway.some((f) => f())
     if (!this.muted) this.sound(true)
     // the red square is a place to stand on: a tap there is a step on it, and at green the step over
     const road = [...this.waiting].find(([, key]) => key === u.stand.key)?.[0]
@@ -1210,8 +1254,14 @@ export class Walk {
       void this.audio.resume()
       if (!this.noise) {
         const out = this.audio.createGain()
-        out.gain.value = 3.4
-        out.connect(this.audio.destination)
+        // the recordings have their loudness; only what would crack is held down
+        const held = this.audio.createDynamicsCompressor()
+        held.threshold.value = -7
+        held.knee.value = 6
+        held.ratio.value = 12
+        held.attack.value = 0.004
+        held.release.value = 0.18
+        out.connect(held).connect(this.audio.destination)
         this.noise = new Noise(this.audio, out)
       }
     } else void this.audio?.suspend()
@@ -1234,6 +1284,8 @@ export class Walk {
   }
   dispose() {
     this.gone = true
+    this.ahead.gone = true
+    this.seed?.dispose()
     Kit.cast = null
     cancelAnimationFrame(this.frame)
     clearTimeout(this.turning)
@@ -1247,7 +1299,6 @@ export class Walk {
       for (const x of m.material ? [m.material].flat() : []) (x as THREE.MeshLambertMaterial).map?.dispose(), x.dispose()
     })
     this.cast.dispose()
-    this.flight?.dispose()
     this.film?.dispose()
     bend.foldB.value.set(0, 0, 0)
     bend.ring.value.w = 0
@@ -1286,7 +1337,7 @@ export class Walk {
     o.type = drum ? 'sine' : 'triangle'
     o.frequency.setValueAtTime(drum ? high * 2.2 : high, a.currentTime)
     if (drum) o.frequency.exponentialRampToValueAtTime(high, a.currentTime + 0.07)
-    g.gain.setValueAtTime((drum ? 4 : 1) * loud * 1.8, a.currentTime)
+    g.gain.setValueAtTime((drum ? 4 : 1) * loud * 3, a.currentTime)
     g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + long)
     o.connect(g).connect(a.destination)
     o.start()
@@ -1427,7 +1478,8 @@ export class Walk {
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick)
     // frames are shown evenly though they are not made evenly: time is dealt out in even steps, and what is owed is paid back slowly
-    const real = Math.min(0.05, Math.max(0, (now - this.last) / 1000))
+    const took = (now - this.last) / 1000
+    const real = Math.min(0.05, Math.max(0, took))
     this.last = now
     this.even += (real - this.even) * 0.12
     this.owed += real - this.even
@@ -1489,8 +1541,9 @@ export class Walk {
       const cars = this.life.passing
       const o = this.over.find((x) => this.s > x.a - 12 && this.s < x.b + 3)
       const light = o && this.signal(o)
-      this.noise.tick({ dt, her: here, heading, step: moved, hour: this.hour, cars: cars.filter((c) => !c.bus), bus: cars.filter((c) => c.bus).sort((a, b) => d(a.at) - d(b.at))[0] ?? null, signal: light ? (light.go ? 'green' : 'red') : null, schoolDistance: Math.max(0, this.length - this.s), siteDistance: this.sites.length ? Math.min(...this.sites.flat().map(d)) : null, ...this.around(here) })
+      this.noise.tick({ dt, her: here, heading, step: moved, hour: this.hour, cars: cars.filter((c) => !c.bus), bus: cars.filter((c) => c.bus).sort((a, b) => d(a.at) - d(b.at))[0] ?? null, signal: light ? (light.go ? 'green' : 'red') : null, horn: this.life.horn, words: this.life.words, wide: nearestStreet(here, this.land.streets)?.street.half ?? 3, schoolDistance: Math.max(0, this.length - this.s), siteDistance: this.sites.length ? Math.min(...this.sites.flat().map(d)) : null, ...this.around(here) })
     }
+    this.life.hour = this.hour
     this.life.tick(sim, this.clock, seat, this.camera, rise.value >= 1, this.calm)
 
     // the installations open like a page as she comes, and fold when the street is shown as it is today
@@ -1499,7 +1552,7 @@ export class Walk {
     let changed = false
     for (const k of this.stands) {
       const d = Math.hypot(k.at.x - seat[0], k.at.z - seat[1])
-      const open = this.ready && (this.eyes === 'above' || this.eyes === 'fold' || d < 30 || this.ended || k.open > 0.5) ? 1 : 0
+      const open = this.ready && (this.eyes === 'above' || this.eyes === 'fold' || d < 30 || this.ended || k.open > 0.5) && k.known ? 1 : 0
       if (open && !k.open) this.pluck(k.n, 0.06)
       if (open !== k.open) k.open += Math.sign(open - k.open) * Math.min(Math.abs(open - k.open), dt * (this.calm ? 99 : 1.5)), (changed = true)
       const p = k.open
@@ -1559,13 +1612,13 @@ export class Walk {
     if (this.stale && this.clock1 - this.shaded > (this.ready ? 2.5 : 0.5)) (this.stale = false), (this.shaded = this.clock1), (this.sun.shadow.needsUpdate = true)
     // the wide sheet is drawn when something came or went, without whoever moves; the sharp one in every other picture, with them
     const wide = this.sun.shadow.needsUpdate
-    const near = !wide && !!this.sharp?.follow(this.camera, this.film.plainer)
+    const near = !wide && this.power < 2 && !!this.sharp?.follow(this.camera, this.power > 0)
     this.life.casts(near)
     this.cast.casts(near)
     if (wide || near) this.cells.whole(this.eyes === 'above' || this.folded > 0.002 || !this.ready ? undefined : seat)
     this.three.shadowMap.needsUpdate ||= wide || near
     this.film.take(this.scene, this.camera, this.eyeAt.distanceTo(this.aimAt))
-    this.ease1(dt)
+    this.ease1(took)
     this.tell()
   }
   private asides = new Map<string, number>()

@@ -58,8 +58,8 @@ export function survey(plan: Plan, cars: P2[][], real: Real) {
     ...crossings.map((c) => ({ kind: ZEBRA, line: 3, rings: [[-1, 1].map((k): P2 => [c.at[0] - c.dir[1] * k * (c.half + 0.4), c.at[1] + c.dir[0] * k * (c.half + 0.4)])] })),
     ...houses.map((r) => ({ kind: HOUSE, rings: [r] })),
   ])
-  // where nobody looked at the photo, the rows by the kerbs are drawn
-  const row = cars.length ? { cars: cars.map((c) => c.map(to)), motos: [] } : kerbside({ to, streets, floor, crossings }, real)
+  // where nobody looked at the photo the rows by the kerbs are drawn, and where somebody did, the gaps in them are closed
+  const row = kerbside({ to, streets, floor, crossings }, real, cars.map((c) => c.map(to)))
   const stand = row.cars
   const mid = stand.map((c): P2 => [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2])
   return { to, crossings, stand, mid, /** the rows are ours, and not the photo's */ drawn: !cars.length, motos: row.motos, streets, houses, ours, gardens, road, paved, school, floor, blocks: new Houses(houses, streets), radius: plan.frame.radius, /** the tops of the front walls along the walk: where, which way the pavement is, how high */ ledges: [] as { at: P2; out: P2; high: number }[], /** the front door the walk begins at (home.ts) */ home: null as { at: P2; out: P2; n: number; street: string | null } | null }
@@ -76,7 +76,7 @@ export function* city(plan: Plan, land: Land, real: Real, path: P2[], sights: P2
   const small = matchMedia('(max-width: 760px)').matches
 
   // ---- the ground, and what is painted on it and planted beside it
-  pavement(group, land, real, path, sights, keep, small, set)
+  yield* pavement(group, land, real, path, sights, keep, small, set)
 
   yield
   // ---- the houses

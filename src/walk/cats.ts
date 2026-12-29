@@ -7,6 +7,7 @@ import type { Land } from './city'
 import { LANE, ROAD, ZEBRA, far, onLine } from './ground'
 import { SUN } from './sky'
 import { roll } from './stagehand'
+import { FLAT } from './flat'
 
 type Kind = 'wall' | 'bin' | 'car' | 'roof' | 'foot'
 type Spot = { at: P2; y: number; turn: number; kind: Kind; s: number; /** off the pavement, for one that jumps from its wall */ in: P2 | null }
@@ -180,7 +181,7 @@ export class Cats {
       const coming = fetch(url('cat.bin'))
       coming.catch(() => {})
       // the walk goes on meanwhile: only a few thousandths of a second are taken at a time
-      const work = this.choose(fed, small ? 5 : 8)
+      const work = this.choose(fed, small ? 7 : 16)
       for (let o = work.next(), t = performance.now(); ; o = work.next()) {
         if (o.done) {
           this.spots = o.value
@@ -278,7 +279,7 @@ export class Cats {
     }
     for (const [i, t] of things.named(BINS).entries()) {
       yield
-      beside(t[0], t[2], t[3] === 'bins' ? 0.95 : 1.05, 'bin', i + 900)
+      for (const k of [0, 1, 2]) beside(t[0], t[2], (t[3] === 'bins' ? 0.95 : 1.05) + k * 0.35, 'bin', i + 900 + k * 211)
     }
     fed.forEach((p, i) => (beside(p[0], p[1], 0.8, 'bin', i + 1700), beside(p[0], p[1], 1.2, 'bin', i + 1750)))
     // beside a car that really stands there, on the side of the pavement
@@ -335,20 +336,25 @@ export class Cats {
     }
 
     // one here, one there: every stretch of the way has its cat, and not twice running in the same kind of place
-    const want = Math.min(most, Math.max(5, Math.round(long / 42)))
+    const want = Math.min(most, Math.max(5, Math.round(long / 21)))
     this.could = found.map((f) => [f.kind, Math.round(f.s)])
     const out: Spot[] = []
     const order: Kind[] = ['wall', 'roof', 'bin', 'wall', 'car', 'foot', 'wall', 'roof']
     for (let i = 0; i < want; i++) {
       const [a, b] = [6 + ((long - 16) * i) / want, 6 + ((long - 16) * (i + 0.85)) / want]
-      const here = found.filter((f) => f.s >= a && f.s <= b && !out.some((o) => far(o.at, f.at) < 7))
+      const here = found.filter((f) => f.s >= a && f.s <= b && !out.some((o) => far(o.at, f.at) < 5))
       const last = out[out.length - 1]?.kind
       const score = (f: (typeof found)[number]) => (f.kind === order[i % 8] ? 1 : 0) + (f.kind === last ? -0.5 : 0) + ({ wall: 0.4, foot: -0.3, roof: 0.7, bin: 0.6, car: 0.5 }[f.kind]) + f.rank * 0.3 - Math.max(0, off(f.at) - 2.6) * 0.25
       here.sort((p, q) => score(q) - score(p))
       if (here[0]) out.push(here[0])
     }
     // a stretch with no place for one gives its cat to the others
-    for (const f of [...found].sort((p, q) => q.rank - p.rank)) if (out.length < want && !out.some((o) => far(o.at, f.at) < 14)) out.push(f)
+    for (const f of [...found].sort((p, q) => q.rank - p.rank)) if (out.length < want && !out.some((o) => far(o.at, f.at) < 8)) out.push(f)
+    // where one is fed there are always more: two or three round the same bins
+    for (const f of out.filter((o) => o.kind === 'bin' || o.kind === 'car').slice(0, 5)) {
+      const near = found.filter((g) => g.kind !== 'roof' && far(g.at, f.at) < 4.2 && out.every((o) => far(o.at, g.at) > 0.7)).sort((a, b) => b.rank - a.rank)
+      for (const g of near.slice(0, 2)) if (out.length < most * 1.6 && out.every((o) => far(o.at, g.at) > 0.7)) out.push(g)
+    }
     return out.sort((p, q) => p.s - q.s)
   }
   private floorOk(p: P2) {
@@ -412,7 +418,7 @@ class Shared {
     this.shade = shadeOf()
     const c = document.createElement('canvas')
     c.width = c.height = 64
-    const g = c.getContext('2d')!
+    const g = c.getContext('2d', FLAT)!
     const r = g.createRadialGradient(32, 32, 3, 32, 32, 31)
     r.addColorStop(0, 'rgba(20,18,24,0.62)')
     r.addColorStop(0.55, 'rgba(20,18,24,0.3)')

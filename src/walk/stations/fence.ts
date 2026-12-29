@@ -4,8 +4,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { C, Kit, inMetres, type Key } from '../kit'
 import type { Matter } from '../matter'
-import { BACKS, bindings, on, spot } from './bindings'
+import { BACKS, FACES, bindings, faceOf as shown, on, spot } from './bindings'
+import { OURS, front as jacket, leaf as printed } from './library'
 import { row, wear, type Worn } from './wear'
+import { FLAT } from '../flat'
 
 type V3 = [number, number, number]
 /** chance that is the same every time */
@@ -790,7 +792,7 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     marked.push(...row('edge', [sx0 - 0.08, 1.861, SZ + SD / 2 + 0.104], sx1 - sx0 + 0.16, 0.05, { step: 0.45 }), ...row('rain', [sx0 - 0.02, 0.55, FZ + 0.014], sx1 - sx0, 0.24, { k: 0.9 }))
 
     // ---- the books: boards, a round back with its bands, a block of paper between them
-    type Book = { from: number; count: number; still: Float32Array; x: number; y: number; t: number; h: number; d: number; colour: string; band: string; tip: number; want: number }
+    type Book = { from: number; count: number; still: Float32Array; x: number; y: number; t: number; h: number; d: number; n: number; /** it stands with its face to the street */ face: boolean; tip: number; want: number }
     const bookSkin = new THREE.MeshStandardMaterial({ map: bindings(), vertexColors: true, roughness: 0.78 })
     const front = SZ + SD / 2 - 0.018
     const books: Book[] = []
@@ -819,13 +821,14 @@ export const FENCE: Record<number, (k: Kit) => void> = {
       /** how many more lean on the one before them, and how much */
       let [run, lean] = [0, 0]
       while (true) {
-        const n = Math.floor(luck(id * 11 + 5) * BACKS.length)
-        const { kind, colour, band } = BACKS[n]
+        // every one of them once before any comes again
+        const n = (id * 37 + 5) % BACKS.length
+        const { kind } = BACKS[n]
         const q = luck(id * 3 + 1)
-        const t = kind === 'thin' ? 0.007 + q * 0.007 : kind === 'soft' ? 0.012 + q * 0.024 : 0.022 + q * 0.036
+        const t = kind === 'thin' ? 0.009 + q * 0.007 : kind === 'soft' ? 0.014 + q * 0.026 : 0.022 + q * 0.03
         // tall ones for pictures, small ones for the pocket
         const v = luck(id * 5 + 2)
-        const [h, d] = kind === 'thin' ? [0.24 + v * 0.065, 0.17 + v * 0.03] : kind === 'soft' ? [0.172 + v * 0.055, 0.112 + v * 0.03] : [0.2 + v * 0.082, 0.14 + v * 0.045]
+        const [h, d] = kind === 'thin' ? [0.21 + v * 0.085, 0.2 + luck(id * 7) * 0.015] : kind === 'soft' ? [0.165 + v * 0.08, 0.112 + v * 0.04] : [0.2 + v * 0.082, 0.14 + v * 0.045]
         const first = !run && luck(id * 17) > 0.84
         if (first) (run = 2 + Math.floor(luck(id * 23) * 4)), (lean = 0.1 + luck(id * 29) * 0.2)
         const a = run ? (run--, lean) : (luck(id * 31) - 0.5) * 0.012
@@ -838,18 +841,34 @@ export const FENCE: Record<number, (k: Kit) => void> = {
         one.rotateY((luck(id * 43) - 0.5) * 0.05).translate(t / 2, 0, 0).rotateZ(a).translate(bx - t / 2, y + Math.max(0, Math.sin(a) * 0), front - deep)
         volumes.push(one)
         const p = one.getAttribute('position')
-        books.push({ from: corners, count: p.count, still: Float32Array.from(p.array), x: bx, y, t, h, d, colour, band, tip: 0, want: 0 })
+        books.push({ from: corners, count: p.count, still: Float32Array.from(p.array), x: bx, y, t, h, d, n, face: false, tip: 0, want: 0 })
         corners += p.count
         x += room + t / Math.cos(a) + 0.0008 + (luck(id * 47) > 0.93 ? 0.03 : 0)
         id++
       }
     }
     stand(-2.3, half - 0.25, rows[0])
-    stand(half + 0.03, half + 0.72, rows[0])
+    stand(half + 0.03, half + 0.66, rows[0])
     stand(sx0 + 0.02, half - 0.42, rows[1])
-    stand(half + 0.03, sx1 - 0.3, rows[1])
-    stand(sx0 + 0.36, half - 0.03, rows[2])
-    stand(half + 0.42, sx1 - 0.03, rows[2])
+    stand(half + 0.03, sx1 - 0.52, rows[1])
+    stand(sx0 + 0.36, half - 0.26, rows[2])
+    stand(half + 0.47, sx1 - 0.03, rows[2])
+    // the best ones stand with their face to the street, leaning back a little
+    ;([[half + 0.79, rows[0]], [half + 1.0, rows[0]], [sx1 - 0.4, rows[1]], [half - 0.14, rows[2]], [half + 0.33, rows[2]]] as const).slice(0, FACES).forEach(([x, y], i) => {
+      const [t, d] = [0.012, 0.18 - (i % 3) * 0.014]
+      const h = d * 1.42
+      const cloth = '#' + new THREE.Color(BACKS[shown(i)].colour).getHexString()
+      const g = mergeGeometries([
+        on(dye(new THREE.PlaneGeometry(d, h).translate(0, h / 2, 0.0004), '#ffffff'), spot.face(i)),
+        on(dye(new THREE.BoxGeometry(d, h, 0.0024).translate(0, h / 2, -0.0012), cloth), spot.board),
+        on(dye(new THREE.BoxGeometry(d - 0.006, h - 0.006, t - 0.005).translate(-0.003, h / 2, -t / 2), '#ffffff'), spot.paper),
+        on(dye(new THREE.BoxGeometry(d, h, 0.0024).translate(0, h / 2, -t + 0.0012), cloth), spot.board),
+      ]).rotateX(-0.16).rotateY((luck(i * 7) - 0.5) * 0.16).translate(x, y, front - 0.03)
+      volumes.push(g)
+      const p = g.getAttribute('position')
+      books.push({ from: corners, count: p.count, still: Float32Array.from(p.array), x, y, t, h, d, n: shown(i), face: true, tip: 0, want: 0 })
+      corners += p.count
+    })
     const line = k.solid(drawn(mergeGeometries(volumes)), '#ffffff', [0, 0, 0], { of: 'enamel', own: true })
     line.material = bookSkin
     const rowAt = line.geometry.getAttribute('position')
@@ -865,7 +884,7 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     }
     const bookAt = (p: THREE.Vector3) => {
       let best = -1
-      books.forEach((b, i) => p.y > b.y - 0.04 && p.y < b.y + 0.34 && Math.abs(b.x - p.x) < 0.07 && (best < 0 || Math.abs(b.x - p.x) < Math.abs(books[best].x - p.x)) && (best = i))
+      books.forEach((b, i) => p.y > b.y - 0.04 && p.y < b.y + 0.34 && Math.abs(b.x - p.x) < (b.face ? b.d / 2 : 0.07) && (best < 0 || Math.abs(b.x - p.x) < Math.abs(books[best].x - p.x)) && (best = i))
       return best
     }
     // some lie, and between them what a street puts on a shelf
@@ -887,8 +906,8 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     heap.material = bookSkin
     k.prop('potted_plant_04', sx0 + 0.18, rows[2], SZ, { size: 0.95, turn: 0.6 })
     k.prop('rubber_duck_toy', sx1 - 0.16, seat, SZ + 0.01, { size: 0.42, turn: 0.5 })
-    k.prop('food_apple_01', half + 0.98, rows[0], SZ, { size: 1, turn: 1 })
-    k.prop('lambis_shell', half + 0.22, rows[2], SZ, { size: 1.6, turn: 0.6 })
+    k.prop('food_apple_01', sx1 - 0.13, rows[0], SZ, { size: 1, turn: 1 })
+    k.prop('lambis_shell', half + 0.14, rows[2], SZ, { size: 1.6, turn: 0.6 })
 
     wear(k, marked)
 
@@ -900,7 +919,14 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     const lay = new Kit()
     const cover = lay.solid(new THREE.BoxGeometry(), C.red, [0, 0, 0], { of: 'enamel', own: true }).material as THREE.MeshPhysicalMaterial
     Object.assign(cover, { roughness: 0.78, clearcoat: 0 })
-    const trim = cover.clone()
+    const blank = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 4, height: 4 }))
+    // the front has its name and its picture
+    const jacketC = document.createElement('canvas')
+    ;[jacketC.width, jacketC.height] = [512, 706]
+    const jacketT = new THREE.CanvasTexture(jacketC)
+    jacketT.colorSpace = THREE.SRGBColorSpace
+    jacketT.anisotropy = 8
+    const outside = new THREE.MeshStandardMaterial({ map: jacketT, roughness: 0.7 })
     const white = new THREE.MeshStandardMaterial({ color: '#EFE8D6', roughness: 0.95 })
     const part = (g: THREE.BufferGeometry, m: THREE.Material, on: THREE.Object3D) => {
       const o = new THREE.Mesh(g, m)
@@ -910,42 +936,42 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     // boards are 3 mm, a little larger than the paper; they lie behind the pages
     for (const [on, s] of [[L, -1], [R, 1]] as const) {
       part(new RoundedBoxGeometry(pw + 0.006, ph + 0.008, 0.003, 1, 0.0012).translate(s * (pw / 2 + 0.003), 0, -0.0015), cover, on)
-      part(new THREE.PlaneGeometry(pw * 0.62, 0.02).rotateY(Math.PI).translate(s * pw * 0.52, ph * 0.3, -0.0034), trim, on)
-      part(new THREE.PlaneGeometry(pw * 0.36, pw * 0.36).rotateY(Math.PI).rotateZ(Math.PI / 4).translate(s * pw * 0.52, -0.02, -0.0034), trim, on)
+      if (s > 0) part(new THREE.PlaneGeometry(pw + 0.004, ph + 0.006).rotateY(Math.PI).translate(pw / 2 + 0.003, 0, -0.0034), outside, on)
     }
     const stacks = [L, R].map((on, i) => part(new THREE.BoxGeometry(pw, ph, 1).translate((i ? 1 : -1) * (pw / 2), 0, 0.5), white, on))
     const spine = new THREE.Group()
     part(new THREE.CylinderGeometry(thick / 2 + 0.003, thick / 2 + 0.003, ph + 0.008, 14, 1, true, 0, Math.PI).scale(0.45, 1, 1), cover, spine)
-    for (const u of [-0.34, 0.34]) part(new THREE.CylinderGeometry(thick / 2 + 0.0037, thick / 2 + 0.0037, 0.009, 14, 1, true, 0, Math.PI).scale(0.46, 1, 1).translate(0, ph * u, 0), trim, spine)
-    ;[cover, trim].forEach((m) => (m.side = THREE.DoubleSide))
-    // the pictures of the book are the drawings of the city that answers
+    cover.side = THREE.DoubleSide
+    // every book has its own pages. One of them holds the drawings of the city that answers
     const art = new Map<number, THREE.CanvasTexture>()
     const DRAWN = ['1', '2', '4', '5', '7', '8', '9', '10', '11', '12', 'a7-iso', 'a8-iso', 'a9g-iso', 'a14b-iso', '3', '6']
     const page = (i: number) => {
-      const n = ((i % DRAWN.length) + DRAWN.length) % DRAWN.length
-      let t = art.get(n)
+      let t = art.get(i)
       if (t) return t
+      const b = books[out]
+      const { subject } = BACKS[b.n]
       const c = document.createElement('canvas')
-      ;[c.width, c.height] = [512, 706]
-      const g = c.getContext('2d')!
-      g.fillStyle = '#FBF6E8'
-      g.fillRect(0, 0, 512, 706)
+      // as wide and as high as this book is, so nothing on it is stretched
+      ;[c.width, c.height] = [Math.round(720 * Math.min(1, b.d / b.h)), 720]
+      const g = c.getContext('2d', FLAT)!
+      printed(g, c.width, c.height, subject, i)
       t = new THREE.CanvasTexture(c)
       t.colorSpace = THREE.SRGBColorSpace
       t.anisotropy = 8
-      art.set(n, t)
-      const img = new Image()
-      img.onload = () => {
-        const f = Math.min(430 / img.width, 520 / img.height)
-        g.fillStyle = ['#F9ECC0', '#F4D3D3', '#DDEBDD', '#E7E1D7'][n % 4]
-        g.fillRect(26, 26, 460, 654)
-        g.drawImage(img, 256 - (img.width * f) / 2, 353 - (img.height * f) / 2, img.width * f, img.height * f)
-        t!.needsUpdate = true
+      art.set(i, t)
+      if (subject === OURS) {
+        const img = new Image()
+        img.onload = () => {
+          const f = Math.min((c.width * 0.86) / img.width, (c.height * 0.8) / img.height)
+          g.drawImage(img, (c.width - img.width * f) / 2, (c.height - img.height * f) / 2, img.width * f, img.height * f)
+          t!.needsUpdate = true
+        }
+        img.src = `${import.meta.env.BASE_URL}catalog/${DRAWN[i % DRAWN.length]}.svg`
       }
-      img.src = `${import.meta.env.BASE_URL}catalog/${DRAWN[n]}.svg`
       return t
     }
-    const sheet = () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92, emissive: '#ffffff', emissiveIntensity: 0.1 })
+    // paper lets some of the day through: its colours do not go grey in the shade
+    const sheet = () => new THREE.MeshStandardMaterial({ color: '#ffffff', map: blank, roughness: 0.92, emissive: '#ffffff', emissiveMap: blank, emissiveIntensity: 0.18 })
     const [mL, mR, mF, mB] = [sheet(), sheet(), sheet(), sheet()]
     mB.side = THREE.BackSide
     // paper does not lie flat: it rises from the fold and comes down to the edge
@@ -984,13 +1010,12 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     const turn = { dir: 0, at: 0, to: 0, v: 0, held: false }
     const dress = () => {
       const d = turn.dir
-      const b = out * 3
-      const [lp, rp] = [(s: number) => page(b + s * 2 + 1), (s: number) => page(b + s * 2)]
+      const [lp, rp] = [(s: number) => page(s * 2 + 1), (s: number) => page(s * 2)]
       // forward, the left page goes over to the right
       const s = d < 0 ? spread - 1 : spread
       if (!d) (mL.map = lp(s)), (mR.map = rp(s))
       else (mL.map = lp(s + 1)), (mR.map = rp(s)), (mF.map = rp(s + 1)), (mB.map = lp(s))
-      for (const m of [mL, mR, mF, mB]) m.needsUpdate = true
+      for (const m of [mL, mR, mF, mB]) m.emissiveMap = m.map
     }
     const [pos, nor] = [leafA.getAttribute('position'), leafA.getAttribute('normal')]
     const curl = (a: number, lift: number) => {
@@ -1010,7 +1035,8 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     }
     const [atShelf, atOut, atHand, qShelf, qHand, eyeQ, eyeP, look, shift] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
     const size = new THREE.Vector3()
-    const one = new THREE.Vector3(1, 1, 1)
+    const inHand = new THREE.Vector3(1, 1, 1)
+    const faced = new THREE.Quaternion()
     const pull = (i: number) => {
       if (out >= 0) {
         if (i !== out) (next = i), (want = 0)
@@ -1023,8 +1049,21 @@ export const FENCE: Record<number, (k: Kit) => void> = {
       spread = 1
       turn.dir = 0
       const b = books[i]
-      cover.color.set(b.colour)
-      trim.color.set(b.band)
+      const { subject, name, colour, band } = BACKS[b.n]
+      cover.color.set(colour)
+      // the pages of the last one go, those of this one are drawn as they are turned
+      for (const t of art.values()) t.dispose()
+      art.clear()
+      const g = jacketC.getContext('2d', FLAT)!
+      g.save()
+      g.scale(1, 706 / ((512 * b.h) / b.d))
+      jacket(g, 512, (512 * b.h) / b.d, subject, name, colour, band, b.n)
+      g.restore()
+      jacketT.needsUpdate = true
+      // in the hands it keeps its own measure: a small one stays small, a wide one wide
+      const [sx, sy] = [b.d / pw, b.h / ph]
+      const near = Math.min(1.35, 1.12 / Math.max(sx, sy))
+      inHand.set(sx * near, sy * near, Math.min(1.25, Math.max(0.4, b.t / (thick + 0.006))))
       dress()
       k.sound(i % 8)
     }
@@ -1064,17 +1103,18 @@ export const FENCE: Record<number, (k: Kit) => void> = {
       }
       const [slide, fly, open] = [soft(way), soft(way - 1), soft(way - 2)]
       size.set(b.d / pw, b.h / (ph + 0.008), b.t / (thick + 0.006))
-      atShelf.set(b.x, b.y + b.h / 2, front - luck(out * 19) * 0.022)
+      atShelf.set(b.x + (b.face ? b.d / 2 : 0), b.y + b.h / 2, front - luck(out * 19) * 0.022)
       atOut.copy(atShelf)
       atOut.z += slide * 0.21
       if (l.cam) {
         // where hands hold a book: before the eyes, clear of the words beside the picture
         const tan = Math.tan((l.cam.fov * Math.PI) / 360)
         const seen = l.tall ? 1 : Math.max(0.55, 1 - (l.wide > 1000 ? 420 / l.wide : 0))
-        const far = Math.max(0.42, (pw * 2.25) / (2 * tan * l.cam.aspect * seen), (ph * 1.32) / (2 * tan * (l.tall ? 0.5 : 1)))
+        const far = Math.max(0.42, (pw * 2.9) / (2 * tan * l.cam.aspect * seen), (ph * 1.32) / (2 * tan * (l.tall ? 0.5 : 1)))
         l.cam.getWorldQuaternion(eyeQ)
         l.cam.getWorldPosition(eyeP)
-        shift.set((-(1 - seen) * tan * l.cam.aspect * far) + (1 - open) * (pw / 2), l.tall ? tan * far * 0.3 : -0.012, -far).applyQuaternion(eyeQ).add(eyeP)
+        // the picture itself already stands aside for the card
+        shift.set((1 - open) * (pw / 2) * inHand.x, l.tall ? tan * far * 0.3 : -0.012, -far).applyQuaternion(eyeQ).add(eyeP)
         atHand.copy(k.group.worldToLocal(shift))
         k.group.getWorldQuaternion(qHand).invert()
         qHand.multiply(eyeQ)
@@ -1083,8 +1123,8 @@ export const FENCE: Record<number, (k: Kit) => void> = {
       }
       book.position.lerpVectors(atOut, atHand, fly)
       book.position.y += Math.sin(fly * Math.PI) * 0.05
-      book.quaternion.slerpQuaternions(qShelf, qHand, fly)
-      book.scale.lerpVectors(size, one, fly)
+      book.quaternion.slerpQuaternions(b.face ? faced : qShelf, qHand, fly)
+      book.scale.lerpVectors(size, inHand, fly)
       // the pages are shared between the two sides, as many as have been read
       const read = clamp((spread + (turn.dir ? (turn.dir > 0 ? 1 - turn.at : -turn.at) : 0)) / SPREADS, 0.06, 0.94)
       const [tl, tr] = [thick * (1 - read * open), thick * (0.02 + (read - 0.02) * open)]
@@ -1159,13 +1199,15 @@ export const FENCE: Record<number, (k: Kit) => void> = {
       if (out >= 0) {
         book.updateMatrix()
         local.copy(p).applyMatrix4(shiftM.copy(book.matrix).invert())
-        const onIt = Math.abs(local.x) < pw + 0.03 && Math.abs(local.y) < ph / 2 + 0.03 && local.z > -0.06
+        const onIt = Math.abs(local.x) < pw + 0.02 && Math.abs(local.y) < ph / 2 + 0.03 && local.z > -0.06
         // the tap that took it is not the tap that puts it back
         if (!onIt && way > 0.8) want = 0
         return
       }
       if (!eyes.tap(p) && near >= 0 && p.z < SZ + SD / 2 + 0.04) pull(near)
     })
+    // a tap beside the book, wherever it is, puts it back
+    k.onAway.push(() => out >= 0 && way > 0.8 && want > 0 && ((want = 0), true))
     k.hot.push([-1.9, 1.24, front + 0.03], [wins[0].x, 1.05, FZ + 0.12])
 
     // the book a child reads on the bench
@@ -1243,7 +1285,7 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     print.colorSpace = THREE.SRGBColorSpace
     print.anisotropy = 8
     const draw = () => {
-      const g = art.getContext('2d')!
+      const g = art.getContext('2d', FLAT)!
       const line = (w: number, ...p: number[]) => {
         g.lineWidth = w
         g.beginPath()
@@ -1490,7 +1532,7 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     const glow = document.createElement('canvas')
     glow.width = glow.height = 128
     {
-      const g = glow.getContext('2d')!
+      const g = glow.getContext('2d', FLAT)!
       const r = g.createRadialGradient(64, 64, 4, 64, 64, 64)
       ;[[0, 1], [0.25, 0.62], [0.55, 0.2], [1, 0]].forEach(([s, a]) => r.addColorStop(s, `rgba(255,255,255,${a})`))
       g.fillStyle = r

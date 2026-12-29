@@ -1,7 +1,7 @@
 // The city as a sheet that can be folded: the street ahead rises like a page, and a touch runs through it as a wave.
 // Only what is seen is moved. The plan underneath, and the shadows drawn on it, stay flat.
 import * as THREE from 'three'
-import { C } from './kit'
+import { C } from './colours'
 
 export const bend = {
   /** where the fold is measured from, x and z, and the way it goes */
@@ -53,22 +53,25 @@ const done = new WeakSet<THREE.Material>()
 export function teach(root: THREE.Object3D) {
   root.traverse((o) => {
     const own = (o as THREE.Mesh).material
-    for (const m of own ? [own].flat() : []) {
-      if (done.has(m)) continue
-      if ((m as THREE.ShaderMaterial).isShaderMaterial) {
-        // one that folds by itself is only told how low the ground is
-        if ((m as THREE.ShaderMaterial).uniforms.foldB === bend.foldB) Object.assign((m as THREE.ShaderMaterial).uniforms, { low: bend.low, lowOf: bend.lowOf })
-        continue
-      }
-      done.add(m)
-      // a sheet of the ground knows its own depth, and light has none; all else goes down with what it stands on, as one piece
-      const own1 = m.userData.low as number | undefined
-      const sinks = own1 !== undefined ? `${own1.toFixed(1)} * lowOf.y` : m.userData.sinks ? 'under(mvPosition.xz)' : m.blending === THREE.AdditiveBlending ? '0.0' : 'under(stood)'
-      const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()]
-      m.onBeforeCompile = (s, three) => {
-        before.call(m, s, three)
-        Object.assign(s.uniforms, { foldA: bend.foldA, foldB: bend.foldB, ring: bend.ring, night: bend.night, low: bend.low, lowOf: bend.lowOf })
-        s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${FOLDED}`).replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed, 1.0);
+    for (const m of own ? [own].flat() : []) learn(m)
+  })
+}
+export function learn(m: THREE.Material) {
+  if (done.has(m)) return
+  if ((m as THREE.ShaderMaterial).isShaderMaterial) {
+    // one that folds by itself is only told how low the ground is
+    if ((m as THREE.ShaderMaterial).uniforms.foldB === bend.foldB) Object.assign((m as THREE.ShaderMaterial).uniforms, { low: bend.low, lowOf: bend.lowOf })
+    return
+  }
+  done.add(m)
+  // a sheet of the ground knows its own depth, and light has none; all else goes down with what it stands on, as one piece
+  const own1 = m.userData.low as number | undefined
+  const sinks = own1 !== undefined ? 'ownLow * lowOf.y' : m.userData.sinks ? 'under(mvPosition.xz)' : m.blending === THREE.AdditiveBlending ? '0.0' : 'under(stood)'
+  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()]
+  m.onBeforeCompile = (s, three) => {
+    before.call(m, s, three)
+    Object.assign(s.uniforms, { ownLow: { value: own1 ?? 0 }, foldA: bend.foldA, foldB: bend.foldB, ring: bend.ring, night: bend.night, low: bend.low, lowOf: bend.lowOf })
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float ownLow;\n${FOLDED}`).replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
   mvPosition = instanceMatrix * mvPosition;
 #endif
@@ -82,16 +85,14 @@ mvPosition.y -= ${sinks};
 mvPosition.xyz = bent(mvPosition.xyz);
 mvPosition = viewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;`)
-        // whatever is painted in the colour of light is a light when it gets dark
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    // whatever is painted in the colour of light is a light when it gets dark
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
   if (distance(vColor.rgb, vec3(${glow.toArray().map((v) => v.toFixed(4)).join(', ')})) < 0.02) totalEmissiveRadiance += vec3(2.6, 1.9, 0.95) * night;
 #endif`)
-      }
-      m.customProgramCacheKey = () => `fold ${sinks} ${key}`
-      m.needsUpdate = true
-    }
-  })
+  }
+  m.customProgramCacheKey = () => `fold ${sinks} ${key}`
+  m.needsUpdate = true
 }
 /** the same fold for a point that is reckoned here */
 export function foldedAt(p: THREE.Vector3) {

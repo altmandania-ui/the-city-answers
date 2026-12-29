@@ -26,7 +26,10 @@ export class Film {
   /** how much of the sun hangs in the air */
   air = 1
   /** what a slower machine leaves out */
-  plainer = false
+  power = 0
+  /** a first picture was made */
+  shown = false
+  private dull = false
   private three: THREE.WebGLRenderer
   private shot: THREE.WebGLRenderTarget
   private nook: THREE.WebGLRenderTarget
@@ -50,11 +53,11 @@ export class Film {
   private rays: THREE.ShaderMaterial
   private last: THREE.ShaderMaterial
 
-  constructor(three: THREE.WebGLRenderer, small: boolean) {
+  constructor(three: THREE.WebGLRenderer, edges: number) {
     this.three = three
     const depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type)
     depthTexture.format = THREE.DepthStencilFormat
-    this.shot = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 2 : 4, stencilBuffer: true, depthTexture })
+    this.shot = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: edges, stencilBuffer: true, depthTexture })
     this.deep = { value: depthTexture }
     const soft = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
     this.nook = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
@@ -171,23 +174,19 @@ void main() {
     this.three.setRenderTarget(to)
     this.quad.render(this.three)
   }
-  /** what the first picture would stop for: the pictures and the programs are handed to the machine beforehand */
-  async warm(scene: THREE.Scene, camera: THREE.Camera) {
-    const seen = new Set<THREE.Texture>()
-    scene.traverse((o) => {
-      for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const v of Object.values(m)) if (v instanceof THREE.Texture && v.image && !v.isRenderTargetTexture) seen.add(v)
-    })
-    let rested = performance.now()
-    for (const t of seen) {
-      this.three.initTexture(t)
-      if (performance.now() - rested < 14) continue
-      await new Promise((f) => setTimeout(f))
-      rested = performance.now()
-    }
-    this.three.setRenderTarget(this.shot)
-    const done = this.three.compileAsync(scene, camera)
-    this.three.setRenderTarget(null)
-    await done
+  /** what the street is drawn on, and a tiny one of the same kind for trying things out */
+  get sheet() {
+    return this.shot
+  }
+  /** every pass over the finished picture, and what it is drawn on */
+  passes(): [THREE.Mesh, THREE.WebGLRenderTarget | null][] {
+    const flat = new THREE.PlaneGeometry(2, 2)
+    return ([[this.corners, this.nook], [this.smooth, this.nook2], [this.rays, this.beams], [this.bright, this.down[0]], [this.less, this.down[1]], [this.more, this.up[0]], [this.last, null]] as [THREE.ShaderMaterial, THREE.WebGLRenderTarget | null][]).map(([m, to]) => [new THREE.Mesh(flat, m), to])
+  }
+  seed() {
+    const t = this.shot.clone()
+    t.setSize(8, 8)
+    return t
   }
   take(scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number) {
     const { three } = this
@@ -198,8 +197,10 @@ void main() {
     this.zoom.value = camera.projectionMatrix.elements[5] / 2
     this.far.value = focus
     const u = this.last.uniforms
-    u.corner.value = this.plainer ? 0 : 1
-    if (!this.plainer) {
+    const { power } = this
+    this.shown = true
+    u.corner.value = power > 1 ? 0 : 1
+    if (power < 2) {
       this.draw(this.corners, this.nook)
       this.smooth.uniforms.from.value = this.nook.texture
       this.draw(this.smooth, this.nook2)
@@ -209,18 +210,22 @@ void main() {
     const ahead = -sun.z
     const at = camera.position.clone().addScaledVector(SUN, 500).project(camera)
     this.star.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, ahead > 0.05 ? Math.min(1, (ahead - 0.05) * 3) * (1 - air.night) * (0.17 - 0.1 * Math.min(1, SUN.y * 1.4)) * this.air : 0)
-    this.draw(this.rays, this.beams)
+    if (power > 1) this.star.value.z = 0
+    if (power < 2 || !this.dull) this.draw(this.rays, this.beams)
+    this.dull = power > 1
     this.bright.uniforms.over.value = 2.3 - 1.45 * air.night
     // the eye opens in the dark, but not all the way
     u.open.value = 0.92 + 0.02 * air.night
     u.much.value = 0.35 + 0.4 * air.night
-    this.draw(this.bright, this.down[0])
-    for (let i = 1; i < LEVELS; i++) {
+    // the weakest machine has no halo round what is bright
+    if (power < 3) this.draw(this.bright, this.down[0])
+    else u.much.value = 0
+    for (let i = 1; i < LEVELS && power < 3; i++) {
       this.less.uniforms.from.value = this.down[i - 1].texture
       this.less.uniforms.px.value.set(1 / this.down[i - 1].width, 1 / this.down[i - 1].height)
       this.draw(this.less, this.down[i])
     }
-    for (let i = LEVELS - 2; i >= 0; i--) {
+    for (let i = LEVELS - 2; i >= 0 && power < 3; i--) {
       const from = i === LEVELS - 2 ? this.down[LEVELS - 1] : this.up[i + 1]
       this.more.uniforms.from.value = from.texture
       this.more.uniforms.own.value = this.down[i].texture

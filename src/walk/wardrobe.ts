@@ -1,6 +1,7 @@
 // Nobody is dressed like the other. The bodies are few; what changes is the shirt, the trousers, the hair, the build and
 // sometimes a hat. Every body has one picture, laid out in panels: the shirt, the trousers, the head.
 import * as THREE from 'three'
+import { learn } from './fold'
 import { roll } from './stagehand'
 
 type Box = [x0: number, x1: number, y0: number, y1: number]
@@ -45,6 +46,9 @@ export function dressOf(n: number, child: boolean): Dress {
   }
 }
 
+/** a vest that shines and a yellow helmet */
+export const workwear = (n: number): Dress => ({ top: n % 3 ? '#D3E02A' : '#F2742A', low: LOWS[(n * 3 + 1) % LOWS.length], hair: HAIR[n % 3], hat: n % 4 ? '#F0C024' : '#F1F0EA', tone: TONES[n % TONES.length], wide: 1 + roll(n) * 0.08 })
+
 /** looks once at the picture of a body: its face, its shirt and its trousers */
 export function study(image: CanvasImageSource, coat: string): Known {
   const cut = CUT[bodyOfCoat(coat)]
@@ -69,8 +73,7 @@ const bodyOfCoat = (coat: string) => coat.replace(/-2$/, '')
 export function worn(coat: THREE.MeshStandardMaterial, name: string, of: Dress, known: Known, n: number) {
   const cut = CUT[bodyOfCoat(name)]
   const m = coat.clone()
-  const f = (v: number) => v.toFixed(4)
-  const inside = ([x0, x1, y0, y1]: Box) => `(step(${f(x0)}, q.x) * step(q.x, ${f(x1)}) * step(${f(y0)}, q.y) * step(q.y, ${f(y1)}))`
+  m.vertexColors = true
   const dark = known.skin.x < 0.16 // on dark skin the hair cannot be told by its darkness, and it stays
   const u = {
     top1: { value: new THREE.Color(of.top) }, low1: { value: new THREE.Color(of.low) },
@@ -78,34 +81,43 @@ export function worn(coat: THREE.MeshStandardMaterial, name: string, of: Dress, 
     tone1: { value: new THREE.Color(dark ? '#ffffff' : of.tone) },
     skin1: { value: known.skin.clone().divideScalar(known.skin.x + known.skin.y + known.skin.z || 1) }, were: { value: new THREE.Vector2(known.top, known.low) },
   }
-  const strands = cut.scarf ? 'smoothstep(1.02, 1.3, c.b / (c.g + 0.002)) * (1.0 - smoothstep(0.55, 0.6, h.y) * step(h.x, 0.4))'
-    : dark ? '0.0'
-    : cut.fair ? 'max(smoothstep(0.85, 1.1, length((h - vec2(0.5, 0.42)) / vec2(0.29, 0.25))) * smoothstep(0.52, 0.44, h.y), step(0.52, h.x) * step(0.66, h.y))'
-    : 'smoothstep(0.85, 1.1, length((h - vec2(0.5, 0.46)) / vec2(0.24, 0.2))) * smoothstep(0.16, 0.07, l)'
+  const box = (b?: Box) => (b ? new THREE.Vector4(...b) : new THREE.Vector4(9, 9, 9, 9))
+  Object.assign(u, {
+    lowBox: { value: box(cut.low) }, topBox: { value: [0, 1, 2].map((i) => box(cut.tops[i])) },
+    // squares side by side, how the hair is told (0 by its darkness, 1 fair, 2 a scarf, 3 not at all), an open neck
+    body: { value: new THREE.Vector3(cut.squares, cut.scarf ? 2 : dark ? 3 : cut.fair ? 1 : 0, cut.open ? 1 : 0) },
+  })
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 top1, low1, hair1, skin1, tone1;\nuniform vec2 were;').replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform vec3 top1, low1, hair1, skin1, tone1, body;
+uniform vec2 were;
+uniform vec4 lowBox, topBox[3];
+float within(vec4 b, vec2 q) { return step(b.x, q.x) * step(q.x, b.y) * step(b.z, q.y) * step(q.y, b.w); }`).replace('#include <map_fragment>', `#include <map_fragment>
 { vec3 c = diffuseColor.rgb;
   float l = dot(c, vec3(0.3, 0.59, 0.11));
-  vec2 a = vec2(vMapUv.x * ${f(cut.squares)}, vMapUv.y);
+  vec2 a = vec2(vMapUv.x * body.x, vMapUv.y);
   float skin = smoothstep(0.13, 0.06, distance(c / (c.r + c.g + c.b + 0.001), skin1));
   float top = 0.0, low = 0.0, hair = 0.0;
   if (a.x < 1.0) {
     vec2 q = vec2(0.5 - abs(a.x - 0.5), a.y);
-    low = ${inside(cut.low)};
-    top = min(1.0, ${cut.tops.map(inside).join(' + ')}) * (1.0 - low);
-    ${cut.open ? 'top *= 1.0 - skin * smoothstep(0.08, 0.2, l);' : ''}
+    low = within(lowBox, q);
+    top = min(1.0, within(topBox[0], q) + within(topBox[1], q) + within(topBox[2], q)) * (1.0 - low);
+    top *= 1.0 - body.z * skin * smoothstep(0.08, 0.2, l);
   } else if (a.x < 2.0) {
     vec2 h = vec2(a.x - 1.0, a.y);
-    hair = ${strands};
+    if (body.y < 0.5) hair = smoothstep(0.85, 1.1, length((h - vec2(0.5, 0.46)) / vec2(0.24, 0.2))) * smoothstep(0.16, 0.07, l);
+    else if (body.y < 1.5) hair = max(smoothstep(0.85, 1.1, length((h - vec2(0.5, 0.42)) / vec2(0.29, 0.25))) * smoothstep(0.52, 0.44, h.y), step(0.52, h.x) * step(0.66, h.y));
+    else if (body.y < 2.5) hair = smoothstep(1.02, 1.3, c.b / (c.g + 0.002)) * (1.0 - smoothstep(0.55, 0.6, h.y) * step(h.x, 0.4));
   } else hair = 1.0;
   c *= mix(vec3(1.0), tone1, skin * (1.0 - max(max(top, low), hair)));
   c = mix(c, top1 * clamp(0.3 + 0.7 * l / were.x, 0.3, 1.6), top);
   c = mix(c, low1 * clamp(0.3 + 0.7 * l / were.y, 0.3, 1.6), low);
-  c = mix(c, hair1 * clamp(l / ${cut.scarf ? '0.04' : cut.fair ? '0.3' : '0.03'}, 0.35, 2.0), hair);
+  c = mix(c, hair1 * clamp(l / (body.y > 0.5 && body.y < 1.5 ? 0.3 : body.y > 1.5 && body.y < 2.5 ? 0.04 : 0.03), 0.35, 2.0), hair);
   diffuseColor.rgb = c; }`)
   }
-  m.customProgramCacheKey = () => `worn ${bodyOfCoat(name)} ${dark}`
+  m.customProgramCacheKey = () => 'worn'
+  learn(m)
   return m
 }
 

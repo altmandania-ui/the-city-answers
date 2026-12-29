@@ -2,6 +2,7 @@
 // two; at their left the blue strip with the flag, IL and the name in Hebrew and in Arabic. The numbers are made up, not read off a car.
 import * as THREE from 'three'
 import { roll } from './stagehand'
+import { FLAT } from './flat'
 
 /** so many of them on one sheet, in two columns */
 export const PLATES = 32
@@ -18,7 +19,7 @@ export function numbers() {
   if (sheet) return sheet
   const c = document.createElement('canvas')
   ;[c.width, c.height] = [W * 2, 2048]
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   for (let i = 0; i < PLATES; i++) {
     g.save()
     g.translate((i % 2) * W, Math.floor(i / 2) * H)

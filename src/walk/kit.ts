@@ -2,11 +2,12 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { C } from './colours'
 import { matter, tileOf, type Matter } from './matter'
 import { Person, type Cast, type Pose } from './people'
 import { prop, type PropName } from './props'
 
-export const C = { ink: '#5B5752', dark: '#4A4541', white: '#FDFBF6', stone: '#E7E1D7', yellow: '#F7DB6E', red: '#E0858B', green: '#BFDCC6', leaf: '#9DBD9B', child: '#E0A33A', adult: '#BFB7AA', walk: '#C96A35', paper: '#FDFAEB', bronze: '#B98B52', steel: '#C9CCCB', wood: '#D9B98C', glow: '#FFE9A6' }
+export { C } from './colours'
 const paints = new Map<string, THREE.MeshLambertMaterial>()
 export function paint(colour: string, see = 1) {
   const key = colour + see
@@ -60,6 +61,8 @@ export class Kit {
   ticks: Tick[] = []
   /** what happens when a hand, a foot or a finger on the screen meets it: where, in its own metres */
   onTouch: ((at: THREE.Vector3) => void)[] = []
+  /** a finger went down beside it; true if something was let go by that */
+  onAway: (() => boolean)[] = []
   /** what happens when somebody just walks by: where along it */
   onPass: ((x: number, z: number) => void)[] = []
   /** where to touch it, shown until somebody does */

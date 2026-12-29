@@ -8,20 +8,22 @@ import type { P2, Plan, Street } from '../find/api'
 import type { Keep, Land } from './city'
 import { HOUSE, LANE, PAVED, ROAD, ZEBRA, even, far, nearestStreet, onLine, type Wall } from './ground'
 import type { Crossing, Lights } from './traffic'
-import { MODELS, thingSkin, type ModelName } from './models'
+import { LAMPS, MAST, MODELS, thingSkin, type ModelName } from './models'
+import { onBox, onCoat, plate, printed } from './prints'
 import { bare } from './school'
 import { plates } from './plates'
 import { shops, type Front } from './shops'
 import { facts, ironPole, litterfall, paperBin, papers, woodLamp, type Pole } from './signs'
 import { guess, plant, sortOf, type Palm, type Planted } from './trees'
 import { Setter, lettering, placed, roll, signs, man } from './stagehand'
+import { FLAT } from './flat'
 
-const MOTOS: ModelName[] = ['moto', 'moto-dark', 'moto-work', 'moto', 'moto-red', 'moto-dark']
+const MOTOS: ModelName[] = ['moto', 'moto-bis', 'moto-dark', 'moto-wolt', 'moto', 'moto-red', 'moto-bis', 'moto-dark', 'moto-work', 'moto-wolt']
 /** what the moving part of the street needs to know */
 export type Dressed = { /** the trees: where, and how wide */ crowns: { at: P2; r: number }[]; stops: P2[]; /** and how each looks at the road */ halts: { at: P2; turn: number }[]; cats: P2[]; lenses: { red: THREE.InstancedMesh; amber: THREE.InstancedMesh; green: THREE.InstancedMesh; of: { j: number; group: number }[] } | null; men: { red: THREE.InstancedMesh; green: THREE.InstancedMesh; of: Crossing[] } | null; solid: P2[]; /** the light of the lamps on the ground */ pools: THREE.InstancedMesh | null }
 
 
-export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, path: P2[], sights: P2[][], keep: Keep, small: boolean, law: Lights): Dressed {
+export function* dress(group: THREE.Group, plan: Plan, real: Street, land: Land, path: P2[], sights: P2[][], keep: Keep, small: boolean, law: Lights): Generator<void, Dressed> {
   const set = new Setter(group, path)
   const { to, streets, blocks, floor } = land
   const kept = (p: P2, room: number) => keep.some((k) => far(k.at, p) < k.r + room)
@@ -115,6 +117,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
   out.solid.push(...[...trees, ...palms].map((t) => t.at))
   out.crowns = trees
 
+  yield
   // ---- what stands on the pavement
   const lensAt: THREE.Matrix4[] = []
   const lensOf: { j: number; group: number }[] = []
@@ -209,6 +212,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
 
   land.motos.forEach((m, i) => add(MOTOS[Math.floor(roll(i * 3.3) * MOTOS.length)], placed(m.at[0], -0.1, m.at[1], m.turn)))
 
+  yield
   // ---- the electric company's wires, from each pole to its nearest neighbours
   // black and thick, with a dip in them, and from many a pole one more over to a house: they are in every picture of these streets
   const wires: THREE.BufferGeometry[] = []
@@ -246,6 +250,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
     group.add(o)
   }
 
+  yield
   // ---- traffic lights: the city has one point a junction; the poles stand at the corners, before the crossing road
   law.junctions.forEach(({ at: p }, j) => {
     if (!seen(p)) return
@@ -263,6 +268,11 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
         add('light', placed(at[0], 0, at[1], Math.atan2(-d[0], -d[1])))
         lensAt.push(placed(at[0], 0, at[1], Math.atan2(-d[0], -d[1])))
         lensOf.push({ j, group: law.group(j, me.o.dir) })
+        if (me.s.half > 3.9) {
+          const m = placed(at[0], 0, at[1], Math.atan2(-d[0], -d[1])).multiply(placed(0.42, 0, 0))
+          const foot: P2 = [m.elements[12], m.elements[14]]
+          if (!blocks.busy(foot) && !wet(foot) && onLine(foot, path).d > 0.6 && !trees.some((q) => far(q.at, [foot[0] + d[1] * 3.3, foot[1] - d[0] * 3.3]) < 2.4)) add('mast', m), lensAt.push(m.clone().multiply(placed(-3.3, MAST, 0))), lensOf.push({ j, group: law.group(j, me.o.dir) })
+        }
       }
     }
   })
@@ -284,6 +294,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
     }
   }
 
+  yield
   // ---- the shops, on the wall that looks at the street, each with the kind of place it is
   const taken = new Map<string, [number, number][]>()
   const fronts: Front[] = []
@@ -321,6 +332,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
   const free = (p: P2, room: number) => onLine(p, path).d > 0.65 + room && !kept(p, room) && !sights.some((l) => onLine(p, l).d < 0.8 + room) && !wet(p) && !blocks.busy(p) && !out.solid.some((q) => far(p, q) < room + 0.35)
   if (fronts.length) out.solid.push(...shops(group, fronts, path, small, many, free).solid)
 
+  yield
   // ---- the signs, and the numbers of the houses
   const told = plates(group, real, land, path, {
     small,
@@ -333,6 +345,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
   facts(told, real, plan, land, path, keep)
   told.finish()
 
+  yield
   // ---- and the small things that nobody counts
   const beside = (p: P2, turn: number, x: number, z: number): P2 => [p[0] + Math.cos(turn) * x + Math.sin(turn) * z, p[1] - Math.sin(turn) * x + Math.cos(turn) * z]
   const lay = (kind: ModelName, p: P2, turn: number, room: number) => {
@@ -409,9 +422,27 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
   papers(group, bare1, cupboards, path)
   if (known) litterfall(set, land, trees, path, known.kerbs.map((l) => even(l.line.map(to), 1)), small)
 
+  // the bins are never alone: bags beside every second, and a bowl for the cats where somebody thinks of them
+  for (const [i, m] of [...(put.get('bins') ?? [])].entries()) {
+    const side = roll(i + 0.31) > 0.5 ? 1 : -1
+    const by = (x: number, z: number) => m.clone().multiply(placed(x, 0, z, (roll(i + 0.6) - 0.5) * 0.9))
+    const open = (q: THREE.Matrix4) => free([q.elements[12], q.elements[14]], 0.15)
+    if (i % 2 === 0) { const q = [by(side * 1.05, 0), by(-side * 1.05, 0)].find(open); if (q) add('bags', q) }
+    const q = [by(-0.35, 0.75), by(0.4, 0.8)].find(open)
+    if (i % 3 !== 2 && q) add('bowls', q)
+  }
+  // the numbers of the scooters, and the names on those that bring food
+  const motos = [...put].filter(([k]) => k.startsWith('moto')).flatMap(([k, l]) => l.map((m) => ({ k, m })))
+  for (let n = 0; n < 8; n++) set.many(plate(n), printed(), motos.filter((_, i) => i % 8 === n).map((o) => o.m), { shadow: false })
+  set.many(mergeGeometries([...onBox('bis'), ...onCoat()]), printed(), put.get('moto-bis') ?? [], { shadow: false })
+  set.many(mergeGeometries(onBox('wolt')), printed(), put.get('moto-wolt') ?? [], { shadow: false })
+
   const panes = put.get('panes')
   put.delete('panes')
-  for (const [kind, list] of put) many(MODELS[kind](), list, undefined, kind)
+  for (const [kind, list] of put) {
+    yield
+    many(MODELS[kind](), list, undefined, kind)
+  }
   if (panes) set.many(MODELS.panes(), new THREE.MeshStandardMaterial({ color: '#DCE8E6', transparent: true, opacity: 0.24, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }), panes, { shadow: false })
 
   if (names.length) {
@@ -419,6 +450,7 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
     group.add(signs(lettering(all, { size: 40, wide: 384, high: 90, back: '#3B3F42', ink: '#F4F1E8' }), names.map((n) => ({ i: all.indexOf(n.text), at: n.at })), 0.62, 0.17))
   }
 
+  yield
   // ---- fences and walls, where OpenStreetMap has them
   const [stone, post]: THREE.Matrix4[][] = [[], []]
   for (const b of real.barriers) {
@@ -439,9 +471,9 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
   set.many(rails, new THREE.MeshLambertMaterial({ color: '#6B7672', side: THREE.DoubleSide }), post)
 
   if (lensAt.length) {
-    const ball = new THREE.CircleGeometry(0.1, 18)
+    const ball = new THREE.CircleGeometry(0.118, 22)
     const lens = (y: number) => {
-      const m = new THREE.InstancedMesh(ball.clone().translate(0, y, 0.2), new THREE.MeshBasicMaterial(), lensAt.length)
+      const m = new THREE.InstancedMesh(ball.clone().translate(0, y, 0.198), new THREE.MeshBasicMaterial(), lensAt.length)
       lensAt.forEach((at, i) => (m.setMatrixAt(i, at), m.setColorAt(i, new THREE.Color('#5f5a55'))))
       m.frustumCulled = false
       group.add(m)
@@ -451,19 +483,19 @@ export function dress(group: THREE.Group, plan: Plan, real: Street, land: Land, 
   }
   if (menAt.length) {
     const lamp = (walking: boolean, y: number) => {
-      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.29, 0.29).translate(0, y, 0.17), new THREE.MeshBasicMaterial({ map: man(walking), transparent: true }), menAt.length)
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.29, 0.29).translate(0, y, 0.199), new THREE.MeshBasicMaterial({ map: man(walking), transparent: true }), menAt.length)
       menAt.forEach((at, i) => (m.setMatrixAt(i, at), m.setColorAt(i, new THREE.Color('#5f5a55'))))
       m.frustumCulled = false
       group.add(m)
       return m
     }
-    out.men = { red: lamp(false, 2.74), green: lamp(true, 2.4), of: menOf }
+    out.men = { red: lamp(false, LAMPS[0]), green: lamp(true, LAMPS[1]), of: menOf }
   }
   // what the lamps throw on the pavement when it is dark
   if (shine.length) {
     const c = document.createElement('canvas')
     c.width = c.height = 128
-    const g = c.getContext('2d')!
+    const g = c.getContext('2d', FLAT)!
     const soft1 = g.createRadialGradient(64, 64, 0, 64, 64, 64)
     for (const [at, k] of [[0, 1], [0.25, 0.62], [0.6, 0.16], [1, 0]]) soft1.addColorStop(at, `rgb(${255 * k},${255 * k},${255 * k})`)
     g.fillStyle = soft1

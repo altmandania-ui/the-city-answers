@@ -8,15 +8,17 @@ import type { P2 } from '../find/api'
 import { railing, type Land } from './city'
 import { GARDEN, OTHER, ROAD, ZEBRA, far, onLine } from './ground'
 import { Sheet, across, normals, paint, scan, type Run, type Way } from './pavement'
+import { agave, cycad, gas, lantana, strelitzia, tongue, turf, yucca } from './plants'
 import { type Setter, depthOf, placed, rising, roll } from './stagehand'
 import { LEAF, type Leaf, leafSkin } from './trees'
+import { FLAT } from './flat'
 
 type V3 = [number, number, number]
 /** small painted leaves and petals on clear ground: blades of grass, and a flower with five petals */
 function sprite(kind: 'grass' | 'flower') {
   const c = document.createElement('canvas')
   c.width = c.height = 128
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   if (kind === 'grass') for (let i = 0; i < 26; i++) {
     const [x, lean, high] = [44 + roll(i) * 40, (roll(i + 0.4) - 0.5) * 96, 50 + roll(i + 0.7) * 72]
     const v = 150 + roll(i + 0.2) * 105
@@ -41,7 +43,7 @@ function sprite(kind: 'grass' | 'flower') {
 function thicket() {
   const c = document.createElement('canvas')
   c.width = c.height = 512
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.fillStyle = '#4a4d38'
   g.fillRect(0, 0, 512, 512)
   for (let i = 0; i < 3400; i++) {
@@ -185,16 +187,16 @@ const clipped = (cell: Leaf, cards: number, seed: number) => {
 /** A metre of what climbs over a wall and hangs down its face. The wall's coping is at y=0, the street at +z */
 const hanging = (cell: Leaf, seed: number) => {
   const b = new Plant(seed)
-  for (let i = 0; i < 6; i++) {
-    const x = b.rnd(-0.55, 0.55)
-    const down = b.rnd(0.12, 0.62)
+  for (let i = 0; i < 15; i++) {
+    const x = -0.56 + (i / 14) * 1.12 + b.rnd(-0.04, 0.04)
+    const down = b.rnd(0.1, 0.34) + (i % 4 ? 0 : b.rnd(0.1, 0.3))
     const line = new THREE.QuadraticBezierCurve3(at3(x, -0.02, -0.3), at3(x + b.rnd(-0.1, 0.1), 0.16, 0.08), at3(x + b.rnd(-0.16, 0.16), -down, 0.17))
     b.stem(line.getPoints(5), 0.006, 0.002)
-    const n = 4 + Math.round(down * 9)
+    const n = 6 + Math.round(down * 14)
     for (let j = 0; j < n; j++) {
       const q = line.getPoint((j + 0.6) / n)
       q.add(at3(b.rnd(-0.08, 0.08), b.rnd(-0.02, 0.05), b.rnd(-0.02, 0.03)))
-      b.spray(q, at3(b.rnd(-0.6, 0.6), q.z > 0.08 ? b.rnd(0, 0.7) : 1.4, 1), b.rnd(0.17, 0.27), cell, (0.72 + 0.28 * (q.y + 0.6)) * b.rnd(0.85, 1.1), at3(0, 0.6, 0.8))
+      b.spray(q, at3(b.rnd(-0.6, 0.6), q.z > 0.08 ? b.rnd(0, 0.7) : 1.4, 1), b.rnd(0.13, 0.2), cell, (0.72 + 0.28 * (q.y + 0.6)) * b.rnd(0.85, 1.1), at3(0, 0.6, 0.8))
     }
   }
   return b.done()
@@ -223,7 +225,7 @@ const canes = (seed: number) => {
 function bractSheet() {
   const c = document.createElement('canvas')
   c.width = c.height = 256
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   for (let i = 0; i < 46; i++) {
     const [a, r] = [roll(i + 0.6) * 6.283, Math.sqrt(roll(i + 0.23)) * 98]
     const [x, y, turn] = [128 + Math.cos(a) * r, 128 + Math.sin(a) * r, roll(i + 0.9) * 6.283]
@@ -243,14 +245,14 @@ function bractSheet() {
   return t
 }
 /** what a front garden is planted with. Along the walk they follow one another so that no two alike are neighbours */
-type Taste = 'hedge' | 'leggy' | 'creeper' | 'round' | 'bougainvillea' | 'pots' | 'wild'
-const ROW: Taste[] = ['leggy', 'hedge', 'wild', 'round', 'bougainvillea', 'hedge', 'creeper', 'leggy', 'pots', 'bougainvillea', 'wild', 'round', 'hedge', 'creeper', 'leggy', 'bougainvillea', 'round']
-const AWAY: Taste[] = ['hedge', 'leggy', 'round', 'bougainvillea', 'hedge', 'wild', 'leggy', 'pots', 'round', 'creeper', 'bougainvillea', 'hedge']
+type Taste = 'planted' | 'hedge' | 'leggy' | 'creeper' | 'round' | 'bougainvillea' | 'pots' | 'wild'
+const ROW: Taste[] = ['planted', 'hedge', 'wild', 'bougainvillea', 'planted', 'round', 'creeper', 'leggy', 'planted', 'pots', 'bougainvillea', 'hedge', 'planted', 'wild', 'creeper', 'bougainvillea', 'planted', 'round']
+const AWAY: Taste[] = ['hedge', 'planted', 'leggy', 'round', 'bougainvillea', 'planted', 'hedge', 'wild', 'leggy', 'pots', 'round', 'creeper', 'bougainvillea', 'hedge']
 const TINTS: Record<'dusty' | 'olive' | 'gold' | 'deep', V3> = { dusty: [1.32, 1.14, 1.75], olive: [1.4, 1.17, 1.5], gold: [1.62, 1.28, 1.45], deep: [1.08, 1, 1.35] }
 const tint = (k: keyof typeof TINTS, n: number) => new THREE.Color(...TINTS[k]).multiplyScalar(0.84 + roll(n) * 0.32)
 
-export type Plots = { runs: Run[]; ways: Way[]; /** tufts that the pavement already has, by its walls and trees */ grass: { at: P2; high: number; col: THREE.Color }[]; cement: THREE.Texture }
-export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cement }: Plots, path: P2[], small: boolean, set: Setter) {
+export type Plots = { runs: Run[]; ways: Way[]; /** tufts that the pavement already has, by its walls and trees */ grass: { at: P2; high: number; col: THREE.Color }[]; cement: THREE.Texture; /** what lies round each house: 1 dry grass, 2 earth, and the rest is paved */ yards: number[] }
+export function* gardens(group: THREE.Group, land: Land, { runs, ways, grass, cement, yards }: Plots, path: P2[], small: boolean, set: Setter) {
   const { blocks, floor } = land
   const offWalk = (p: P2) => onLine(p, path).d
   const wet = (p: P2) => floor.at(p) === ROAD || floor.at(p) === ZEBRA
@@ -264,7 +266,7 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
   const KINDS: Record<string, Shrub> = {
     leggy: { cell: 'ficus', stems: 11, wide: 0.42, bare: 0.3, many: 15, size: 0.215 },
     round: { cell: 'heart', stems: 16, wide: 0.5, bare: 0.12, many: 22, size: 0.125, fall: 0.25 },
-    fine: { cell: 'olive', stems: 13, wide: 0.4, bare: 0.2, many: 12, size: 0.25, fall: 0.1 },
+    fine: { cell: 'heart', stems: 13, wide: 0.4, bare: 0.2, many: 12, size: 0.2, fall: 0.1 },
     fern: { cell: 'fern', stems: 14, wide: 0.6, bare: 0.1, many: 24, size: 0.115, fall: 0.45 },
   }
   const set1 = (name: string, g: () => THREE.BufferGeometry, m: THREE.Matrix4, col: THREE.Color) => {
@@ -274,8 +276,12 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
   }
   // before the front door they are kept low: from there she is first seen
   const porch = (p: P2) => !!land.home && far(p, land.home.at) < 9
-  const grow = (what: keyof typeof KINDS, p: P2, high: number, col: THREE.Color, n: number, y = 0, wide = 1) => {
+  const grow = (what: keyof typeof KINDS, p: P2, high: number, col: THREE.Color, n: number, y = 0, wide = 1): boolean => {
     const d = offWalk(p)
+    if (what === 'fine') {
+      if (y < 0.1) return stand(ALL[Math.floor(roll(n + 0.33) * ALL.length)], p, 0.8 + roll(n + 0.1) * 0.35, n)
+      what = 'fern'
+    }
     if (porch(p)) high = Math.min(high, 0.42)
     // far off they differ only in colour and height
     const kind = d < (small ? 5 : 7) ? what : what === 'fern' || what === 'round' ? 'round' : 'leggy'
@@ -288,6 +294,22 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
     set1(`${kind}${v}`, () => shrub(near ? K : { ...K, stems: Math.ceil(K.stems * 0.5), many: Math.ceil(K.many * 0.5), size: K.size * 1.5 }, v * 7 + 3), placed(p[0], y, p[1], n * 2.4, high * wide, high, high * wide), col)
     return true
   }
+  // the plants that are known by their shape (plants.ts), each at its own size
+  const SHAPES = { yucca: [yucca, 0.42], cycad: [cycad, 0.75], strelitzia: [strelitzia, 0.5], agave: [agave, 0.45], tongue: [tongue, 0.3], lantana0: [() => lantana(['#E8802A', '#F3C63B']), 0.6], lantana1: [() => lantana(['#B65AA8', '#E3A7D2']), 0.6] } as const
+  type Shape = keyof typeof SHAPES
+  const ALL: Shape[] = ['lantana0', 'agave', 'strelitzia', 'cycad', 'tongue', 'yucca', 'lantana1']
+  const shapes = new Map<Shape, THREE.Matrix4[]>()
+  const lawn: THREE.Matrix4[][] = [[], []]
+  const bottles: THREE.Matrix4[] = []
+  const inWay = (p: P2, room: number) => ways.some((w) => far(w.at, p) < 20 && onLine(p, [w.at, [w.at[0] + w.into[0] * w.deep, w.at[1] + w.into[1] * w.deep]]).d < w.wide / 2 + room)
+  const stand = (what: Shape, p: P2, size: number, n: number) => {
+    const [d, wide] = [offWalk(p), SHAPES[what][1] * size]
+    if (d > (small ? 16 : 40) || d < wide + 0.4 || blocks.at(p, wide * 0.7) >= 0 || inWay(p, wide * 0.8) || (porch(p) && what === 'yucca')) return false
+    if (shapes.get(what)?.some((m) => Math.hypot(m.elements[12] - p[0], m.elements[14] - p[1]) < wide * 0.9)) return false
+    if (!shapes.has(what)) shapes.set(what, [])
+    shapes.get(what)!.push(placed(p[0], 0, p[1], n * 2.4, size))
+    return true
+  }
   const spot = new Map(runs.filter((r) => r.kind !== 'public').map((r) => [r, r.line.reduce((b, p) => { const o = onLine(p, path).d; return o < b.d ? { d: o, p } : b }, { d: Infinity, p: r.line[0] })]))
   const along = (p: P2) => path.reduce((b, q, i) => (far(q, p) < far(path[b], p) ? i : b), 0)
   const taste1 = new Map<Run, Taste>()
@@ -298,10 +320,10 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
   const dig = (q: P2, wide: number, y: number, n: number) => {
     const dug = paint('#A89A88').multiplyScalar(1.3)
     const rim = (g: number): V3 => {
-      const [a, r] = [(g * Math.PI) / 4, wide * (0.85 + 0.3 * roll(n + (g % 8) * 0.31))]
+      const [a, r] = [(g * Math.PI * 2) / 15, wide * (0.9 + 0.13 * Math.sin((g % 15) * 0.8378 + n) + 0.14 * roll(n + (g % 15) * 0.31))]
       return [q[0] + Math.cos(a) * r, y, q[1] + Math.sin(a) * r]
     }
-    for (let g = 0; g < 8; g++) {
+    for (let g = 0; g < 15; g++) {
       const [a, b, top] = [rim(g), rim(g + 1), [q[0], y + 0.05, q[1]] as V3]
       soil.quad(top, top, b, a, [[q[0], q[1]], [q[0], q[1]], [b[0], b[2]], [a[0], a[2]]], dug)
     }
@@ -312,9 +334,46 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
     petals.push(m)
     petalC.push(col)
   }
+  /** earth or grass, and not a paved yard */
+  const green = (p: P2) => { if (floor.at(p) === GARDEN) return true; const h = blocks.at(p, 14); return floor.at(p) === OTHER && h >= 0 && (yards[h] === 1 || yards[h] === 2) }
+  const creeping = (v: number) => { const b = new Plant(31 + v * 9); for (let e = 0; e < 34; e++) { const [a, r] = [b.rnd(0, 6.28), Math.sqrt(b.rnd()) * 0.5]; b.spray(at3(Math.cos(a) * r, 0.025 + (0.5 - r) * 0.13 + b.rnd(0, 0.02), Math.sin(a) * r), at3(Math.cos(a) * 0.4 + b.rnd(-0.3, 0.3), 1, Math.sin(a) * 0.4 + b.rnd(-0.3, 0.3)), b.rnd(0.17, 0.29), v ? 'heart' : 'ficus', b.rnd(0.6, 1.1), at3(0, 1, 0)) } return b.done() }
+  // the open yards beside the way: grass in tufts, thick here and thin there, low green, and a shrub now and then
+  const sown = new Set<string>()
+  for (const [i, c] of path.entries()) {
+    if (i % 24 === 23) yield
+    for (let j = 0; j < (small ? 10 : 34); j++) {
+      const [a, r] = [roll(i * 1.31 + j * 0.17) * 6.283, 1.2 + roll(i * 0.77 + j * 0.53) * (small ? 6 : 12)]
+      const q: P2 = [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]
+      const key = `${Math.round(q[0] * 3)},${Math.round(q[1] * 3)}`
+      if (sown.has(key) || offWalk(q) < 1 || !green(q) || blocks.at(q, 0.25) >= 0) continue
+      sown.add(key)
+      const n = i * 41 + j
+      const thick = 0.5 + 0.5 * Math.sin(q[0] * 0.7 + Math.sin(q[1] * 0.45) * 2) * Math.cos(q[1] * 0.6)
+      if (ways.some((w) => far(w.at, q) < 20 && onLine(q, [w.at, [w.at[0] + w.into[0] * w.deep, w.at[1] + w.into[1] * w.deep]]).d < w.wide / 2 + 0.2)) continue
+      if (roll(n + 0.2) < thick * 0.12) grass.push({ at: q, high: 0.07 + thick * 0.09 + roll(n + 0.4) * 0.07, col: paint(['#7F9150', '#A09C5C', '#6F8248', '#8E9A58'][n % 4]).multiplyScalar(1.35) })
+      if (blocks.at(q, 1.4) >= 0) continue
+      if (roll(n + 0.8) < 0.022 && grow((['leggy', 'round', 'fine', 'fern'] as const)[n % 4], q, 0.5 + roll(n + 0.1) * 0.8, tint((['deep', 'olive', 'dusty', 'gold'] as const)[(n >> 2) % 4], n), n)) dig(q, 0.45, 0.014, n)
+    }
+  }
+  // the lawns: thick and short beside the way, where the yard has one
+  const mown = (p: P2) => { const h = blocks.at(p, 14); return h >= 0 && yards[h] === 1 && [OTHER, GARDEN].includes(floor.at(p) as never) }
+  const cut1 = new Set<string>()
+  for (const [i, c] of path.entries()) {
+    if (i % 24 === 23) yield
+    for (let j = 0; j < (small ? 16 : 70); j++) {
+      const [a, r] = [roll(i * 1.7 + j * 0.31) * 6.283, 1 + roll(i * 0.59 + j * 0.71) * (small ? 3 : 7)]
+      const q: P2 = [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]
+      const key = `${Math.round(q[0] * 4.4)},${Math.round(q[1] * 4.4)}`
+      if (cut1.has(key)) continue
+      cut1.add(key)
+      if (offWalk(q) < 0.6 || !mown(q) || blocks.at(q, 0.7) >= 0 || inWay(q, 0.12)) continue
+      lawn[(i + j) % 2].push(placed(q[0], 0, q[1], i + j, 0.85 + roll(i + j * 0.3) * 0.5))
+    }
+  }
   const bracts = new Map<number, { list: THREE.Matrix4[]; colours: THREE.Color[] }>()
   const [cane1, cane2] = [canes(4), canes(9)]
   for (const run of runs) {
+    yield
     const { line, n, kind } = run
     const taste = roll(n + 0.4)
     const make = roll(n + 0.77)
@@ -357,11 +416,13 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
           const tall = (roll(n + 0.61) < 0.5 ? 1.45 + taste * 0.3 : 0.92 + taste * 0.35) + (roll(k) - 0.5) * 0.07
           const col = tint(roll(n + 0.1) < 0.5 ? 'dusty' : 'olive', k)
           const [ox, oz] = at(0.6 + (roll(k + 0.4) - 0.5) * 0.06)
-          hedge.push(placed(ox, tall * 0.1, oz, turn, 1.12, tall * 0.87, 0.58))
+          // where the wall turns, or ends, it is cut shorter: no twig goes through the stone
+          const tight = [0.62, -0.62].some((e) => runs.some((o) => far(o.line[0], c) < 60 && onLine(at(0.6, e), o.line).d < 0.44))
+          hedge.push(placed(ox, tall * 0.1, oz, turn, tight ? 0.62 : 1.12, tall * 0.87, 0.58))
           hedgeC.push(paint('#A3AE84').multiplyScalar(1.75 + roll(k * 0.7) * 0.16))
           const near = d < (small ? 5 : 7)
           const v = near ? Math.floor(roll(k + 0.3) * 2) : 3
-          if (d < (small ? 20 : 48)) set1(`hedge${v}`, () => clipped('ficus', near ? 240 : 80, v + 2), placed(ox, 0, oz, face, 1.04, tall, 0.66), col)
+          if (d < (small ? 20 : 48)) set1(`hedge${v}`, () => clipped('ficus', near ? 240 : 80, v + 2), placed(ox, 0, oz, face, tight ? 0.56 : 1.04, tall, tight ? 0.5 : 0.66), col)
         }
       } else if (free && (grows === 'leggy' || grows === 'round')) {
         if (thickly > 0.08 && roll(k + 0.6) < 0.92) {
@@ -370,10 +431,17 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
           if (grow(grows, at(o, (roll(k) - 0.5) * 0.6), tall, tint(grows === 'leggy' ? 'dusty' : roll(n + 0.6) < 0.5 ? 'gold' : 'olive', k), k) && d < 24)
             for (let j = 0; j < 4; j++) if (roll(k + j * 0.37) < 0.7) flower(at(o - tall * 0.34, (roll(k + j) - 0.5) * tall * 0.7), tall * (0.62 + roll(k * 2 + j) * 0.3), [-into[0], -into[1]], 0.075, paint(['#E9DAD6', '#D98A86', '#C9574F', '#9FB4DC'][n % 4]), k * 3 + j)
         }
+      } else if (free && grows === 'planted') {
+        // somebody chose these: low ones that flower in front, and tall ones behind, by turns
+        const [one, two] = [ALL[Math.floor(roll(n + 0.21) * ALL.length)], (['yucca', 'strelitzia', 'cycad'] as const)[(n + (i >> 2)) % 3]]
+        const low1: Shape = one === 'yucca' || one === 'cycad' ? 'lantana0' : one
+        if (i % 4 === 1) stand(two, at(1.15 + roll(k) * 0.3), 0.85 + roll(k + 0.2) * 0.3, k)
+        else if (d < 14) stand(low1, at(0.68 + roll(k + 0.4) * 0.12, (roll(k + 0.5) - 0.5) * 0.3), 0.7 + roll(k + 0.3) * 0.3, k)
+        else grow('round', at(0.7), 0.55 + roll(k) * 0.3, tint('olive', k), k)
       } else if (free && grows === 'wild') {
         for (let j = 0; j < 2; j++) if (roll(k + 0.6 + j * 0.31) < 0.6) grow((['fern', 'leggy', 'fine', 'round'] as const)[Math.floor(roll(k + 0.9) * 4)], at(0.7 + j * 0.8 + roll(k + j) * 0.6), 0.4 + roll(k + 0.3) * 0.95, tint((['deep', 'dusty', 'olive'] as const)[Math.floor(roll(k + 0.5) * 3)], k), k)
       } else if (grows === 'creeper') {
-        if (thickly > 0.24 && d > 0.75) {
+        if (thickly > 0.12 && d > 0.75) {
           const v = Math.floor(roll(k) * 2)
           set1(`creep${v}`, () => hanging('broad', v + 1), placed(c[0], high + 0.06, c[1], face + (roll(k + 0.1) - 0.5) * 0.1, 1.05, Math.min(1, high * 1.5), 1), tint('dusty', n + v))
         }
@@ -392,6 +460,26 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
         grow((['round', 'leggy', 'fine', 'fern'] as const)[Math.floor(roll(k + 0.4) * 4)], at(o), 0.45 + roll(k + 0.5) * 0.55, tint('dusty', k), k, 0.3 * size, 0.85)
       }
       // and further in, whatever came up by itself
+      // the second row, behind the first, and the third: a garden is deep here, and nobody leaves the earth bare
+      if (free && d < (small ? 14 : 34)) for (const [j, from, often] of [[0, 1.35, 0.62], [1, 2.6, 0.5], [2, 4.1, 0.42]]) {
+        const g = k + j * 7.7
+        const q = at(from + roll(g + 0.13) * 0.9, (roll(g + 0.71) - 0.5) * 0.9)
+        if (roll(g + 0.29) > often || blocks.at(q, 1.45) >= 0 || floor.at(q) !== GARDEN && floor.at(q) !== OTHER) continue
+        const sort = (['fine', 'round', 'leggy', 'fine', 'fern'] as const)[Math.floor(roll(g + 0.41) * 5)]
+        const tall = sort === 'fern' ? 0.5 + roll(g) * 0.4 : 0.55 + roll(g) * 0.75
+        if (grow(sort, q, tall, tint((['deep', 'olive', 'dusty', 'gold'] as const)[Math.floor(roll(g + 0.53) * 4)], g), g, 0, 1.15)) {
+          dig(q, 0.4 + tall * 0.25, 0.014, g)
+          if (d < 20 && roll(g + 0.87) < 0.45) for (let e = 0; e < 5; e++) flower([q[0] - into[0] * tall * 0.3 + (roll(g + e) - 0.5) * tall * 0.8, q[1] - into[1] * tall * 0.3 + (roll(g + e + 0.5) - 0.5) * tall * 0.8], tall * (0.6 + roll(g * 2 + e) * 0.35), [-into[0], -into[1]], 0.07, paint(['#E3B23C', '#D98A86', '#EFE9DC', '#B06BB3'][Math.floor(roll(g + 0.9) * 4)]), g + e)
+        }
+      }
+      // low green that creeps over the ground between them
+      if (free && d < (small ? 9 : 22)) for (let j = 0; j < 4; j++) {
+        const q = at(0.5 + roll(k + j * 0.23) * 1.3, roll(k * 1.3 + j * 0.61) - 0.5)
+        if (!own(0.7) || floor.at(q) !== GARDEN && floor.at(q) !== OTHER || blocks.at(q, 1.3) >= 0 || !green(q) || offWalk(q) < 0.7 || roll(k + j * 0.77) > 0.62) continue
+        if (ways.some((w) => far(w.at, q) < 20 && onLine(q, [w.at, [w.at[0] + w.into[0] * w.deep, w.at[1] + w.into[1] * w.deep]]).d < w.wide / 2 + 0.3)) continue
+        const size = 0.75 + roll(k + j) * 0.5
+        set1(`cover${j % 2}`, () => creeping(j % 2), placed(q[0], 0.02, q[1], k + j, size, 0.8 + roll(k + j) * 0.5, size), tint(j % 3 ? 'olive' : 'deep', k + j))
+      }
       if (free && d < (small ? 18 : 42) && roll(k + 0.44) < 0.3) {
         const o = 1.9 + roll(k + 0.7) * 2.8
         if (blocks.at(at(o), 0.5) < 0 && own(o) && grow(roll(k + 0.2) < 0.5 ? 'leggy' : 'fern', at(o), 0.45 + roll(k + 0.11) * 0.75, tint('dusty', k), k + 0.5) && d < 24) dig(at(o), 0.34, 0.014, k)
@@ -403,15 +491,39 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
         const rows = (j: number) => [[h, 0.05], [0.5, 0.085], [wide(j) * 0.85, 0.06], [wide(j) + 0.12, 0.012]]
         const [A, B] = [rows(i - 1), rows(i)]
         for (let j = 1; j < 4; j++) soil.quad(p3(i - 1, A[j - 1][0], A[j - 1][1]), p3(i, B[j - 1][0], B[j - 1][1]), p3(i, B[j][0], B[j][1]), p3(i - 1, A[j][0], A[j][1]), [[u - long, A[j - 1][0]], [u, B[j - 1][0]], [u, B[j][0]], [u - long, A[j][0]]], earth)
+        // a row of small stones holds the bed
+        if (roll(n + 0.37) < 0.62) {
+          const [a, b] = [wide(i - 1) + 0.12, wide(i) + 0.12]
+          const E = 0.09
+          for (const [oa, ob] of [[a, b], [a + 0.07, b + 0.07]]) cap.quad(p3(i - 1, oa, 0), p3(i, ob, 0), p3(i, ob, E), p3(i - 1, oa, E), [[u - long, 0], [u, 0], [u, E], [u - long, E]], top)
+          cap.quad(p3(i - 1, a, E), p3(i, b, E), p3(i, b + 0.07, E), p3(i - 1, a + 0.07, E), [[u - long, 0], [u, 0], [u, 0.07], [u - long, 0.07]], top)
+        }
         if (d < 18) for (let j = 0; j < 2; j++) if (roll(k + j * 0.41) < 0.7)
           set1('litter', () => { const b = new Plant(5); for (let q = 0; q < 8; q++) b.spray(at3(b.rnd(-0.5, 0.5), 0.012 + q * 0.004, b.rnd(-0.32, 0.32)), at3(b.rnd(-0.08, 0.08), 1, b.rnd(-0.08, 0.08)), b.rnd(0.07, 0.17), 'ficus', b.rnd(0.6, 1.15), at3(0, 1, 0)); return b.done() }, placed(...((q: P2): V3 => [q[0], 0.075, q[1]])(at(0.35 + roll(k + j) * 1.1, roll(k + j * 0.2) - 0.5)), k + j, 0.7 + roll(k) * 0.5, 1), new THREE.Color(5.4, 2.1, 4.4).multiplyScalar(0.6 + roll(k + j) * 0.5))
       }
       if (d < 26) {
         // weeds at the foot of the wall, on the side one walks
         if (roll(k + 0.55) < 0.42) grass.push({ at: at(-h - 0.03, roll(k) - 0.5), high: 0.07 + roll(k + 0.2) * 0.13, col: paint(['#8C9C52', '#AFA35F', '#7B9148'][i % 3]) })
+        for (let j = 0; j < 9; j++) { const q = at(1.2 + roll(k + j * 0.37) * 4.5, roll(k * 1.7 + j) - 0.5); if (free && floor.at(q) === GARDEN) grass.push({ at: q, high: 0.08 + roll(k * 3 + j) * 0.13, col: paint(['#7F9150', '#8E9A58', '#6F8248'][j % 3]) }) }
         for (let j = 0; j < 3; j++) if (free && own(1.2)) grass.push({ at: at(0.32 + roll(k + j * 0.3) * 1.05, roll(k + j) - 0.5), high: 0.09 + roll(k * 2 + j) * 0.15, col: paint(['#7F8254', '#9A9165', '#6B7848'][j]) })
       }
     })
+    // the gas of the house stands at its wall
+    if (kind !== 'public' && roll(n + 0.83) < 0.6 && spot.get(run)!.d < 22) {
+      const i = Math.floor(line.length * (0.2 + 0.6 * roll(n + 0.13)))
+      const [p, v] = [line[i], run.into[i]]
+      for (let o = 1.5; o < 12; o += 0.25) {
+        const h = blocks.at([p[0] + v[0] * o, p[1] + v[1] * o])
+        if (h < 0) continue
+        const q: P2 = [p[0] + v[0] * o, p[1] + v[1] * o]
+        const w = blocks.walls(h).filter((e) => e.long > 2.4).map((e) => ({ e, d: onLine(q, [e.a, e.b]).d })).sort((a, b) => a.d - b.d)[0]
+        if (!w || w.d > 0.6) break
+        const c = onLine(q, [w.e.a, w.e.b]).at
+        const at: P2 = [c[0] + w.e.out[0] * 0.3, c[1] + w.e.out[1] * 0.3]
+        if (!inWay(at, 0.9) && Math.min(far(c, w.e.a), far(c, w.e.b)) > 0.7 && [OTHER, GARDEN].includes(floor.at([at[0] + w.e.out[0] * 0.5, at[1] + w.e.out[1] * 0.5]) as never)) bottles.push(placed(at[0], 0.01, at[1], Math.atan2(w.e.out[0], w.e.out[1])))
+        break
+      }
+    }
     // the watering pipe lies along the bed, black and never straight
     if (kind !== 'public' && spot.get(run)!.d < 11 && line.length > 3) {
       const pts = line.map((_, i) => p3(i, 0.46 + 0.1 * Math.sin(i * 1.3 + n) + 0.05 * roll(i + n), 0.098 + 0.012 * roll(i * 3 + n))).filter((q) => blocks.at([q[0], q[2]], 0.1) < 0 && [OTHER, GARDEN].includes(floor.at([q[0], q[2]]) as never))
@@ -438,16 +550,15 @@ export function gardens(group: THREE.Group, land: Land, { runs, ways, grass, cem
     if (!s.at.length) return
     for (let i = 0; i < s.uv.length; i++) s.uv[i] /= metres
     rising(m)
-    const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()]
-    m.onBeforeCompile = (sh, three) => {
-      before.call(m, sh, three)
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.dirty = { value: dirty }
       // the splash of the rain at its foot, and what ran down from the coping
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 stands;').replace('#include <begin_vertex>', '#include <begin_vertex>\nstands = position;')
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 stands;').replace('#include <map_fragment>', `diffuseColor.rgb *= 0.36 + 1.0 * texture2D(map, vMapUv).rgb;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 stands;\nuniform float dirty;').replace('#include <map_fragment>', `diffuseColor.rgb *= 0.36 + 1.0 * texture2D(map, vMapUv).rgb;
 float mould = texture2D(map, stands.xz * 0.5 + vec2(0.0, stands.y * 0.1), 7.0).g; float foot1 = smoothstep(0.34, 0.0, stands.y + mould * 0.3 - 0.12);
-diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.57, 0.5), foot1 * ${dirty.toFixed(2)}) * (1.0 - ${(dirty * 0.35).toFixed(2)} * smoothstep(0.55, 0.3, mould));`)
+diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.57, 0.5), foot1 * dirty) * (1.0 - dirty * 0.35 * smoothstep(0.55, 0.3, mould));`)
     }
-    m.customProgramCacheKey = () => `wall${dirty} ${key}`
+    m.customProgramCacheKey = () => 'garden wall'
     const o = new THREE.Mesh(s.done(), m)
     o.castShadow = o.receiveShadow = true
     o.customDepthMaterial = depth
@@ -493,7 +604,10 @@ diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.57, 0.5), foot1 * ${dirty.toFixe
     o.name = `garden ${name}`
     group.add(o)
   }
-  for (const [name, b] of beds) leaves(b.g(), b.list, b.colours, name)
+  for (const [name, b] of beds) {
+    yield
+    leaves(b.g(), b.list, b.colours, name)
+  }
   if (bracts.size) {
     const map = bractSheet()
     for (const [which, b] of bracts) {
@@ -534,13 +648,21 @@ diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.57, 0.5), foot1 * ${dirty.toFixe
     set.many(mergeGeometries([inside, saucer]), new THREE.MeshLambertMaterial({ vertexColors: true }), pots, { shadow: false })
     const c = document.createElement('canvas')
     c.width = c.height = 64
-    const g = c.getContext('2d')!
+    const g = c.getContext('2d', FLAT)!
     const fade = g.createRadialGradient(32, 32, 8, 32, 32, 32)
     fade.addColorStop(0, 'rgba(24,20,16,0.62)'), fade.addColorStop(0.5, 'rgba(24,20,16,0.4)'), fade.addColorStop(1, 'rgba(24,20,16,0)')
     g.fillStyle = fade, g.fillRect(0, 0, 64, 64)
     const map = new THREE.CanvasTexture(c)
     set.many(new THREE.PlaneGeometry(0.72, 0.72).rotateX(-Math.PI / 2).translate(0, 0.018, 0), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), pots, { shadow: false })
   }
+  const waxy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide, envMapIntensity: 0.5 })
+  for (const [what, list] of shapes) {
+    yield
+    set.many(SHAPES[what][0](), waxy, list)
+  }
+  const short = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  lawn.forEach((list, i) => set.many(turf(41 + i * 6, small ? 40 : 64), short, list, { shadow: false }))
+  set.many(gas(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide }), bottles)
   const card = (m: THREE.Texture) => new THREE.MeshLambertMaterial({ map: m, alphaTest: 0.45, side: THREE.DoubleSide })
   if (petals.length) set.many(new THREE.PlaneGeometry(1, 1), card(sprite('flower')), petals, { colours: petalC, shadow: false })
   const blade = mergeGeometries([0, 1.05, 2.1].map((a) => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(a)))

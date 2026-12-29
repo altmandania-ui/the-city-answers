@@ -9,6 +9,7 @@ import { bend } from '../fold'
 import { weave } from '../matter'
 import { blink, owl, plumage } from '../owls'
 import type { PropName } from '../props'
+import { FLAT } from '../flat'
 
 // ---- what the window, the niche and the gate share
 type Spring = { x: number; v: number }
@@ -73,7 +74,7 @@ const painted = (m: THREE.Mesh, colour: string) => {
 const spot = () => {
   const c = document.createElement('canvas')
   c.width = c.height = 64
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
   for (const [o, a] of [[0, 1], [0.35, 0.8], [0.7, 0.25], [1, 0]]) r.addColorStop(o, `rgba(255,255,255,${a})`)
   g.fillStyle = r

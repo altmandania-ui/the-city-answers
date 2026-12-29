@@ -3,9 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Answer, P2, Parking, Plan, Street, Trip } from '../find/api'
 import { child } from '../find/child.json'
 import { Walk, type Eyes, type Kerb, type Said, MORNING } from './engine'
+import { bare } from './power'
+import { Opening, type Making } from './Opening'
 import { Path } from './Path'
 import { StationPage } from './StationPage'
-import { Raising } from '../find/Raising'
 import './walk.css'
 
 const EYES: { id: Eyes; name: string }[] = [
@@ -108,14 +109,6 @@ type Props = {
   onClose: () => void
   drawing: (item: { item: number; img: string }) => React.ReactNode
 }
-/** the ways that were filmed */
-const FILMED = new Set(['30015'])
-function Film({ src, gone, onEnd }: { src: string; gone: boolean; onEnd: () => void }) {
-  const [left, setLeft] = useState(false)
-  const [calm] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  if (left) return null
-  return <video className={`wk-film${gone ? ' is-gone' : ''}`} src={calm ? undefined : `${src}.mp4`} poster={`${src}${calm ? '-end' : ''}.jpg`} autoPlay muted playsInline disablePictureInPicture aria-hidden="true" onEnded={onEnd} onError={onEnd} onTransitionEnd={() => setLeft(true)} />
-}
 /** the schools that were drawn after something that was seen, and what is still a guess in them */
 const SEEN: Record<string, string> = {
   30015: 'שלטי החניה, מספר הפחים לכל בית, סוג העמודים והכתובות על אתרי הבנייה הם נתוני עירייה ו־OpenStreetMap. צבע אבני השפה הוא לפי כללי החניה, לא לפי תצלום. בית הספר והחצר לפי תצלומים מ־2022 ותצלומי אוויר. הקירות הצפוני והמערבי משוערים. ציור הקיר, המשחקים על הרצפה והפעמון הם תוספת שלנו.',
@@ -139,13 +132,13 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
   const [about, setAbout] = useState(false)
   const [failed, setFailed] = useState(false)
   const [built, setBuilt] = useState(false)
-  /** the film over the neighbourhood is on, while the street is made */
-  const [flying, setFlying] = useState(false)
+  /** a browser without a graphics card is asked first: it would stand still for a long while */
+  const [heavy, setHeavy] = useState(bare)
   const [fine, setFine] = useState(false)
-  /** the way that was filmed, from the air, in the street itself: shown while the street is made */
-  const [film] = useState(() => (FILMED.has(plan.school.id) && trip === answer.example ? `${import.meta.env.BASE_URL}film/${plan.school.id}${matchMedia('(max-aspect-ratio: 3/4)').matches ? '-tall' : ''}` : null))
-  /** the street is ready behind the film */
-  const [waits, setWaits] = useState(false)
+  /** the drawing before the walk: how far the street is, whether it stands, and whether the drawing is gone */
+  const making = useRef<Making>({ k: 0, path: null, stands: [] })
+  const [stands, setStands] = useState(false)
+  const [opened, setOpened] = useState(false)
   const [seen] = useState(() => { let end = () => {}; const over = new Promise<void>((f) => (end = f)); return { end, over } })
   const [narrow] = useState(() => matchMedia('(max-width: 760px)').matches)
   // one walk is one world: a new answer that comes while walking waits for the next one
@@ -154,6 +147,7 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
   useEffect(() => {
     const d = dialog.current!
     if (!d.open) d.showModal()
+    if (heavy) return
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const f = first.current
     let w: Walk | null = null
@@ -161,8 +155,7 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
     const make = async () => {
       try {
         w = new Walk(host.current!, f.plan, setSaid, calm)
-        if (calm) seen.end()
-        if (!(await w.raise(f.answer, f.trip, f.parking, f.street, () => (film ? setWaits(true) : setFlying(true)), film ? seen.over : null))) return
+        if (!(await w.raise(f.answer, f.trip, f.parking, f.street, making.current, () => (setStands(true), seen.over)))) return
       } catch (e) {
         return fail(e)
       }
@@ -179,7 +172,7 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
       w?.dispose()
       walk.current = null
     }
-  }, [])
+  }, [heavy, seen])
 
   const see = useCallback((e: Eyes) => (setEyes(e), walk.current?.see(e)), [])
   const ago = useCallback((on: boolean) => (setToday(on), walk.current?.today(on)), [])
@@ -225,14 +218,13 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
   // from this door, at the pace the map reckons with
   const minutes = Math.max(1, Math.round((road.length * trip.minutes) / Math.max(1, trip.metres)))
   /** nobody has set out yet: she stands at the door */
-  const atHome = built && said.ready && !!road.home && said.s < 1 && !said.playing && !said.ended && !said.stop && eyes === 'along'
+  const atHome = opened && said.ready && !!road.home && said.s < 1 && !said.playing && !said.ended && !said.stop && eyes === 'along'
   const next = said.playing && !today && !said.kerb && !said.stop && said.s > 9 ? road.stops.find((k) => k.s > said.s + 5) : undefined
 
-  // behind the film the page is not there yet
-  const ready = said.ready && (built || !film)
+  // behind the drawing the page is not there yet
+  const ready = said.ready && opened
   return (
     <dialog ref={dialog} className={`wk${ready ? ' is-ready' : ''}`} aria-label={`הליכה לבית הספר ${plan.school.name}`} onCancel={(e) => (e.preventDefault(), said.close ? walk.current?.leave() : onClose())} onKeyDown={onKey}>
-      {!built && !flying && !film && !failed && <div className="wk-raise"><Raising><button type="button" className="pill" onClick={onClose}>למפה</button></Raising></div>}
       <header className="wk-top">
         <h1 className="title">{plan.school.name}</h1>
         {ready && (
@@ -283,6 +275,12 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
         }}
         onWheel={(e) => walk.current?.step(Math.max(-60, Math.min(60, e.deltaY)) * 0.06)}
       />
+      {heavy && (
+        <div className="wk-heavy" role="alert">
+          <p>הדפדפן הזה עובד עכשיו בלי כרטיס המסך, והרחוב ייתקע. בהגדרות הדפדפן, תחת ״מערכת״, מפעילים האצת חומרה ופותחים את הדפדפן מחדש.</p>
+          <button type="button" className="wk-link" onClick={() => setHeavy(false)}>לפתוח בכל זאת</button>
+        </div>
+      )}
       {failed && <p className="wk-fail" role="alert">{noGl() ? 'הדפדפן הזה לא מצליח להציג תלת־ממד.' : 'משהו השתבש בבניית הרחוב. סגרו ופתחו שוב.'}</p>}
 
       {about && ready && (
@@ -293,8 +291,8 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
           </ul>
           <p>השמש עומדת במקום שבו היא עומדת בתל אביב ב־1 בספטמבר.</p>
           <h2>מצויר</h2>
-          <p>מי שנוסע, הולך, מחכה לאוטובוס ועף, {parking?.cars.length ? '' : 'המכוניות והקטנועים שחונים, '}מספרי הרישוי, הסככה והכרזה בתחנות, כבלי החשמל, זמני הרמזורים, הצבעים, החלונות המוארים, החלונות, סוגי הבתים, המרפסות, הריצוף, הגדרות, הגינות, מה שעומד בתוך אתרי הבנייה, פחי האשפה, רוב הספסלים, החתולים והקולות. מיקום תמרורי המעבר, הילדים והכיוון הוא לפי הכלל, לא לפי נתון.</p>
-          <p className="wk-credit">דמויות: <bdi>Microsoft Rocketbox</bdi>. חתולים: <bdi>guillaume bolis, CC BY 4.0</bdi>. קולות: <bdi>radio aporee</bdi></p>
+          <p>מי שנוסע, הולך, מחכה לאוטובוס ועף, {parking?.cars.length ? 'מי שחונה ברווחים שבין המכוניות שבתצלום, ' : 'המכוניות והקטנועים שחונים, '}מספרי הרישוי, השליחים ומה שכתוב על הארגזים שלהם, הקריאות והצפירות, הסככה והכרזה בתחנות, כבלי החשמל, זמני הרמזורים, הצבעים, החלונות המוארים, החלונות, סוגי הבתים, המרפסות, הריצוף, הגדרות, הגינות, הבניינים שנבנים, העובדים, השלטים והציוד באתרי הבנייה, ובשלט האתר השמות נשארו ריקים (כמה קומות כבר עומדות הוא לפי השלב שכתוב בעירייה, כשהוא ידוע), פחי האשפה, רוב הספסלים, החתולים, הספרים שבספריית הגדר (השירים בהם הם של ח״נ ביאליק), החיצים והכתוב על הכביש. הקולות הוקלטו ברחובות אמיתיים, רובם בתל אביב ובסביבה, אבל לא ברחוב הזה. מיקום תמרורי המעבר, הילדים והכיוון הוא לפי הכלל, לא לפי נתון.</p>
+          <p className="wk-credit">דמויות: <bdi>Microsoft Rocketbox</bdi>. חתולים: <bdi>guillaume bolis, CC BY 4.0</bdi>. קולות: <bdi>meir.daniel, TOC1, khenshom, nicotep, stifa10; klankbeeld, GiovanniProvenzale, enginesoundman (CC BY 4.0)</bdi> ואחרים</p>
           {walk.current?.proposed && <p>הרמזור של משבצת ההמתנה הוא הצעה. היום אין רמזור במעבר הזה.</p>}
           <p>{SEEN[plan.school.id] ?? 'מידות בית הספר מהעירייה. החזיתות והחצר מצוירות.'}</p>
           {!street.ground.school?.sure && <p>מקום השער משוער.</p>}
@@ -308,11 +306,11 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
         </div>
       )}
 
-      {film && !failed && <Film src={film} gone={built} onEnd={() => seen.end()} />}
-      {(flying || film) && !built && !failed && (
+      {!opened && !failed && <Opening plan={first.current.plan} street={first.current.street} trip={first.current.trip} making={making} done={stands} leaving={built} onArrived={seen.end} onGone={() => setOpened(true)} />}
+      {!built && !failed && (
         <div className="wk-title">
           <h2><span>{plan.school.name}</span></h2>
-          {waits ? <button type="button" className="pill" onClick={() => seen.end()}>לרחוב</button> : <p role="status">בונים את הרחוב</p>}
+          {!heavy && <p role="status">בונים את הרחוב</p>}
         </div>
       )}
 

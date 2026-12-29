@@ -2,6 +2,7 @@
 // All of it is drawn here. A station's marks are one thin mesh, so they cost one thing to draw.
 import * as THREE from 'three'
 import type { Kit } from '../kit'
+import { FLAT } from '../flat'
 
 type V3 = [number, number, number]
 const luck = (i: number) => ((v) => v - Math.floor(v))(Math.sin(i * 91.7 + 4.3) * 43758.5453)
@@ -15,7 +16,7 @@ function marks() {
   if (sheet) return sheet
   const c = document.createElement('canvas')
   c.width = c.height = N * PX
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   let seed = 1
   const r = (a = 0, b = 1) => a + luck((seed += 1)) * (b - a)
   const blot = (x: number, y: number, size: number, fill: string) => {

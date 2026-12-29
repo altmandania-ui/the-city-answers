@@ -1,0 +1,2 @@
+// The colours that everything in the walk shares. They stand alone, so that whoever needs a colour needs nothing else.
+export const C = { ink: '#5B5752', dark: '#4A4541', white: '#FDFBF6', stone: '#E7E1D7', yellow: '#F7DB6E', red: '#E0858B', green: '#BFDCC6', leaf: '#9DBD9B', child: '#E0A33A', adult: '#BFB7AA', walk: '#C96A35', paper: '#FDFAEB', bronze: '#B98B52', steel: '#C9CCCB', wood: '#D9B98C', glow: '#FFE9A6' }

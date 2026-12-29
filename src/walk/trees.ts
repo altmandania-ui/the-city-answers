@@ -285,7 +285,8 @@ function blown<M extends Lit>(m: M): M {
   const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()]
   m.onBeforeCompile = (s, three) => {
     before.call(m, s, three)
-    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND(false)}`)
+    s.uniforms.breeze = breeze
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float breeze;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND(false)}`)
   }
   m.customProgramCacheKey = () => `blown ${key}`
   return m
@@ -299,7 +300,7 @@ function leafy<M extends Lit>(m: M, lit: boolean): M {
     before.call(m, s, three)
     s.uniforms.breeze = breeze
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 cell;')
+      .replace('#include <common>', '#include <common>\nuniform float breeze;\nattribute vec2 cell;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = (vMapUv + cell) * vec2(0.25, 0.333333);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND(true)}`)
     // from afar a sheet of small leaves would fade away to nothing: what is left of each is made stronger

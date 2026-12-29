@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { P2 } from '../find/api'
 import { onLine } from './ground'
 import { C } from './kit'
+import { FLAT } from './flat'
 
 /** the same small disorder every time: no two visits differ */
 export const roll = (n: number) => {
@@ -15,18 +16,20 @@ export const roll = (n: number) => {
 export const rise = { value: 0 }
 /** the time, for leaves in the wind */
 export const breeze = { value: 0 }
+/** leaves and grass move in the wind. Whatever does not move stays as it is: each hand laid on a material is one more program for the machine */
 export function rising<M extends THREE.Material>(m: M, sways = false): M {
+  // whoever taught it something before begins again
+  delete (m as Partial<THREE.Material>).onBeforeCompile
+  delete (m as Partial<THREE.Material>).customProgramCacheKey
+  if (!sways) return m
   m.onBeforeCompile = (s) => {
-    s.uniforms.rise = rise
     s.uniforms.breeze = breeze
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float rise, breeze;\nattribute float away;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat up = clamp(rise * 2.6 - away * 1.6, 0.0, 1.0);\nup = up >= 1.0 ? 1.0 : 1.0 - pow(1.0 - up, 3.0) * cos(up * 7.0);\ntransformed.y *= max(up, 0.004);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float breeze;').replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-${sways ? 'transformed.xz += 0.035 * sin(breeze * 1.3 + instanceMatrix[3][0] * 0.21 + transformed.y * 1.7) * (0.6 + transformed.y);' : ''}
+transformed.xz += 0.035 * sin(breeze * 1.3 + instanceMatrix[3][0] * 0.21 + transformed.y * 1.7) * (0.6 + transformed.y);
 #endif`)
   }
-  m.customProgramCacheKey = () => `rising${sways}`
+  m.customProgramCacheKey = () => 'sways'
   return m
 }
 export const lines = (points: number[], away: number[] | number, colour: string = C.ink) => {
@@ -109,7 +112,7 @@ const leaf = (g: CanvasRenderingContext2D, x: number, y: number, long: number, t
 function foliage() {
   const c = document.createElement('canvas')
   c.width = c.height = 256
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   for (let i = 0; i < 150; i++) {
     const [a, r] = [roll(i) * 6.283, Math.sqrt(roll(i + 0.5)) * 106]
     leaf(g, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 26 + roll(i + 0.2) * 16, roll(i + 0.8) * 6.3, 0.66 + (i / 150) * 0.22 + roll(i + 0.1) * 0.12)
@@ -123,7 +126,7 @@ function foliage() {
 function thicket() {
   const c = document.createElement('canvas')
   c.width = c.height = 256
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.fillStyle = '#9a9a8c'
   g.fillRect(0, 0, 256, 256)
   for (let i = 0; i < 900; i++) leaf(g, roll(i) * 256, roll(i + 0.5) * 256, 13 + roll(i + 0.2) * 9, roll(i + 0.8) * 6.3, 0.66 + (i / 900) * 0.2 + roll(i + 0.1) * 0.14)
@@ -166,7 +169,7 @@ export function lettering(texts: string[], { size = 46, ink = '#4A4541', back = 
   const c = document.createElement('canvas')
   c.width = cols * wide
   c.height = Math.max(1, rows) * high
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.fillStyle = back
   g.fillRect(0, 0, c.width, c.height)
   g.fillStyle = ink
@@ -212,7 +215,7 @@ export function signs(sheet: ReturnType<typeof lettering>, list: { i: number; at
 export function man(walking: boolean) {
   const c = document.createElement('canvas')
   c.width = c.height = 128
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.strokeStyle = g.fillStyle = '#fff'
   g.lineCap = g.lineJoin = 'round'
   g.beginPath()

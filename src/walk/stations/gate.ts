@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { C, Kit } from '../kit'
 import { grain } from '../matter'
 import type { PropName } from '../props'
+import { FLAT } from '../flat'
 
 type P3 = [number, number, number]
 type G = THREE.BufferGeometry
@@ -75,7 +76,7 @@ const blur = (round: boolean) => {
   const n = 128
   const c = document.createElement('canvas')
   c.width = c.height = n
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   const d = g.createImageData(n, n)
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const [u, v] = [Math.abs(x + 0.5 - n / 2) / (n / 2), Math.abs(y + 0.5 - n / 2) / (n / 2)]
@@ -277,7 +278,7 @@ const layers = () => {
   if (ply) return ply
   const c = document.createElement('canvas')
   ;[c.width, c.height] = [256, 32]
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   for (let i = 0; i < 9; i++) for (let x = 0; x < 256; x += 2) {
     const l = (i % 2 ? 150 : 214) + ((x * 7919 + i * 104729) % 23) - 11
     g.fillStyle = `rgb(${l + 14},${l - 12},${l - 52})`
@@ -561,7 +562,7 @@ export const GATE: Record<number, (k: Kit) => void> = {
     // rows of little lamps, seen through the milk
     const c = document.createElement('canvas')
     ;[c.width, c.height] = [96, 352]
-    const g2 = c.getContext('2d')!
+    const g2 = c.getContext('2d', FLAT)!
     const px = g2.createImageData(96, 352)
     for (let y = 0; y < 352; y++) for (let x = 0; x < 96; x++) {
       const [u, v] = [((x + 0.5) % 32) - 16, ((y + 0.5) % 32) - 16]

@@ -5,6 +5,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { C, Kit, figure, walks, type Look } from '../kit'
 import { matter, tileOf, type Matter } from '../matter'
 import type { PropName } from '../props'
+import { FLAT } from '../flat'
 
 type V2 = [number, number]
 type V3 = [number, number, number]
@@ -1207,7 +1208,7 @@ export const GARDEN: Record<number, (k: Kit) => void> = {
     const marbles: Marble[] = pictures.map((draw, i) => {
       const c = document.createElement('canvas')
       c.width = c.height = 128
-      const g = c.getContext('2d')!
+      const g = c.getContext('2d', FLAT)!
       g.fillStyle = '#FDF8EA'
       g.fillRect(0, 0, 128, 128)
       g.strokeStyle = inks[i][1]

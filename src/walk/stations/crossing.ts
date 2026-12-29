@@ -7,6 +7,7 @@ import { Kit } from '../kit'
 import { pole, wear } from './wear'
 import { matter, type Matter } from '../matter'
 import { man } from '../stagehand'
+import { FLAT } from '../flat'
 
 type V3 = [number, number, number]
 const TAU = Math.PI * 2
@@ -40,7 +41,7 @@ const paint = (name: string, w: number, d: number, colour: string, o: { feet?: b
   const [W, H] = [Math.round(w * per), Math.round(d * per)]
   const c = document.createElement('canvas')
   ;[c.width, c.height] = [W, H]
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   const px = g.createImageData(W, H)
   const rgb = (s: string) => ((n) => [n >> 16, (n >> 8) & 255, n & 255])(parseInt(s.slice(1), 16))
   const [ink, bare] = [rgb(colour), rgb(o.bare ?? '#000000')]

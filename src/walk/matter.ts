@@ -1,6 +1,7 @@
 // What things are made of. The scans of public/materials give the grain only; the colour stays the drawing's own flat colour.
 import * as THREE from 'three'
 import { skyLight } from './sky'
+import { FLAT } from './flat'
 
 /** a scan as a light, even grain around white, so that it can lie over any flat colour. White until it loads. */
 export function grain(file: string, much: number, size = 512) {
@@ -88,7 +89,7 @@ export const weave = (bumps: boolean) =>
     const n = 256
     const c = document.createElement('canvas')
     c.width = c.height = n
-    const g = c.getContext('2d')!
+    const g = c.getContext('2d', FLAT)!
     const d = g.createImageData(n, n)
     const high = (x: number, y: number) => {
       const [u, v] = [(((x % n) + n) % n) / 8, (((y % n) + n) % n) / 8]

@@ -73,7 +73,7 @@ function deal(o: THREE.InstancedMesh): Map<string, THREE.Object3D> {
   return out
 }
 function same<T extends THREE.Object3D>(o: T, from: THREE.Object3D): T {
-  Object.assign(o, { castShadow: from.castShadow, receiveShadow: from.receiveShadow, renderOrder: from.renderOrder, name: from.name, frustumCulled: false, customDepthMaterial: from.customDepthMaterial })
+  Object.assign(o, { castShadow: from.castShadow, receiveShadow: from.receiveShadow, renderOrder: from.renderOrder, name: from.name, matrixAutoUpdate: false, frustumCulled: false, customDepthMaterial: from.customDepthMaterial })
   return o
 }
 
@@ -108,6 +108,8 @@ export class Cells {
   /** the middle of the walk and how far it goes from there */
   heart: { at: [number, number]; r: number } | null = null
   private fresh: string[] = []
+  /** the squares whose things the machine already knows; null when it knows them all */
+  known: Set<string> | null = null
   /** nothing is passed over: the city is folded, or seen from above */
   private free = false;
 
@@ -195,7 +197,7 @@ export class Cells {
     } else for (const p of this.pieces) want.add(`${p.x},${p.z}`)
     let changed = false
     for (const k of this.near) if (!want.has(k)) this.near.delete(k), (changed = true)
-    this.fresh = [...want].filter((k) => !this.near.has(k))
+    this.fresh = [...want].filter((k) => !this.near.has(k) && (!this.known || this.known.has(k)))
     // one new square at a time, so that no picture has to wait; the first time, all of them
     for (const k of this.near.size ? this.fresh.slice(0, 1) : this.fresh) this.near.add(k), (changed = true)
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -207,18 +209,25 @@ export class Cells {
     }
     return changed
   }
-  /** hands the pieces round a place to the machine a few at a time, so that the first picture finds them there */
-  *feed(at: [number, number], camera: THREE.Camera, draw: () => void) {
-    this.tick(at, camera, true)
-    const mine = this.pieces.filter((p) => p.on)
-    for (const p of this.pieces) p.o.visible = false
-    for (let i = 0; i < mine.length; i += 50) {
-      const some = mine.slice(i, i + 50)
-      for (const p of some) p.o.visible = true
-      draw()
-      for (const p of some) p.o.visible = false
-      yield
+  /** the squares no further from here than this */
+  round(at: [number, number], reach: number) {
+    const out = new Set<string>()
+    for (const p of this.pieces) {
+      const [dx, dz] = [Math.max(p.x * SIDE - at[0], 0, at[0] - (p.x + 1) * SIDE), Math.max(p.z * SIDE - at[1], 0, at[1] - (p.z + 1) * SIDE)]
+      if (p.what === 'full' && Math.hypot(dx, dz) < reach) out.add(`${p.x},${p.z}`)
     }
+    return out
+  }
+  /** what stands in a square, whole */
+  inside(key: string) {
+    return this.pieces.filter((p) => p.what === 'full' && `${p.x},${p.z}` === key).map((p) => p.o)
+  }
+  /** all pieces, and those that are shown wherever one is: the ground, and the light form of the city */
+  get all() {
+    return new Set(this.pieces.map((p) => p.o))
+  }
+  get ground() {
+    return this.pieces.filter((p) => p.what !== 'full').map((p) => p.o)
   }
   /** the light that throws the shadows sees also what is behind the eyes */
   whole(at?: [number, number]) {

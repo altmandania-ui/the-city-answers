@@ -1,25 +1,32 @@
-// The backs of old books that neighbours gave away. Nothing on them can be read: the letters were rubbed off long ago.
+// The backs of the books that neighbours gave away, every one with its own name, colour and age.
 import * as THREE from 'three'
+import { FLAT } from '../flat'
+import { SUBJECTS, front, inkOn, type } from './library'
 
 const luck = (i: number) => ((v) => v - Math.floor(v))(Math.sin(i * 57.3 + 9.1) * 43758.5453)
 /** cloth on boards, soft covers, old leather, and the thin ones for small children */
 export type Kind = 'cloth' | 'soft' | 'leather' | 'thin'
-export type Back = { kind: Kind; colour: string; band: string }
-const INKS: [string, string][] = [['#B9545C', '#EBD9A8'], ['#5E8C76', '#EBD9A8'], ['#E3C04E', '#8C4A55'], ['#40607C', '#EBD9A8'], ['#EFE6D2', '#8C4A55'], ['#C9854A', '#F2E4C0'], ['#7A9A8A', '#F2E8CE'], ['#8C4A55', '#E2C584'], ['#D9A7A0', '#7A3F48'], ['#4B5548', '#D8BE82']]
-const [COLS, ROWS, W, H] = [20, 2, 64, 512]
-const FULL = COLS * W + 256
+export type Back = { kind: Kind; colour: string; band: string; subject: number; name: string }
+const INKS: [string, string][] = [['#C8323C', '#F6E3B4'], ['#F4EFE3', '#C8323C'], ['#1F4E8C', '#F2C230'], ['#F2B51D', '#23272A'], ['#2A2A2E', '#E9A23B'], ['#2F8F83', '#F6EFDC'], ['#EC7A2C', '#FBF6E8'], ['#8EC1DC', '#1F3560'], ['#5B3A78', '#F2C6CE'], ['#E99AB0', '#7A2440'], ['#3C7A45', '#F2DE9E'], ['#D9CDB6', '#40607C'], ['#7B2438', '#E2C584'], ['#FBF8F0', '#2F8F83'], ['#3FA7C9', '#FBF6E8'], ['#B7C94A', '#2E4A2E']]
+const [COLS, ROWS, W, H] = [20, 3, 80, 512]
+const FULL = COLS * W + 256 + 512
+/** those that stand with their face to the street */
+export const FACES = 5
 export const BACKS: Back[] = Array.from({ length: COLS * ROWS }, (_, i) => {
-  const kind: Kind = (['cloth', 'soft', 'cloth', 'thin', 'soft', 'leather', 'cloth', 'soft'] as const)[i % 8]
-  const [colour, band] = kind === 'leather' ? [['#6E4A34', '#D2AE6C'], ['#4F3A30', '#CDAA6A'], ['#7B3B36', '#D8B878']][i % 3] : INKS[Math.floor(luck(i * 3 + 1) * INKS.length)]
-  // years near a window: no colour stays as loud as it was printed
-  const old = '#' + new THREE.Color(colour).lerp(new THREE.Color('#A4977F'), 0.12 + luck(i * 9 + 2) * 0.3).getHexString()
-  return { kind, colour: old, band }
+  const kind: Kind = i % 19 === 11 ? 'leather' : (['soft', 'thin', 'cloth', 'soft', 'cloth', 'thin', 'soft'] as const)[(i * 3) % 7]
+  const [colour, band] = kind === 'leather' ? [['#6E4A34', '#D2AE6C'], ['#3E3A44', '#CDAA6A'], ['#7B3B36', '#D8B878']][i % 3] : INKS[(i * 7 + Math.floor(i / 16)) % INKS.length]
+  // some stood in the sun for years, others came last week
+  const old = '#' + new THREE.Color(colour).lerp(new THREE.Color('#B4A88F'), luck(i * 9 + 2) ** 2 * 0.3).getHexString()
+  const subject = i % SUBJECTS.length
+  const { names } = SUBJECTS[subject]
+  return { kind, colour: old, band, subject, name: names[Math.floor(i / SUBJECTS.length) % names.length] }
 })
 /** where on the sheet: the back of one book, the edges of its pages, the cloth of its boards */
 export const spot = {
   back: (i: number) => [((i % COLS) * W + 1) / FULL, 1 - (Math.floor(i / COLS) * H + H - 1) / (H * ROWS), (W - 2) / FULL, (H - 2) / (H * ROWS)] as const,
-  paper: [(COLS * W + 4) / FULL, 0.5 + 0.01, 248 / FULL, 0.48] as const,
-  board: [(COLS * W + 4) / FULL, 0.01, 248 / FULL, 0.48] as const,
+  paper: [(COLS * W + 4) / FULL, 1 - 0.99 / ROWS, 248 / FULL, 0.98 / ROWS] as const,
+  board: [(COLS * W + 4) / FULL, 1 - 1.99 / ROWS, 248 / FULL, 0.98 / ROWS] as const,
+  face: (i: number) => [(COLS * W + 256 + (i % 2) * 256 + 1) / FULL, 1 - (Math.floor(i / 2) * 384 + 383) / (H * ROWS), 254 / FULL, 382 / (H * ROWS)] as const,
 }
 /** a part of a book takes its place on the sheet */
 export const on = (g: THREE.BufferGeometry, r: readonly [number, number, number, number], turned = false) => {
@@ -31,12 +38,15 @@ export const on = (g: THREE.BufferGeometry, r: readonly [number, number, number,
   return g
 }
 
+/** which book the n-th of them is */
+export const faceOf = (i: number) => [1, 0, 3, 24, 27][i]
+
 let sheet: THREE.CanvasTexture | null = null
 export function bindings() {
   if (sheet) return sheet
   const c = document.createElement('canvas')
   ;[c.width, c.height] = [FULL, H * ROWS]
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   let seed = 3
   const r = (a = 0, b = 1) => a + luck((seed += 1)) * (b - a)
   const wash = (x: number, y: number, w: number, h: number, stops: [number, string][], across = false) => {
@@ -56,51 +66,64 @@ export function bindings() {
     // threads of the cloth, or the grain of the leather
     if (b.kind !== 'soft') for (let j = 0; j < H; j += 2) (g.fillStyle = `rgba(${j % 4 ? '0,0,0' : '255,255,255'},${r(0.01, 0.06)})`), g.fillRect(x, y + j, W, 1)
     const line = (at: number, tall: number, k = 1) => ((g.fillStyle = b.band), (g.globalAlpha = k), g.fillRect(x, y + at * H, W, tall), (g.globalAlpha = 1))
-    /** letters that hands have rubbed away: strokes, and gaps among them */
-    const letters = (from: number, to: number, wide: number, colour: string) => {
+    const s = SUBJECTS[b.subject]
+    /** the name along the back, up or down as each printer liked it, or across when the word is short */
+    const name = (from: number, to: number, colour: string, big = 0.62) => {
+      const [mid, long] = [(from + to) / 2, (to - from) * H]
+      g.save()
+      g.translate(x + W / 2, y + mid * H)
+      g.rotate(i % 5 < 3 ? Math.PI / 2 : -Math.PI / 2)
+      let px = W * big
+      g.font = type(px, s.serif || i % 4 === 1)
+      const wide = g.measureText(b.name).width
+      // the sheet is laid over a back that is narrower than it is drawn: the letters are drawn that much wider
+      const slim = b.kind === 'thin' ? 0.62 : 1
+      if (wide * slim > long) (px *= long / (wide * slim)), (g.font = type(px, s.serif || i % 4 === 1))
+      g.scale(slim, 1)
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.direction = 'rtl'
       g.fillStyle = colour
-      for (let at = from * H; at < to * H; at += r(6, 11)) {
-        if (r() < 0.2) continue
-        g.globalAlpha = r(0.25, 0.85)
-        const off = r(-1, 1)
-        g.fillRect(x + W / 2 - wide / 2 + off, y + at, wide * r(0.35, 1), 2.2)
-        if (r() < 0.6) g.fillRect(x + W / 2 - wide / 2 + r(0, wide * 0.8), y + at, 2.2, r(3, 7))
-      }
-      g.globalAlpha = 1
+      g.fillText(b.name, 0, 0)
+      g.restore()
     }
+    const fill = (from: number, to: number, c: string) => ((g.fillStyle = c), g.fillRect(x, y + from * H, W, (to - from) * H))
+    const mark = (at: number, c: string, r0 = 13) => ((g.fillStyle = c), g.beginPath(), i % 3 ? g.arc(x + W / 2, y + at * H, r0, 0, 7) : g.rect(x + W / 2 - r0, y + at * H - r0, r0 * 2, r0 * 2), g.fill())
+    const on = inkOn(b.colour)
     if (b.kind === 'cloth') {
-      const plan = i % 3
-      if (plan === 0) line(0.07, 5), line(0.095, 2), line(0.9, 5), letters(0.16, 0.62, 20, b.band)
-      else if (plan === 1) line(0.12, H * 0.15), line(0.88, 3), letters(0.14, 0.25, 34, b.colour), letters(0.74, 0.8, 18, b.band)
-      else line(0.05, 3), line(0.3, 3), line(0.93, 3), letters(0.36, 0.8, 24, b.band)
+      const plan = i % 4
+      if (plan === 0) line(0.07, 5), line(0.095, 2), line(0.9, 5), name(0.14, 0.86, b.band)
+      else if (plan === 1) fill(0.14, 0.66, b.band), line(0.88, 3), name(0.16, 0.64, inkOn(b.band)), mark(0.79, b.band)
+      else if (plan === 2) line(0.05, 3), line(0.93, 3), name(0.22, 0.9, on), mark(0.13, b.band)
+      else fill(0, 0.2, b.band), name(0.24, 0.94, on, 0.54)
     } else if (b.kind === 'soft') {
-      const other = INKS[(i * 7) % INKS.length][0]
-      g.fillStyle = i % 2 ? '#EFE9DA' : other
-      const cut = r(0.12, 0.4)
-      g.fillRect(x, y + (i % 4 > 1 ? 0 : (1 - cut) * H), W, cut * H)
-      letters(0.42, 0.58 + r(0, 0.14), 28, b.band)
-      letters(i % 4 > 1 ? 0.8 : 0.06, i % 4 > 1 ? 0.9 : 0.14, 16, b.band)
+      const plan = i % 5
+      if (plan === 0) fill(0.76, 1, b.band), name(0.05, 0.73, on, 0.7), mark(0.88, b.colour)
+      else if (plan === 1) name(0.06, 0.8, on, 0.8), mark(0.9, b.band, 16)
+      else if (plan === 2) fill(0, 0.5, b.band), name(0.04, 0.47, inkOn(b.band), 0.6), mark(0.9, b.band)
+      else if (plan === 3) (g.fillStyle = b.band), g.fillRect(x, y, W * 0.24, H), name(0.1, 0.9, on, 0.5)
+      else { for (let j = 0; j < 6; j++) if (j % 2) fill(0.7 + j * 0.05, 0.75 + j * 0.05, b.band); name(0.05, 0.68, on, 0.66) }
       // a back that was bent open too often
-      for (let j = 0; j < 5; j++) {
+      for (let j = 0; j < 2 + (i % 3); j++) {
         const at = x + r(10, W - 10)
-        for (let q = 0; q < H; q += r(8, 30)) (g.fillStyle = `rgba(255,252,244,${r(0, 0.6)})`), g.fillRect(at + r(-1, 1), y + q, 1.5, r(8, 34))
+        for (let q = 0; q < H; q += r(12, 60)) (g.fillStyle = `rgba(255,252,244,${r(0, 0.4)})`), g.fillRect(at + r(-1, 1), y + q, 1.3, r(8, 34))
       }
     } else if (b.kind === 'leather') {
-      for (const at of [0.12, 0.3, 0.48, 0.66, 0.84]) {
+      for (const at of [0.12, 0.3, 0.66, 0.84]) {
         wash(x, y + at * H - 9, W, 18, [[0, 'rgba(0,0,0,0.05)'], [0.35, 'rgba(255,230,200,0.35)'], [0.7, 'rgba(0,0,0,0.5)'], [1, 'rgba(0,0,0,0)']])
         line(at + 0.03, 1.6, 0.6)
       }
-      letters(0.33, 0.45, 36, b.band)
+      name(0.35, 0.63, b.band, 0.6)
     } else {
-      line(0, 26), line(0.95, 26)
-      for (let j = 0; j < 4; j++) (g.fillStyle = INKS[(i + j * 3) % INKS.length][0]), g.beginPath(), g.arc(x + W / 2, y + (0.2 + j * 0.2) * H, r(8, 18), 0, 7), g.fill()
+      fill(0, 0.06, b.band), fill(0.94, 1, b.band)
+      name(0.1, 0.9, on, 0.86)
     }
     // the sun took some of the colour, more from the middle of the back
-    const pale = r(0.03, 0.28)
+    const pale = r(0, 0.14)
     wash(x, y, W, H, [[0, 'rgba(238,226,200,0)'], [0.5, `rgba(238,226,200,${pale})`], [1, 'rgba(238,226,200,0)']], true)
     wash(x, y, W, H, [[0, `rgba(240,230,206,${pale})`], [0.5, 'rgba(240,230,206,0)'], [0.9, 'rgba(50,36,24,0.05)'], [1, 'rgba(50,36,24,0.35)']])
     // head and foot are rubbed to the board
-    for (const end of [0, 1]) for (let j = 0; j < 46; j++) {
+    for (const end of [0, 1]) for (let j = 0; j < 22; j++) {
       const deep = r() ** 3 * 22 + 1
       g.fillStyle = `rgba(${r() > 0.35 ? '216,200,170' : '110,84,58'},${r(0.15, 0.6)})`
       g.fillRect(x + r(0, W), y + (end ? H - deep : 0), r(0.8, 3), deep)
@@ -118,9 +141,17 @@ export function bindings() {
   for (let j = 0; j < 40; j++) (g.fillStyle = `rgba(140,96,48,${r(0.08, 0.3)})`), g.beginPath(), g.arc(px + r(0, 256), r(0, H), r(1, 5), 0, 7), g.fill()
   // the cloth of the boards, white: each book lends it its colour
   g.fillStyle = '#F2EFE8'
-  g.fillRect(px, H, 256, H)
+  g.fillRect(px, H, 256, H * 2)
   for (let y = 0; y < H; y += 3) (g.fillStyle = `rgba(0,0,0,${r(0.02, 0.1)})`), g.fillRect(px, H + y, 256, 1.4)
   for (let j = 0; j < 50; j++) (g.fillStyle = `rgba(60,44,30,${r(0.05, 0.25)})`), g.fillRect(px + r(0, 256), H + r(0, H), r(2, 40), r(0.8, 2))
+  // the ones that stand with their face out
+  for (let i = 0; i < FACES; i++) {
+    const b = BACKS[faceOf(i)]
+    g.save()
+    g.translate(px + 256 + (i % 2) * 256, Math.floor(i / 2) * 384)
+    front(g, 256, 384, b.subject, b.name, b.colour, b.band, faceOf(i))
+    g.restore()
+  }
   sheet = new THREE.CanvasTexture(c)
   sheet.colorSpace = THREE.SRGBColorSpace
   sheet.anisotropy = 8

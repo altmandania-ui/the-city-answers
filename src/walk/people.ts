@@ -1,10 +1,11 @@
 // Real-looking people: the open Rocketbox library of Microsoft (MIT), made light for the web, with its recorded walks.
 // Every body stands in for one drawn figure: the drawn one is there until the real one has loaded.
 import * as THREE from 'three'
+import { pause } from './ahead'
 import { schoolbag } from './bag'
 import { matter } from './matter'
 import { SUN } from './sky'
-import { cap, dressOf, study, worn } from './wardrobe'
+import { cap, dressOf, study, workwear, worn } from './wardrobe'
 
 export type Pose = 'idle' | 'walk' | 'hop' | 'reach' | 'high' | 'low' | 'sit' | 'wave' | 'drum' | 'ride'
 type V3 = [number, number, number]
@@ -70,6 +71,9 @@ type Who = { body: string; coat: string; cut?: boolean }
 const HER: Who = { body: 'girl-a', coat: 'girl-a-2' }
 const KIDS: Who[] = ['boy-a boy-a', 'girl-b girl-b', 'boy-b boy-b', 'boy-a boy-a-2', 'girl-a girl-a', 'boy-b boy-b-2', 'girl-a girl-a-2'].map((n) => ({ body: n.split(' ')[0], coat: n.split(' ')[1] }))
 const GROWN: Who[] = ['woman-a', 'man-a', 'woman-c', 'man-d', 'woman-b', 'man-c', 'man-b'].map((n) => ({ body: n, coat: n, cut: n !== 'man-d' }))
+/** from this number on they work on a building site */
+export const CREW = 900
+const CREWMEN = GROWN.filter((w) => w.body.startsWith('man'))
 const BAGS = ['#C9503F', '#3E6F8E', '#E2B33C', '#5C8A64', '#7A5C94', '#2D3036', '#D77FA0', '#3C9C96']
 
 /** the people of one walk: what they share, and who of them is seen */
@@ -107,7 +111,7 @@ export class Cast {
       map.colorSpace = THREE.SRGBColorSpace
       map.flipY = false
       map.anisotropy = 4
-      return new THREE.MeshStandardMaterial({ map, roughness: 0.82, metalness: 0, alphaTest: who.cut ? 0.4 : 0 })
+      return new THREE.MeshStandardMaterial({ map, roughness: 0.82, metalness: 0, alphaTest: 0.4 })
     })))
     return m
   }
@@ -132,21 +136,27 @@ export class Cast {
   get shadow() {
     return this.shade
   }
+  /** one after the other, with a breath between: each is a piece of work */
+  private row: Promise<unknown> = Promise.resolve()
+  private turn() {
+    return (this.row = this.row.then(() => pause()))
+  }
   /** a real body for a drawn figure */
   async bring(p: Person, child: boolean, kind: number, bag: boolean) {
-    const who = !child ? GROWN[Math.abs(kind) % GROWN.length] : kind < 0 ? HER : KIDS[kind % KIDS.length]
+    const who = !child ? kind >= CREW ? CREWMEN[kind % CREWMEN.length] : GROWN[Math.abs(kind) % GROWN.length] : kind < 0 ? HER : KIDS[kind % KIDS.length]
     const n = kind < 0 && child ? -1 : this.came++
     try {
       const [coat, body, clips] = await Promise.all([this.coat(who), bodies.get(who.body) ?? bodies.set(who.body, bodyOf(who.body)).get(who.body)!, loadMoves()])
+      await this.turn()
       if (this.gone) return
       // she keeps her own clothes: by them one knows her
-      const dress = n < 0 ? null : dressOf(n, child)
+      const dress = n < 0 ? null : kind >= CREW ? workwear(n) : dressOf(n, child)
       let cloth: THREE.Material = coat
       if (dress) {
         if (!this.known.has(who.coat)) this.known.set(who.coat, study(coat.map!.image as HTMLImageElement, who.coat))
         this.own.push((cloth = worn(coat, who.coat, dress, this.known.get(who.coat)!, n)))
       }
-      const hat = dress?.hat && who.body !== 'girl-b' ? cap(body.near, HEAD, dress.hat, n % 3 === 0) : null
+      const hat = dress?.hat && who.body !== 'girl-b' ? cap(body.near, HEAD, dress.hat, kind >= CREW || n % 3 === 0) : null
       if (hat) this.hats.push(hat)
       p.wear(this, body, clips, cloth, bag ? this.bag(body, BAGS[(n < 0 ? 0 : n * 3 + 1) % BAGS.length]) : null, !child && who.body.startsWith('man') ? 'walkM' : 'walkF', hat, dress?.wide ?? 1)
       this.all.add(p)
@@ -201,6 +211,8 @@ export class Person {
   private was = new THREE.Vector3(NaN, 0, 0)
   private last = 0
   private hidden = false
+  static sparing = false
+  private away = 0
   /** what the hand is on its way to, in the group's own space */
   goal: THREE.Vector3 | null = null
 
@@ -263,7 +275,8 @@ export class Person {
   seen(eye: THREE.Vector3, small: boolean, real = 0) {
     if (!this.near) return
     const d = Math.hypot(this.group.getWorldPosition(v1).x - eye.x, v1.z - eye.z, v1.y + 1 - eye.y)
-    this.hidden = d > 130
+    this.away = d
+    this.hidden = d > (Person.sparing ? 60 : 130)
     // nobody stands in the watcher's own face
     this.model.visible = d > 1.35
     this.near.visible = d < (small ? 9 : 17)
@@ -334,7 +347,9 @@ export class Person {
   pose(kind: Pose, t: number, much = 1) {
     if (!this.body || this.hidden) return
     const time = performance.now() / 1000
-    const dt = Math.min(0.1, time - this.last)
+    // on a weak machine whoever is further off moves in fewer steps
+    if (Person.sparing && this.away > 7 && time - this.last < (this.away > 22 ? 0.11 : 0.06)) return
+    const dt = Math.min(0.14, time - this.last)
     this.last = time
     // the feet keep to the ground: a step is as long as the way that was really made
     const g = this.group

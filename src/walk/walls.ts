@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { rising, roll } from './stagehand'
 import { noise, SUN } from './sky'
+import { FLAT } from './flat'
 
 export const M = 3.1
 const [COLS, ROWS] = [8, 5]
@@ -41,7 +42,7 @@ function sheets(small: boolean) {
     const c = document.createElement('canvas')
     c.width = S * COLS * k
     c.height = S * ROWS * k
-    return { c, g: c.getContext('2d')!, k: k * S }
+    return { c, g: c.getContext('2d', FLAT)!, k: k * S }
   }
   const [col, deep, lamp] = [sheet(1), sheet(1), sheet(0.5)]
   col.g.fillStyle = '#fff'
@@ -395,7 +396,7 @@ const AMONG = `#include <lights_fragment_end>
 export function wallSkin(small: boolean, /** the lamp over the door the walk begins at */ porch: THREE.Vector3 | null = null) {
   const flat1 = document.createElement('canvas')
   flat1.width = flat1.height = 1
-  const g1 = flat1.getContext('2d')!
+  const g1 = flat1.getContext('2d', FLAT)!
   g1.fillStyle = 'rgb(128,128,255)'
   g1.fillRect(0, 0, 1, 1)
   // level until the scan is here
@@ -586,7 +587,7 @@ export function laceSkin() {
   const fine = matchMedia('(max-width: 760px)').matches ? 1 : 1.75
   c.width = n * 4 * fine
   c.height = n * DEEP * fine
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.scale(fine, fine)
   const cell = (i: number, draw: () => void) => {
     g.save()

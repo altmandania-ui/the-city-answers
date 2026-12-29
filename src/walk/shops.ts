@@ -7,7 +7,8 @@ import { roomLight } from './matter'
 import { DOORS, FRONTS, MODELS, kiosk, shutter } from './models'
 import { Album, type Box, Heap, RECT, cut, sheen } from './plates'
 import { bend } from './fold'
-import { breeze, placed, rise, roll } from './stagehand'
+import { placed, roll } from './stagehand'
+import { FLAT } from './flat'
 
 type G = CanvasRenderingContext2D
 export type Front = { m: THREE.Matrix4; says: string; name?: string; group: string; n: number; /** it stands by itself */ alone?: boolean }
@@ -27,7 +28,7 @@ function sheetOfRooms(small: boolean) {
   const c = document.createElement('canvas')
   c.width = CW * 4 * k
   c.height = CH * 6 * k
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.scale(k, k)
   const cell = (i: number, row: number, draw: (r: (x: number, y: number, w: number, h: number, c: string) => void) => void) => {
     g.save()
@@ -266,11 +267,9 @@ function windowSkin(small: boolean) {
   const m = new THREE.MeshStandardMaterial({ color: '#0A0C0D', roughness: 0.06, metalness: 0, envMap: roomLight(), envMapIntensity: 1.15 })
   const map = { value: sheetOfRooms(small) }
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { rise, breeze, rooms: map, dark: bend.night })
+    Object.assign(s.uniforms, { rooms: map, dark: bend.night })
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-uniform float rise, breeze;
-attribute float away;
 attribute vec4 shop;
 attribute vec2 door;
 varying vec4 vShop;
@@ -282,8 +281,7 @@ vDoor = door;
 vIn = position;
 vec3 seen = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition;
 vRay = vec3(dot(seen, instanceMatrix[0].xyz) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), seen.y, dot(seen, instanceMatrix[2].xyz));
-float up = clamp(rise * 2.6 - away * 1.6, 0.0, 1.0);
-transformed.y *= max(1.0 - pow(1.0 - up, 3.0), 0.004);`)
+`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D rooms;

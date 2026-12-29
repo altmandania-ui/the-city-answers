@@ -8,6 +8,7 @@ import type { Home } from './home'
 import { C, around, inMetres } from './kit'
 import { grain, matter, tileOf } from './matter'
 import { roll } from './stagehand'
+import { FLAT } from './flat'
 
 /** what the house says of the wall around its door, in metres from the middle of the door */
 export type Front = { paint: string; base: number; /** how far the wall goes on */ left: number; right: number; /** what is free of shops and windows */ freeL: number; freeR: number; /** room behind the door */ deep: number; upstairs: boolean; /** from the door to the pavement */ way: number; canopy: number; /** how much lower than usual the ground floor is */ fit: number }
@@ -19,7 +20,7 @@ type V3 = [number, number, number]
 const scan = (file: string, plain: string) => {
   const c = document.createElement('canvas')
   c.width = c.height = 1
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.fillStyle = plain
   g.fillRect(0, 0, 1, 1)
   const t: THREE.Texture = new THREE.Texture<HTMLCanvasElement | HTMLImageElement>(c)
@@ -156,7 +157,7 @@ class Build {
 function plate(home: Home) {
   const c = document.createElement('canvas')
   ;[c.width, c.height] = [512, 384]
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   g.fillStyle = '#F7F7F2'
   g.fillRect(0, 0, 512, 384)
   g.fillStyle = '#1F4C94'

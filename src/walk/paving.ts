@@ -6,6 +6,7 @@ import type { Land } from './city'
 import { HOUSE, far, onLine } from './ground'
 import { noise } from './sky'
 import { roll } from './stagehand'
+import { FLAT } from './flat'
 
 /** how much lower the road lies than the pavement */
 export const DEEP = 0.13
@@ -16,7 +17,7 @@ const scan = (file: string, colour = true) => {
   const t: THREE.Texture = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}materials/pbr/${file}.webp`, () => t.dispose())
   const one = document.createElement('canvas')
   one.width = one.height = 1
-  const g = one.getContext('2d')!
+  const g = one.getContext('2d', FLAT)!
   g.fillStyle = colour ? '#A8A5A0' : '#8080FF'
   g.fillRect(0, 0, 1, 1)
   if (!t.image) (t.image = one), (t.needsUpdate = true)
@@ -57,7 +58,7 @@ export function framesOf(land: Land): Frame[] {
 
 export type Yard = { kind: number; dir: P2 }
 /** the sheets the ground is reckoned from */
-export function sheetsOf(land: Land, frames: Frame[], yards: Yard[], crowns: { at: P2; r: number; fruit: boolean }[]) {
+export function* sheetsOf(land: Land, frames: Frame[], yards: Yard[], crowns: { at: P2; r: number; fruit: boolean }[]) {
   const [R, n] = [land.radius, land.floor.n]
   const cell = (R * 2) / n
   // the nearest piece of street: only those that can be nearest are asked, eight squares at a time
@@ -69,6 +70,7 @@ export function sheetsOf(land: Land, frames: Frame[], yards: Yard[], crowns: { a
     return Math.hypot(x - f.a[0] - vx * t, z - f.a[1] - vz * t) - f.half
   }
   for (let bz = 0; bz < n; bz += STEP) for (let bx = 0; bx < n; bx += STEP) {
+    if (!bx && bz % (STEP * 8) === 0) yield
     const [mx, mz] = [(bx + STEP / 2) * cell - R, (bz + STEP / 2) * cell - R]
     const all = frames.map((f) => off(f, mx, mz))
     const least = Math.min(...all)
@@ -85,6 +87,7 @@ export function sheetsOf(land: Land, frames: Frame[], yards: Yard[], crowns: { a
       ids[k + 1] = (best + 1) & 255
     }
   }
+  yield
   // the nearest house, on squares of two metres, handed on from square to square
   const m = Math.ceil(n / 4)
   const own = new Int32Array(m * m).fill(-1)
@@ -167,7 +170,7 @@ export function sheetsOf(land: Land, frames: Frame[], yards: Yard[], crowns: { a
   fallen.flipY = false
   return { which, table, fallen, first: frames.length + 1 }
 }
-export type Sheets = ReturnType<typeof sheetsOf>
+export type Sheets = ReturnType<typeof sheetsOf> extends Generator<unknown, infer T> ? T : never
 
 // ---------- how a point of the ground is reckoned
 const HEAD = (R: number, first: number) => `
@@ -333,9 +336,9 @@ vec2 q = vec2(dot(r, a.zw), lat); float seed = b.z, edge = -fromRoad();
 float px = max(widthOf(a.zw), widthOf(side));
 vec3 s0 = texture2D(one1, on * 0.43).rgb, s1 = texture2D(one1, on.yx * 0.17 + 0.37).rgb;
 float age = fract(seed * 7.7);
-vec3 c = mix(${rgb('#8A8B8C')}, ${rgb('#9E9D9A')}, age) * (0.34 + s0 * 1.5) * (0.62 + s1.r * 1.15);
+vec3 c = mix(${rgb('#74767A')}, ${rgb('#8C8B89')}, age) * (0.34 + s0 * 1.5) * (0.62 + s1.r * 1.15);
 // it was poured in strips, each with a little more or less tar, and years of sun lie on it unevenly
-float strip = floor((lat + b.x) / 3.1); c *= 0.95 + 0.1 * hash(vec2(strip, seed)); c *= 0.86 + 0.3 * cloud(vec2(q.x * 0.09, lat * 0.35) + seed);
+float strip = floor((lat + b.x) / 3.1); c *= 0.95 + 0.1 * hash(vec2(strip, seed)); c *= 0.92 + 0.17 * cloud(vec2(q.x * 0.09, lat * 0.35) + seed);
 // single stones shine up out of the tar
 float st = hash(floor(on / 0.011)); c += (step(0.9, st) * 0.1 - step(st, 0.1) * 0.04) * (1.0 - smoothstep(0.003, 0.013, px));
 vec3 bumps = texture2D(one1N, on * 0.43).rgb * 2.0 - 1.0;
@@ -356,13 +359,22 @@ c *= 1.0 - 0.45 * stand * smoothstep(0.42, 0.05, length(drop * vec2(0.8, 1.0)) +
 // patches of another year, with the tar that closed them
 for (int i = 0; i < 2; i++) {
   float u = i == 0 ? 13.0 : 21.0; float k = floor(q.x / u + float(i) * 0.4); float h = hash(vec2(k, seed + float(i) * 13.0));
-  if (h > 0.46) continue;
+  if (h > 0.68) continue;
   float g = hash(vec2(k + 3.0, seed)); vec2 mid = vec2((k - float(i) * 0.4 + 0.5) * u, (hash(vec2(k, 5.0 + seed)) - 0.5) * b.x * 1.5);
   vec2 big = h < 0.16 ? vec2(0.32 + g * 0.2, b.x * 2.0) : vec2(0.8 + g * 3.0, 0.5 + 0.9 * hash(vec2(k, 8.0)));
   vec2 e = abs(q - mid) - big; float d = max(e.x, e.y) + (cloud(on * 3.0) - 0.5) * 0.06;
   float in1 = 1.0 - smoothstep(-px, px, d);
   c = mix(c, c * (g < 0.65 ? vec3(0.6, 0.6, 0.62) : vec3(1.24, 1.21, 1.16)), in1);
   c = mix(c, vec3(0.022), seam(abs(d), 0.018, px) * 0.62 * smoothstep(0.3, 0.5, cloud(on * 2.1)));
+}
+// the trench of a pipe or a cable, all along the street: cut straight, filled darker, sunk a little, closed with tar
+if (fract(seed * 3.3) < 0.72) {
+  float mid1 = (fract(seed * 9.1) - 0.5) * b.x * 1.1, half1 = 0.24 + 0.16 * fract(seed * 4.7); float e = abs(lat - mid1) - half1 + (cloud(vec2(q.x * 0.8, 3.0)) - 0.5) * 0.03;
+  float on1 = smoothstep(0.4, 0.44, cloud(vec2(q.x * 0.045, seed + 11.0))); float in1 = (1.0 - smoothstep(-px, px, e)) * on1;
+  c = mix(c, c * vec3(0.7, 0.71, 0.73), in1); c = mix(c, vec3(0.02), seam(abs(e), 0.013, px) * 0.8 * on1);
+  // and across, to every house
+  float k = floor(q.x / 17.0); float at1 = (k + 0.2 + 0.6 * hash(vec2(k, seed))) * 17.0; float e2 = max(abs(q.x - at1) - 0.2, (lat - mid1) * sign(hash(vec2(k, 2.0)) - 0.5) - b.x * 2.0); float half2 = step(0.0, (lat - mid1) * sign(hash(vec2(k, 2.0)) - 0.5)) * on1 * step(0.35, hash(vec2(k, 7.0)));
+  c = mix(c, c * vec3(0.72, 0.73, 0.75), (1.0 - smoothstep(-px, px, e2)) * half2); c = mix(c, vec3(0.02), seam(abs(e2), 0.012, px) * 0.75 * half2);
 }
 // cracks run where the old asphalt gave way
 float worn = smoothstep(0.5, 0.66, cloudy(on * 0.11 + seed)) * (0.35 + age);
@@ -391,13 +403,13 @@ float s1 = cloudy(on * 0.35), s2 = cloudy(on * 1.3 + 17.0); vec2 lean = vec2(0.0
 vec3 dirt = texture2D(one1, on * 0.5).rgb, turf = texture2D(two1, on * 0.55).rgb, peb = texture2D(three1, on * 0.9).rgb;
 vec3 nd = texture2D(one1N, on * 0.5).rgb * 2.0 - 1.0;
 vec3 soil = mix(${rgb('#A3947A')}, ${rgb('#8D7961')}, s1) * (0.45 + dirt * 2.4);
-vec3 dry = mix(${rgb('#8E9150')}, ${rgb('#B5A56A')}, smoothstep(0.35, 0.65, s1)) * (0.35 + turf.g * 6.0);
+vec3 dry = mix(${rgb('#6E8A3C')}, ${rgb('#A3A35A')}, smoothstep(0.4, 0.72, s1)) * (0.35 + turf.g * 6.0);
 float blade = cloud(on * 38.0) * 0.5 + cloud(on.yx * 71.0) * 0.5; dry *= 0.72 + 0.56 * blade;
 vec4 fell = texture2D(fallen, on / ${(R * 2).toFixed(1)} + 0.5);
 upN = vec3(nd.x, 1.0, -nd.y); vec3 c; rough1 = 0.97;
 float bare = smoothstep(0.44, 0.56, s2 * 0.6 + s1 * 0.4 + fell.r * 0.12);
 vec2 mid;
-if (kind == 1) c = mix(dry, soil, bare);
+if (kind == 1) c = mix(dry, soil, smoothstep(0.55, 0.68, s2 * 0.6 + s1 * 0.4 + fell.r * 0.12));
 else if (kind == 2) c = mix(soil, dry, smoothstep(0.55, 0.68, s2) * 0.8);
 else if (kind == 3) { c = ${rgb('#C9BFAE')} * (0.25 + peb * 1.25); c = mix(c, soil, smoothstep(0.56, 0.68, s2)); upN = normalize(vec3(dFdx(peb.g), 0.0, dFdy(peb.g)) * -2.0 + vec3(0.0, 1.0, 0.0)); }
 else if (kind == 0) { c = pavers(5, q, w, 0.005, seed, ${rgb('#A9A294')}, ${rgb('#BBB2A0')}, 0.4, lean, mid); upright(lean, a.zw, 1.0); c = mix(c, soil, smoothstep(0.6, 0.68, s2) * 0.75); }
@@ -471,7 +483,7 @@ float reach = 0.16 + 0.55 * cloudy(vec2(vq.x * 0.5, 5.0)); float a1 = smoothstep
 rough1 = 1.0; upN = vec3(0.0, 1.0, 0.0); diffuseColor = vec4(${rgb('#3F382E')}, a1 * 0.55);
 `
 const DECAL1 = `
-rough1 = 0.62; upN = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= 0.8 + 0.4 * cloudy(on * 3.0);
+rough1 = 0.95; upN = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= (0.8 + 0.4 * cloudy(on * 3.0)) * (vMapUv.x > 0.8 ? 1.0 : 0.62);
 // what is painted with a stencil wears off; iron does not
 if (vMapUv.x > 0.8) { diffuseColor.rgb *= 0.86; diffuseColor.a *= 1.0 - smoothstep(0.56, 0.64, cloudy(on * 5.0) * 0.6 + cloud(on * 80.0) * 0.45); }
 `

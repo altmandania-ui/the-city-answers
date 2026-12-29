@@ -9,6 +9,7 @@ import type { Pose } from './people'
 import { rising, roll } from './stagehand'
 import { grain, matter } from './matter'
 import type { Mass, V3 } from './schools/mass'
+import { FLAT } from './flat'
 
 const flat = new THREE.Color()
 /** paint on the ground: each piece lies over the one before, and all of it is one sheet */
@@ -73,7 +74,7 @@ const drawn = (w: number, h: number, by: (g: CanvasRenderingContext2D) => void, 
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  by(c.getContext('2d')!)
+  by(c.getContext('2d', FLAT)!)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8

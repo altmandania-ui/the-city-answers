@@ -9,7 +9,10 @@ import { bend } from './fold'
 import { onLine } from './ground'
 import { Hull, bendy, Pile, outline, stuff, type Cut, type Stuff, type V3 } from './hull'
 import { NUMBERS_GLSL, numbers } from './numbers'
+import { bag, rider, scooter, thingSkin, Form as Body } from './models'
+import { onBag, onBox, onCoat, plate, printed, type House } from './prints'
 import { Setter, placed, roll } from './stagehand'
+import { FLAT } from './flat'
 
 export type Kind = 'hatch' | 'cross' | 'sedan' | 'van' | 'taxi'
 /** 0 is looked at from two metres, 1 from over the road, 2 from the end of the street */
@@ -530,7 +533,7 @@ function street() {
   const c = document.createElement('canvas')
   c.width = w
   c.height = hh
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   const line = hh / 2
   const sky = g.createLinearGradient(0, 0, 0, line)
   for (const [at, col] of [[0, '#5f9bd3'], [0.45, '#8fc0e6'], [0.8, '#d3e4ee'], [1, '#f1ede2']] as const) sky.addColorStop(at, col)
@@ -629,7 +632,7 @@ export const COATS = ['#D2D3D0', '#CFD0CC', '#D6D7D4', '#CBCCC8', '#D0D1CD', '#D
 function shade() {
   const c = document.createElement('canvas')
   c.width = c.height = 64
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   const d = g.createImageData(64, 64)
   const soft = (k: number) => { const t = Math.min(1, Math.max(0, (0.5 - Math.abs(k)) / 0.13)); return t * t * (3 - 2 * t) }
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) d.data[(y * 64 + x) * 4 + 3] = 255 * soft((x + 0.5) / 64 - 0.5) * soft((y + 0.5) / 64 - 0.5)
@@ -637,7 +640,7 @@ function shade() {
   return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
 }
 const sheet = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-const sizeOf = (k: Kind | 'bus') => { if (k === 'bus') return { long: BUS.F - BUS.R, wide: BUS.W * 2 }; const f = FORMS[k === 'taxi' ? 'sedan' : k]; return { long: f.F - f.R, wide: f.W * 2 } }
+const sizeOf = (k: Kind | 'bus' | House) => { if (k === 'bis' || k === 'wolt') return { long: 1.95, wide: 0.62 }; if (k === 'bus') return { long: BUS.F - BUS.R, wide: BUS.W * 2 }; const f = FORMS[k === 'taxi' ? 'sedan' : k]; return { long: f.F - f.R, wide: f.W * 2 } }
 
 // ---- where they stand
 /** one car that stands: where its middle is, how it is turned, and how long the photo has it */
@@ -682,16 +685,30 @@ export function* park(set: Setter, path: P2[], street: Stand[], small: boolean):
 }
 
 // ---- those that drive
+/** somebody on a scooter with food behind them, driving towards +x: all of one piece, and what is printed on it */
+const courier = (h: House) => {
+  const k = new Body()
+  const orange = h === 'bis'
+  scooter(k, orange ? '#F2701D' : '#24282B', orange ? '#F2701D' : null, false)
+  rider(k, orange ? '#EE6A1A' : '#0D93B5', orange ? '#1B1D20' : '#E4E6E3', null, orange ? '#23272C' : '#39465A')
+  if (!orange) bag(k, '#0E9FC4')
+  return {
+    body: k.done().rotateY(Math.PI / 2),
+    print: mergeGeometries([plate(0, true), ...(orange ? [...onBox(h), ...onCoat()] : onBag(h))]).rotateY(Math.PI / 2),
+  }
+}
+type Goes = Kind | 'bus' | House
+const isFood = (k: Goes): k is House => k === 'bis' || k === 'wolt'
 export class Traffic {
   private skin = carSkin(true)
-  private sets: { kind: Kind | 'bus'; near: boolean; list: { m: THREE.InstancedMesh; going: THREE.InstancedBufferAttribute }[]; n: number }[] = []
+  private sets: { kind: Goes; near: boolean; list: { m: THREE.InstancedMesh; going: THREE.InstancedBufferAttribute }[]; n: number }[] = []
   private under: THREE.InstancedMesh
-  private kinds: (Kind | 'bus')[]
+  private kinds: Goes[]
   private coats: THREE.Color[]
   private n = 0
-  /** for each of them, whether it is a bus */
-  constructor(group: THREE.Group, buses: boolean[]) {
-    this.kinds = buses.map((b, i) => { const r = roll(i + 57); return b ? 'bus' : r > 0.86 ? 'taxi' : r > 0.76 ? 'van' : r > 0.52 ? 'sedan' : r > 0.24 ? 'cross' : 'hatch' })
+  /** for each of them, whether it is a bus, or somebody with food */
+  constructor(group: THREE.Group, buses: (boolean | House)[]) {
+    this.kinds = buses.map((b, i) => { const r = roll(i + 57); return typeof b === 'string' ? b : b ? 'bus' : r > 0.86 ? 'taxi' : r > 0.76 ? 'van' : r > 0.52 ? 'sedan' : r > 0.24 ? 'cross' : 'hatch' })
     this.coats = this.kinds.map((k, i) => (k === 'taxi' ? COATS[0] : COATS[Math.floor(roll(i + 131) * COATS.length)]))
     this.skin.finish()
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, most: number) => {
@@ -705,7 +722,15 @@ export class Traffic {
       group.add(o)
       return { m: o, going }
     }
+    const [paint, print] = [thingSkin(), printed(true)]
+    paint.shine()
     for (const kind of new Set(this.kinds)) for (const near of [true, false]) {
+      if (isFood(kind)) {
+        if (!near) continue
+        const [g, most] = [courier(kind), this.kinds.filter((k) => k === kind).length]
+        this.sets.push({ kind, near, list: [mesh(g.body, paint.m, most), mesh(g.print, print, most)], n: 0 })
+        continue
+      }
       const most = this.kinds.filter((k) => k === kind).length
       const { body, glass } = kind === 'bus' ? bus(near ? 0 : 1) : car(kind, near ? 0 : 1, near)
       const list = [mesh(body, this.skin.body, most), ...(glass ? [mesh(glass, this.skin.glass, most)] : [])]
@@ -729,11 +754,11 @@ export class Traffic {
   /** `turned`: how far it has gone, in metres; `brake`: 0 to 1; `away`: from the eye */
   set(i: number, x: number, z: number, turn: number, size: number, turned: number, brake: number, away: number) {
     const kind = this.kinds[i]
-    const s = this.sets.find((o) => o.kind === kind && o.near === away < (kind === 'bus' ? 45 : 24))!
+    const s = this.sets.find((o) => o.kind === kind && (isFood(kind) || o.near === away < (kind === 'bus' ? 45 : 24)))!
     const at = placed(x, 0.02, z, turn, size)
-    const angle = (turned / (kind === 'bus' ? BUS.r : FORMS[kind === 'taxi' ? 'sedan' : kind].r)) % (Math.PI * 2)
+    const angle = (turned / (kind === 'bus' ? BUS.r : isFood(kind) ? 0.24 : FORMS[kind === 'taxi' ? 'sedan' : kind].r)) % (Math.PI * 2)
     for (const { m, going } of s.list) m.setMatrixAt(s.n, at), going.setXYZ(s.n, angle, brake, roll(i + 0.37))
-    s.list[0].m.setColorAt(s.n, this.coats[i])
+    if (!isFood(kind)) s.list[0].m.setColorAt(s.n, this.coats[i])
     s.n++
     const o = sizeOf(kind)
     this.under.setMatrixAt(this.n++, at.multiply(placed(0, 0.012, 0, 0, o.long * 1.05, 1, o.wide * 1.22)))

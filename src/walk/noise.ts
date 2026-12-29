@@ -1,11 +1,10 @@
-// What the street sounds like: the hum of the town, tyres and a bus going by, her steps, birds by day and crickets after dark, the
-// ticking of a pedestrian light, a school yard, a building site behind its fence. All of it far under the notes of the
-// installations. The hum, the birds, the yard, the site, the tyres and the steps are field recordings cut to short loops
-// (public/sound, who made them is in public/materials/CREDITS.md). Under it all lies a long stretch of a real street of Tel Aviv,
-// as it was recorded. What stands in one place is heard from that place, and the house fronts throw it back. The crickets, the
-// light, the leaves, the air conditioners, the bicycles and the doors of the bus are made here.
+// What the street sounds like. Everything here was recorded outdoors in real streets, most of them in Tel Aviv and around it: a busy
+// street under it all, a quiet one where the way turns off, another for the evening, and over them single things, each from where it is:
+// a car that comes, goes by and is gone, a bus that lets its air out and pulls away, a horn, people who pass and talk, a school yard,
+// a building site, a dove. Who recorded what is in public/materials/CREDITS.md. Only the ticking of a pedestrian light is made here:
+// in the street it is made by a box as well.
 type P2 = [number, number]
-type Moving = { at: P2; speed: number }
+type Moving = { /** the same one every time */ who: object; at: P2; speed: number; two: boolean }
 export type Heard = {
   dt: number
   her: P2
@@ -17,36 +16,37 @@ export type Heard = {
   cars: readonly Moving[]
   bus: Moving | null
   signal: null | 'red' | 'green'
+  /** somebody has just leaned on the horn, there */
+  horn: P2 | null
+  /** and who has just called out */
+  words: readonly { at: P2; child: boolean }[]
   schoolDistance: number
   siteDistance: number | null
-  /** who else walks near, and the bicycles: where they are now */
+  /** how wide the street is that she walks along: half of it, in metres */
+  wide: number
+  /** who else walks near: where they are now */
   walkers: readonly { at: P2; child: boolean }[]
-  bikes: readonly P2[]
-  /** the nearest air conditioner that hangs over the pavement, and the nearest tree */
-  cooler: P2 | null
+  /** the nearest tree */
   tree: { at: P2; away: number } | null
 }
-const FILES = ['hum', 'town', 'birds', 'yard', 'site', 'car', 'steps'] as const
+/** the street first: it is what one hears at once. The rest comes when it comes */
+const FILES = ['street', 'steps', 'pass', 'calm', 'horn', 'talk', 'birds', 'bus', 'idle', 'yard', 'site', 'evening'] as const
 type File = (typeof FILES)[number]
 /** seconds of each loop. Every file holds a little more of the same at both ends, so that no player cuts a hole at the seam */
-const LONG = { hum: 15, town: 110, birds: 24, yard: 21.8, site: 15.5, car: 3.4 }
+const LONG = { street: 101, calm: 59.5, evening: 118, idle: 6.8, yard: 52.7, site: 29 }
+type Loop = keyof typeof LONG
 const SEAM = 0.12
-const STEPS = 8
-const SLOT = 0.3
-/** how loud each is at its loudest. The notes of the installations peak at 0.05 */
-const LOUD = { hum: 0.02, town: 0.075, leaves: 0.008, cooler: 0.02, others: 0.034, bike: 0.007, air: 0.03, birds: 0.042, yard: 0.05, site: 0.038, car: 0.13, bus: 0.15, steps: 0.05, crickets: 0.006, light: 0.014 }
-const NEAR = 6
+const [STEPS, SLOT] = [8, 0.3]
+/** in pass.mp3 every one is six seconds long and is nearest after 2.6: five cars, and then two scooters */
+const PASS = { long: 6, near: 2.6, cars: 5, two: 2 }
+/** how loud each is at its loudest. The recordings are all brought to the same level */
+const LOUD = { street: 0.62, calm: 0.5, evening: 0.5, pass: 0.75, idle: 0.3, bus: 0.6, horn: 0.5, talk: 0.55, yard: 0.75, site: 0.6, birds: 0.34, steps: 0.32, others: 0.2, light: 0.05 }
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
 const soft = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
-
-/** the same car as a moment ago: in one frame none goes further than this */
-const near = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 2.2
-
-/** one car that is heard: which one it is changes only while it is silent */
-type Voice = { gain: GainNode; pan: StereoPannerNode; dull: BiquadFilterNode; source: AudioBufferSourceNode; at: P2 | null; away: number; bus: boolean; pitch: number }
+type Voice = { who: object | null; gain: GainNode; pan: StereoPannerNode; until: number; loud: number }
 
 export class Noise {
   private audio: AudioContext
@@ -55,25 +55,27 @@ export class Noise {
   private quiet = false
   private buffers = new Map<File, AudioBuffer>()
   private playing: AudioScheduledSourceNode[] = []
-  private levels = new Map<'hum' | 'town' | 'birds' | 'yard' | 'site' | 'leaves' | 'cooler', GainNode>()
-  private sides = new Map<'leaves' | 'cooler', StereoPannerNode>()
+  private levels = new Map<Loop, GainNode>()
+  private dull = new Map<Loop, BiquadFilterNode>()
+  private sides = new Map<Loop, StereoPannerNode>()
   /** the street between its houses: what goes in here comes back from the walls */
   private walls: ConvolverNode
-  private hiss: AudioBuffer
   private feet = new Map<object, { at: P2; gone: number }>()
-  private wheel = new Map<object, { at: P2; gone: number }>()
   private stood = true
-  private dull = new Map<'yard' | 'site', BiquadFilterNode>()
+  /** the cars that are heard now, and where every car was a moment ago */
   private voices: Voice[] = []
+  private was = new WeakMap<object, { at: P2; v: P2; heard: number }>()
   /** where the first step starts in its file: players differ by some thousandths */
   private first = 0.03
   private walked = 0
   private foot = 0
   private still = 1
   private ticked = 0
-  private sung = 0
   private wait = 0
-  /** all the recordings are here and going */
+  private sings = 3
+  private speaks = 4
+  private last = { pass: -1, talk: -1, birds: -1, horn: -1 }
+  /** the street is here and going */
   readonly ready: Promise<void>
 
   constructor(audio: AudioContext, out: AudioNode) {
@@ -82,66 +84,42 @@ export class Noise {
     // it comes up slowly: the town was there before
     this.all.gain.value = 0
     this.all.connect(out)
-    this.hiss = audio.createBuffer(1, audio.sampleRate * 4, audio.sampleRate)
-    const h = this.hiss.getChannelData(0)
-    for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1
     this.walls = audio.createConvolver()
     this.walls.buffer = this.between()
-    const back = this.gain(0.5)
-    this.walls.connect(back).connect(this.all)
+    this.walls.connect(this.gain(0.4)).connect(this.all)
     this.ready = this.load().catch(() => {})
   }
 
+  private async bring(name: File) {
+    const r = await fetch(`${import.meta.env.BASE_URL}sound/${name}.mp3`)
+    if (!r.ok) throw new Error(name)
+    const b = await this.audio.decodeAudioData(await r.arrayBuffer())
+    if (this.gone) return
+    this.buffers.set(name, b)
+    if (name in LONG) this.lay(name as Loop)
+    if (name === 'steps') this.first = Math.max(0, b.getChannelData(0).findIndex((v) => Math.abs(v) > 0.02)) / this.audio.sampleRate
+  }
   private async load() {
-    const got = await Promise.allSettled(
-      FILES.map(async (name) => {
-        const r = await fetch(`${import.meta.env.BASE_URL}sound/${name}.mp3`)
-        if (!r.ok) throw new Error(name)
-        this.buffers.set(name, await this.audio.decodeAudioData(await r.arrayBuffer()))
-      }),
-    )
-    // one that did not come is only missing, the others play
-    if (this.gone || got.every((g) => g.status === 'rejected')) return
-    for (const name of ['hum', 'birds', 'yard', 'site'] as const) {
-      const gain = this.gain(0)
-      const dull = this.filter(name === 'hum' ? 1500 : 12000)
-      if (!this.loop(name, dull)) continue
-      dull.connect(gain).connect(this.all)
-      this.levels.set(name, gain)
-      if (name === 'yard' || name === 'site') this.dull.set(name, dull)
-    }
-    // the long recording is let through nearly whole
-    const town = this.gain(0)
-    if (this.loop('town', town)) town.connect(this.all), this.levels.set('town', town)
-    for (const [name, hz, q] of [['leaves', 2400, 0.9], ['cooler', 420, 0.7]] as const) {
-      const [level, side] = [this.gain(0), this.audio.createStereoPanner()]
-      level.connect(side).connect(this.all)
-      const air = this.rush(hz, q, level)
-      air.start(0, Math.random() * 3)
-      this.playing.push(air)
-      if (name === 'cooler') {
-        // its fan turns with the net: a hundred beats a second
-        const [o, g] = [this.audio.createOscillator(), this.gain(0.22)]
-        o.type = 'triangle'
-        o.frequency.value = 99.6
-        o.connect(g).connect(level)
-        o.start()
-        this.playing.push(o)
-      }
-      this.levels.set(name, level)
-      this.sides.set(name, side)
-    }
-    for (let i = 0; i < 4; i++) {
-      const [gain, pan, dull] = [this.gain(0), this.audio.createStereoPanner(), this.filter(3000)]
-      const source = this.loop('car', dull)
-      if (!source) break
-      dull.connect(gain).connect(pan).connect(this.all)
-      gain.connect(this.walls)
-      this.voices.push({ gain, pan, dull, source, at: null, away: 0, bus: i === 0, pitch: 1 })
-    }
-    const steps = this.buffers.get('steps')?.getChannelData(0)
-    if (steps) this.first = Math.max(0, steps.findIndex((v) => Math.abs(v) > 0.02)) / this.audio.sampleRate
+    await this.bring(FILES[0])
     this.up(1.6)
+    // one after the other: a weak computer has a street to draw meanwhile. One that does not come is only missing
+    void (async () => {
+      for (const name of FILES.slice(1)) if (!this.gone) await this.bring(name).catch(() => {})
+    })()
+  }
+  /** a loop lies ready, silent, with its own dullness and its own side */
+  private lay(name: Loop) {
+    const [level, dull, side] = [this.gain(0), this.filter(16000), this.audio.createStereoPanner()]
+    const s = this.audio.createBufferSource()
+    s.buffer = this.buffers.get(name)!
+    s.loop = true
+    s.loopStart = SEAM
+    s.loopEnd = SEAM + LONG[name]
+    s.connect(dull).connect(level).connect(side).connect(this.all)
+    // not all from their beginning, or each visit would start with the same car
+    s.start(0, SEAM + Math.random() * LONG[name])
+    this.playing.push(s)
+    this.levels.set(name, level), this.dull.set(name, dull), this.sides.set(name, side)
   }
   /** how a street of four floors answers: a few clear returns from the fronts, then a short tail that loses its high tones */
   private between() {
@@ -162,16 +140,6 @@ export class Noise {
     }
     return b
   }
-  /** a rush of air: leaves, a fan, a door */
-  private rush(from: number, q: number, to: AudioNode, kind: BiquadFilterType = 'bandpass') {
-    const [s, f] = [this.audio.createBufferSource(), this.filter(from)]
-    f.type = kind
-    f.Q.value = q
-    s.buffer = this.hiss
-    s.loop = true
-    s.connect(f).connect(to)
-    return s
-  }
   private gain(v: number) {
     const g = this.audio.createGain()
     g.gain.value = v
@@ -183,20 +151,6 @@ export class Noise {
     f.frequency.value = hz
     f.Q.value = 0.4
     return f
-  }
-  private loop(name: keyof typeof LONG, to: AudioNode) {
-    const buffer = this.buffers.get(name)
-    if (!buffer) return null
-    const s = this.audio.createBufferSource()
-    s.buffer = buffer
-    s.loop = true
-    s.loopStart = SEAM
-    s.loopEnd = SEAM + LONG[name]
-    s.connect(to)
-    // not all from their beginning, or each visit would start with the same bird
-    s.start(0, SEAM + Math.random() * LONG[name])
-    this.playing.push(s)
-    return s
   }
   private up(long: number) {
     const [g, t] = [this.all.gain, this.audio.currentTime]
@@ -215,6 +169,27 @@ export class Noise {
     // looking along +z, left is +x
     return (z * Math.sin(heading) - x * Math.cos(heading)) * 0.8 * soft(0, 4, away)
   }
+  /** one piece of a file, from a place in the street: the further, the softer and the duller, and the walls give some of it back */
+  private once(name: File, from: number, long: number, loud: number, at: P2, h: Heard, now: number, { rate = 1, room = 6, echo = 0.5 } = {}) {
+    const buffer = this.buffers.get(name)
+    if (!buffer) return
+    const away = Math.hypot(at[0] - h.her[0], at[1] - h.her[1])
+    const [s, dull, g, pan] = [this.audio.createBufferSource(), this.filter(Math.max(1400, 14000 - away * 230)), this.gain(loud * room / Math.max(room, away)), this.audio.createStereoPanner()]
+    s.buffer = buffer
+    s.playbackRate.value = rate
+    pan.pan.value = this.side(h.her, h.heading, at, away)
+    s.connect(dull).connect(g).connect(pan).connect(this.all)
+    const back = this.gain(echo * soft(3, 30, away))
+    g.connect(back).connect(this.walls)
+    s.start(now, from + 0.02, long)
+    s.onended = () => (g.disconnect(), pan.disconnect(), back.disconnect())
+  }
+  /** any but the one before */
+  private pick(what: keyof Noise['last'], n: number, from = 0) {
+    let i = from + Math.floor(Math.random() * n)
+    if (i === this.last[what] && n > 1) i = from + ((i - from + 1) % n)
+    return (this.last[what] = i)
+  }
 
   tick(h: Heard) {
     if (this.quiet || this.gone || this.audio.state === 'suspended') return
@@ -224,73 +199,98 @@ export class Noise {
     this.walk(h, now)
     this.light(h.signal, now)
     this.others(h, now)
-    this.doors(h, now)
-    const dark = 1 - soft(5, 6, hour) + soft(18, 19.5, hour)
-    if (dark > 0.05) this.crickets(dark, now)
+    this.coach(h, now)
+    if (h.horn) this.once('horn', this.pick('horn', 4) * 1.8, 1.74, LOUD.horn, h.horn, h, now, { room: 9, echo: 0.8 })
+    const day = soft(5.2, 6.4, hour) * (1 - soft(18, 19.3, hour))
+    this.speech(h, now)
+    if (day > 0.3 && (this.sings -= h.dt) < 0) {
+      this.sings = 5 + Math.random() * 13
+      const a = Math.random() * 6.283
+      const at: P2 = h.tree && h.tree.away < 25 ? h.tree.at : [h.her[0] + Math.cos(a) * 16, h.her[1] + Math.sin(a) * 16]
+      this.once('birds', this.pick('birds', 9) * 4, 3.9, LOUD.birds * (0.6 + Math.random() * 0.4), at, h, now, { room: 9 })
+    }
     // the rest changes slowly
     if ((this.wait -= h.dt) > 0) return
     this.wait = 0.15
-    // the busy hours, and the light ones
-    const rush = Math.max(1 - Math.abs(hour - 8) / 2.5, 1 - Math.abs(hour - 17) / 3, 0)
-    const day = soft(5, 6.5, hour) * (1 - soft(17.5, 19, hour))
     const set = (g: AudioParam | undefined, v: number, slow = 0.5) => void g?.setTargetAtTime(v, now, slow)
-    set(this.levels.get('hum')?.gain, LOUD.hum * (0.6 + 0.4 * rush - 0.15 * dark))
-    set(this.levels.get('town')?.gain, LOUD.town * (0.7 + 0.3 * rush - 0.35 * dark), 1)
-    // the wind comes and goes, and it is heard where a crown is
-    const gust = 0.55 + 0.3 * Math.sin(now * 0.31) + 0.25 * Math.sin(now * 0.83 + 2)
-    set(this.levels.get('leaves')?.gain, h.tree ? LOUD.leaves * Math.max(0.1, gust) * (1 - soft(1, 14, h.tree.away)) : 0, 0.6)
-    if (h.tree) set(this.sides.get('leaves')?.pan, this.side(h.her, h.heading, h.tree.at, h.tree.away))
-    const cool = h.cooler ? Math.hypot(h.cooler[0] - h.her[0], h.cooler[1] - h.her[1]) : 99
-    set(this.levels.get('cooler')?.gain, LOUD.cooler * (1 - soft(3, 13, cool)) * (0.35 + 0.65 * soft(8, 12, hour)), 0.3)
-    if (h.cooler) set(this.sides.get('cooler')?.pan, this.side(h.her, h.heading, h.cooler, cool))
-    // birds are loudest in the first hours
-    set(this.levels.get('birds')?.gain, LOUD.birds * day * (1 - 0.45 * soft(8, 12, hour) + 0.25 * soft(15, 17, hour)))
+    // the busy hours; and a wide street is louder than a side street
+    const rush = Math.max(1 - Math.abs(hour - 8) / 2.5, 1 - Math.abs(hour - 17) / 3, 0)
+    const [busy, dark] = [soft(3, 6.5, h.wide), 1 - day]
+    set(this.levels.get('street')?.gain, LOUD.street * (0.3 + 0.7 * busy) * (0.75 + 0.25 * rush) * day, 1.4)
+    set(this.levels.get('calm')?.gain, LOUD.calm * (1 - 0.7 * busy) * day, 1.4)
+    set(this.levels.get('evening')?.gain, LOUD.evening * dark * (0.45 + 0.55 * busy) * (1 - 0.55 * (hour < 5.5 ? 1 : soft(21, 24, hour))), 1.4)
     // children are in the yard while there is school
     const yard = soft(7, 7.6, hour) * (1 - soft(15.5, 16.5, hour))
-    const [school, site] = [1 - soft(8, 110, h.schoolDistance), h.siteDistance === null ? 0 : 1 - soft(5, 75, h.siteDistance)]
-    set(this.levels.get('yard')?.gain, LOUD.yard * yard * school * school)
-    set(this.dull.get('yard')?.frequency, 500 + 3500 * school)
+    const [school, site] = [1 - soft(6, 110, h.schoolDistance), h.siteDistance === null ? 0 : 1 - soft(4, 75, h.siteDistance)]
+    set(this.levels.get('yard')?.gain, LOUD.yard * yard * school ** 1.8)
+    set(this.dull.get('yard')?.frequency, 900 + 13000 * school ** 2)
     // nobody builds before seven or after five
-    set(this.levels.get('site')?.gain, LOUD.site * site * site * soft(6.8, 7.1, hour) * (1 - soft(16.8, 17.2, hour)))
-    set(this.dull.get('site')?.frequency, 350 + 2400 * site)
+    set(this.levels.get('site')?.gain, LOUD.site * site ** 1.8 * soft(6.8, 7.1, hour) * (1 - soft(16.8, 17.2, hour)))
+    set(this.dull.get('site')?.frequency, 700 + 11000 * site ** 2)
   }
 
+  /** Each car is one recording of one car going by. It is started so early that its loudest moment is when this one is nearest */
   private traffic(h: Heard, now: number) {
-    const all = h.cars.map((who) => ({ who, away: Math.hypot(who.at[0] - h.her[0], who.at[1] - h.her[1]) }))
-    all.sort((a, b) => a.away - b.away)
-    for (const v of this.voices) {
-      const list = v.bus ? (h.bus ? [{ who: h.bus, away: Math.hypot(h.bus.at[0] - h.her[0], h.bus.at[1] - h.her[1]) }] : []) : all.slice(0, this.voices.length - 1)
-      // the same car as before, else one that nobody plays
-      let mine = v.at && list.find((c) => near(c.who.at, v.at!))
-      if (!mine) {
-        const old = v.gain.gain.value
-        if (old > 0.002) v.gain.gain.setTargetAtTime(0, now, 0.12)
-        else {
-          mine = list.find((c) => !this.voices.some((o) => o !== v && o.at && near(o.at, c.who.at)))
-          v.at = null
-          if (mine) {
-            v.away = mine.away
-            // no two cars sound the same
-            v.pitch = v.bus ? 0.62 : 0.86 + Math.random() * 0.26
-            v.source.playbackRate.setValueAtTime(v.pitch, now)
-            v.pan.pan.setValueAtTime(this.side(h.her, h.heading, mine.who.at, mine.away), now)
-          }
-        }
+    for (const c of h.cars) {
+      const o = this.was.get(c.who)
+      if (!o) {
+        this.was.set(c.who, { at: [c.at[0], c.at[1]], v: [0, 0], heard: -99 })
+        continue
       }
-      if (!mine) continue
-      const { who, away } = mine
-      v.at = [who.at[0], who.at[1]]
-      const fast = clamp(who.speed / 9)
-      // coming nearer it is a little higher, and it falls as it goes by
-      const comes = h.dt > 0 ? Math.max(-14, Math.min(14, (v.away - away) / h.dt)) : 0
-      v.away = away
-      // tyres: nearly nothing at a stand, only the bus is heard waiting
-      const loud = (v.bus ? LOUD.bus : LOUD.car) * ((v.bus ? 0.22 : 0.05) + fast * (v.bus ? 0.78 : 0.95)) * (NEAR / Math.max(NEAR, away)) ** 1.6 * (1 - soft(45, 60, away))
-      v.gain.gain.setTargetAtTime(loud, now, 0.08)
-      v.pan.pan.setTargetAtTime(this.side(h.her, h.heading, who.at, away), now, 0.08)
-      v.dull.frequency.setTargetAtTime((v.bus ? 500 : 700) + (v.bus ? 1500 : 3600) * (NEAR / Math.max(NEAR, away)) * (0.4 + 0.6 * fast), now, 0.1)
-      v.source.playbackRate.setTargetAtTime(v.pitch * (0.8 + 0.2 * fast) * (1 + (comes / 340) * 1.6), now, 0.15)
+      if (h.dt > 0) {
+        const v: P2 = [(c.at[0] - o.at[0]) / h.dt, (c.at[1] - o.at[1]) / h.dt]
+        o.v = Math.hypot(...v) > 25 ? [0, 0] : [o.v[0] + (v[0] - o.v[0]) * 0.3, o.v[1] + (v[1] - o.v[1]) * 0.3]
+      }
+      o.at = [c.at[0], c.at[1]]
+      const speed = Math.hypot(...o.v)
+      if (speed < 2 || now - o.heard < 7 || this.voices.length > 2) continue
+      const r: P2 = [o.at[0] - h.her[0], o.at[1] - h.her[1]]
+      const comes = -(r[0] * o.v[0] + r[1] * o.v[1]) / (speed * speed)
+      const near = Math.hypot(r[0] + o.v[0] * comes, r[1] + o.v[1] * comes)
+      if (comes < 0.4 || comes > PASS.near || near > 24) continue
+      const buffer = this.buffers.get('pass')
+      if (!buffer) return
+      const i = c.two ? this.pick('pass', PASS.two, PASS.cars) : this.pick('pass', PASS.cars)
+      const rate = 0.94 + Math.random() * 0.1
+      const [s, gain, pan] = [this.audio.createBufferSource(), this.gain(0), this.audio.createStereoPanner()]
+      s.buffer = buffer
+      s.playbackRate.value = rate
+      s.connect(gain).connect(pan).connect(this.all)
+      const skip = Math.max(0, PASS.near - comes * rate)
+      s.start(now, i * PASS.long + 0.02 + skip, PASS.long - skip - 0.1)
+      const v: Voice = { who: c.who, gain, pan, until: now + (PASS.long - skip) / rate, loud: LOUD.pass * (6 / Math.max(6, near)) * (0.55 + 0.45 * clamp(speed / 10)) }
+      this.voices.push(v)
+      o.heard = now
+      s.onended = () => (gain.disconnect(), pan.disconnect(), void (this.voices = this.voices.filter((x) => x !== v)))
     }
+    for (const v of this.voices) {
+      const c = h.cars.find((x) => x.who === v.who)
+      const o = c && this.was.get(c.who)
+      // one that brakes for the light does not go on sounding as if it drove
+      const goes = o ? soft(0.4, 2.4, Math.hypot(...o.v)) : 0
+      v.gain.gain.setTargetAtTime(v.loud * goes, now, goes > 0.5 ? 0.1 : 0.35)
+      if (c) v.pan.pan.setTargetAtTime(this.side(h.her, h.heading, c.at, Math.hypot(c.at[0] - h.her[0], c.at[1] - h.her[1])), now, 0.08)
+    }
+  }
+  /** the bus is heard all the while; when it stops it lets its air out, and then it pulls away */
+  private coach(h: Heard, now: number) {
+    const away = h.bus ? Math.hypot(h.bus.at[0] - h.her[0], h.bus.at[1] - h.her[1]) : 99
+    const near = 7 / Math.max(7, away)
+    this.levels.get('idle')?.gain.setTargetAtTime(h.bus ? LOUD.idle * near * (1 - soft(40, 60, away)) * (0.7 + 0.3 * clamp(h.bus.speed / 8)) : 0, now, 0.2)
+    if (h.bus) this.sides.get('idle')?.pan.setTargetAtTime(this.side(h.her, h.heading, h.bus.at, away), now, 0.1)
+    const stands = !h.bus || h.bus.speed < 0.25
+    if (stands === this.stood) return
+    this.stood = stands
+    if (h.bus && away < 45) this.once('bus', stands ? 6 : 12, stands ? 1.6 : 5.7, LOUD.bus, h.bus.at, h, now, { room: 8 })
+  }
+
+  /** people who come by are talking, now and then, and whoever called out goes on talking */
+  private speech(h: Heard, now: number) {
+    this.speaks -= h.dt
+    const who = h.words.find((w) => !w.child)?.at ?? (this.speaks < 0 ? h.walkers.filter((w) => !w.child).map((w) => ({ at: w.at, d: Math.hypot(w.at[0] - h.her[0], w.at[1] - h.her[1]) })).filter((w) => w.d < 9).sort((a, b) => a.d - b.d)[0]?.at : undefined)
+    if (!who || this.speaks > 3) return
+    this.speaks = 6 + Math.random() * 7
+    this.once('talk', this.pick('talk', 5) * 4.6, 4.5, LOUD.talk, who, h, now, { room: 4, echo: 0.3 })
   }
 
   /** one step, wherever it falls */
@@ -306,42 +306,21 @@ export class Noise {
     s.start(now, Math.max(0, this.first + Math.floor(Math.random() * STEPS) * SLOT - 0.004), 0.25)
     s.onended = () => (g.disconnect(), pan.disconnect())
   }
-  /** whoever passes has feet, and a bicycle that rolls ticks */
+  /** whoever passes has feet */
   private others(h: Heard, now: number) {
-    const go = (list: Map<object, { at: P2; gone: number }>, key: object, at: P2, every: number, reach: number, heard: (away: number) => void) => {
-      const away = Math.hypot(at[0] - h.her[0], at[1] - h.her[1])
-      if (away > reach) return void list.delete(key)
-      const was = list.get(key)
-      if (!was) return void list.set(key, { at: [at[0], at[1]], gone: Math.random() * every })
-      const by = Math.hypot(at[0] - was.at[0], at[1] - was.at[1])
-      was.at = [at[0], at[1]]
-      if (by > 1.5 || (was.gone += by) < every) return
-      was.gone %= every
-      heard(away)
+    for (const w of h.walkers) {
+      const away = Math.hypot(w.at[0] - h.her[0], w.at[1] - h.her[1])
+      const [was, every] = [this.feet.get(w), w.child ? 0.58 : 0.72]
+      if (away > 11) this.feet.delete(w)
+      else if (!was) this.feet.set(w, { at: [w.at[0], w.at[1]], gone: Math.random() * every })
+      else {
+        const by = Math.hypot(w.at[0] - was.at[0], w.at[1] - was.at[1])
+        was.at = [w.at[0], w.at[1]]
+        if (by > 1.5 || (was.gone += by) < every) continue
+        was.gone %= every
+        this.step(now, LOUD.others * (2.5 / Math.max(2.5, away)) ** 1.3 * (0.7 + Math.random() * 0.5), (w.child ? 1.1 : 0.88) + Math.random() * 0.1, this.side(h.her, h.heading, w.at, away), 5200 - away * 250)
+      }
     }
-    for (const w of h.walkers) go(this.feet, w, w.at, w.child ? 0.58 : 0.72, 13, (away) => this.step(now, LOUD.others * (2.5 / Math.max(2.5, away)) ** 1.3 * (0.7 + Math.random() * 0.5), (w.child ? 1.1 : 0.82) + Math.random() * 0.14, this.side(h.her, h.heading, w.at, away), 4200 - away * 200))
-    for (const b of h.bikes) go(this.wheel, b, b, 0.16, 16, (away) => this.beep(3100 + Math.random() * 500, now, LOUD.bike * (3 / Math.max(3, away)), 0.008, this.side(h.her, h.heading, b, away), 'triangle'))
-  }
-  /** a bus that stops lets its air out and opens; before it goes, it closes */
-  private doors(h: Heard, now: number) {
-    const stands = !h.bus || h.bus.speed < 0.25
-    if (stands === this.stood) return
-    this.stood = stands
-    if (!h.bus) return
-    const away = Math.hypot(h.bus.at[0] - h.her[0], h.bus.at[1] - h.her[1])
-    if (away > 45) return
-    const [g, pan] = [this.gain(0), this.audio.createStereoPanner()]
-    pan.pan.value = this.side(h.her, h.heading, h.bus.at, away)
-    const s = this.rush(2600, 0.6, g)
-    g.connect(pan).connect(this.all)
-    g.connect(this.walls)
-    const loud = LOUD.air * (NEAR / Math.max(NEAR, away)) ** 1.2
-    g.gain.setValueAtTime(0, now)
-    g.gain.linearRampToValueAtTime(loud, now + 0.03)
-    g.gain.exponentialRampToValueAtTime(loud * 0.02, now + (stands ? 0.9 : 0.4))
-    s.start(now, Math.random() * 2)
-    s.stop(now + 1)
-    s.onended = () => (g.disconnect(), pan.disconnect())
   }
 
   /** a step of a child is a little over half a metre, whatever the speed is */
@@ -394,16 +373,6 @@ export class Noise {
       this.beep(880, this.ticked, LOUD.light, 0.03, 0.15, 'triangle')
       this.beep(2350, this.ticked, LOUD.light * 0.5, 0.012, 0.15)
       this.ticked += every
-    }
-  }
-  /** two of them, each in its bush: three quick strokes and a rest */
-  private crickets(dark: number, now: number) {
-    if (this.sung < now) this.sung = now + 0.05
-    while (this.sung < now + 0.25) {
-      const second = Math.random() < 0.4
-      const loud = LOUD.crickets * dark * (second ? 0.45 : 1) * (0.75 + Math.random() * 0.25)
-      for (let i = 0; i < 3; i++) this.beep((second ? 4950 : 4420) + Math.random() * 30, this.sung + i * 0.036, loud, 0.022, second ? 0.6 : -0.5)
-      this.sung += Math.random() < 0.06 ? 2.2 : 0.42 + Math.random() * 0.12
     }
   }
 

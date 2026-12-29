@@ -13,7 +13,7 @@ const DOOR = 1.75 // half the width that a door and its frame take
 export const wayFrom = (land: Land, trip: P2[], h: Pick<Home, 'foot' | 'by'>, end: P2): P2[] =>
   even(h.by ? [...wayThrough(land.floor, [h.foot, h.by[0]], h.foot, h.by[0]), ...wayThrough(land.floor, trip, h.by[1], end)] : wayThrough(land.floor, trip, h.foot, end), 1)
 /** the house to set out from: near the start, its door on a pavement, and no road to cross where one may not */
-export function homeOf(land: Land, real: Real, trip: P2[], end: P2, /** the crossing of the waiting square: a house from which it is really crossed is better */ wait: Crossing | null, /** the installations: the way should pass them, and not begin on top of one */ picks: P2[]): Home | null {
+export function* homeOf(land: Land, real: Real, trip: P2[], end: P2, /** the crossing of the waiting square: a house from which it is really crossed is better */ wait: Crossing | null, /** the installations: the way should pass them, and not begin on top of one */ picks: P2[]): Generator<void, Home | null> {
   const start = trip[0]
   type Found = Home & { d: number; house: number }
   const all: Found[] = []
@@ -62,7 +62,13 @@ export function homeOf(land: Land, real: Real, trip: P2[], end: P2, /** the cros
     }
     return c
   }
-  return near.length ? near.map((o) => ({ o, c: cost(o) })).reduce((b, x) => (x.c < b.c ? x : b)).o : null
+  let best: { o: Found; c: number } | null = null
+  for (const o of near) {
+    yield
+    const c = cost(o)
+    if (!best || c < best.c) best = { o, c }
+  }
+  return best && best.o
 }
 
 /** out through the door, which is to the side of the middle, and straight to the pavement */

@@ -11,6 +11,7 @@ import { HOUSE, PAVED, ROAD, SCHOOL, ZEBRA, even, far, nearestStreet, onLine } f
 import { BAND, DEEP, DOTS, FOOT, Ground, IRON, LANE1, Low, PAINT, SLAB, SOIL, STONES, TILES, framesOf, sheetsOf, type Yard } from './paving'
 import { gardens } from './gardens'
 import { type Setter, roll } from './stagehand'
+import { FLAT } from './flat'
 
 type V3 = [number, number, number]
 export const paint = (hex: string) => new THREE.Color(hex)
@@ -52,7 +53,7 @@ function dusk(land: Land, crowns: { at: P2; r: number }[]) {
   const sheet = () => {
     const c = document.createElement('canvas')
     c.width = c.height = n
-    return { c, g: c.getContext('2d')! }
+    return { c, g: c.getContext('2d', FLAT)! }
   }
   const { c, g } = sheet()
   g.fillStyle = '#fff'
@@ -79,12 +80,32 @@ function dusk(land: Land, crowns: { at: P2; r: number }[]) {
   return t
 }
 
+/** the word that tells who drives to go slowly */
+function slowly() {
+  // the last fifth of the sheet: what is painted there wears off
+  const c = document.createElement('canvas')
+  ;[c.width, c.height] = [1420, 400]
+  const g = c.getContext('2d', FLAT)!
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 8
+  const go = () => {
+    g.clearRect(0, 0, c.width, c.height)
+    ;[g.fillStyle, g.font, g.textAlign, g.textBaseline, g.direction] = ['#E9E6DD', '800 150px Heebo, "Arial Hebrew", sans-serif', 'center', 'middle', 'rtl']
+    // long letters, for who comes driving
+    g.save(), g.translate(1292, 212), g.scale(0.92, 2.5), g.fillText('לאט', 0, 0), g.restore()
+    t.needsUpdate = true
+  }
+  go()
+  void document.fonts?.load('800 40px Heebo').then(go, () => {})
+  return t
+}
 /** iron and other small things that lie in the ground, on one sheet: 0 a round lid, 1 a square one, 2 a water meter, 3 a drain, 4 a bicycle */
 function lids() {
   const c = document.createElement('canvas')
   c.width = 1280
   c.height = 256
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', FLAT)!
   const at = (i: number, draw: () => void) => (g.save(), g.translate(i * 256 + 128, 128), draw(), g.restore())
   const iron = (light: number) => `rgb(${[86, 82, 78].map((v) => Math.round(v * light)).join(',')})`
   const speck = (w: number, h: number, n: number) => {
@@ -157,7 +178,7 @@ export const normals = (line: P2[], round = false): P2[] =>
 export type Run = { line: P2[]; into: P2[]; n: number; kind: string; open: [boolean, boolean] }
 export type Way = { at: P2; into: P2; wide: number; deep: number; n: number; drive: boolean; near: number }
 
-export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[], sights: P2[][], keep: Keep, small: boolean, set: Setter) {
+export function* pavement(group: THREE.Group, land: Land, real: Real, path: P2[], sights: P2[][], keep: Keep, small: boolean, set: Setter) {
   const { to, streets, blocks, floor } = land
   const R = land.radius
   const offWalk = (p: P2) => onLine(p, path).d
@@ -186,6 +207,7 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
     ...real.crowns.map((c) => ({ at: planted(to(c.at)), r: c.r, fruit: false })),
   ].filter((t): t is { at: P2; r: number; fruit: boolean } => !!t.at)
 
+  yield
   // ---- the fronts of the plots: where a wall stands, and where one goes in
   const runs: Run[] = []
   const ways: Way[] = []
@@ -251,6 +273,7 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
     close(false)
   })
 
+  yield
   // ---- the ground: each sheet is painted over the one before, and all else stands on them
   const frames = framesOf(land)
   const yards = land.houses.map((h, i): Yard => {
@@ -260,10 +283,14 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
       const d = far(p, q)
       if (d > best) [best, dir] = [d, [(q[0] - p[0]) / d, (q[1] - p[1]) / d]]
     })
-    return { kind: shopping.has(i) ? 5 : [1, 2, 1, 2, 0, 3, 2, 4, 1][Math.floor(roll(i + 0.31) * 9)], dir }
+    return { kind: shopping.has(i) ? 5 : [1, 2, 1, 1, 0, 3, 1, 4, 1][Math.floor(roll(i + 0.31) * 9)], dir }
   })
   const low = new Low(land)
-  const ground = new Ground(group, land, dusk(land, trees), sheetsOf(land, frames, yards, trees), low)
+  yield
+  const spread = yield* sheetsOf(land, frames, yards, trees)
+  yield
+  const ground = new Ground(group, land, dusk(land, trees), spread, low)
+  yield
   // it is cut into small pieces, so that it can fold: fine where the plan is, wide where there is only haze
   const yard = new THREE.PlaneGeometry(2, 2, small ? 90 : 130, small ? 90 : 130).rotateX(-Math.PI / 2)
   const lies = yard.getAttribute('position') as THREE.BufferAttribute
@@ -275,11 +302,13 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
     return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2)
   }
   const sheets = (all: P2[][][]) => new TessellateModifier(small ? 16 : 9, 12).modify(mergeGeometries(all.map(shape)))
+  yield
   ground.lay(yard, 'yard')
   if (land.gardens.length) ground.lay(sheets(land.gardens.map((g) => [g])), 'park')
   if (land.school) ground.lay(sheets([[land.school.ring]]), 'school')
   if (land.road.length) ground.lay(sheets(land.road), 'road', true)
 
+  yield
   // ---- what is painted on the road
   const [marks, laid] = [new Sheet(), new Sheet()]
   const white = paint('#E9E6DD')
@@ -289,7 +318,8 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
     const p = (a: number, b: number): V3 => [at[0] + (dir[0] * a * long) / 2 + (n[0] * b * wide) / 2, 0, at[1] + (dir[1] * a * long) / 2 + (n[1] * b * wide) / 2]
     ;(down ? lidsLow : lidsUp).quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), [[(i + 0.01) / 5, 1], [(i + 0.99) / 5, 1], [(i + 0.99) / 5, 0], [(i + 0.01) / 5, 0]], white)
   }
-  streets.forEach((st, n) => {
+  for (const [n, st] of streets.entries()) {
+    if (n % 6 === 5) yield
     const line = even(st.line, 3)
     line.forEach((p, i) => {
       if (!i) return
@@ -304,12 +334,19 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
         const near = land.crossings.some((k) => far(k.at, c) < 14 && far(k.at, c) > 2.6)
         if (near || i % 2) marks.flat(c, dir, near ? d + 0.02 : d, 0.12, white, PAINT)
       }
-      if (roll(n * 31 + i) < 0.085) {
+      // the small lids of the water and the gas, one here and one there
+      if (roll(n * 17 + i * 1.3) < 0.2) {
+        const o = (roll(n * 3 + i * 1.9) - 0.5) * st.half * 1.5
+        const small1 = 0.2 + roll(i + n) * 0.14
+        lid(roll(i * 2.1 + n) < 0.5 ? 1 : 2, [c[0] - dir[1] * o, c[1] + dir[0] * o], dir, small1, small1, true)
+      }
+      if (roll(n * 31 + i) < 0.13) {
         const o = (roll(n + i * 3) - 0.5) * st.half
         lid(0, [c[0] - dir[1] * o, c[1] + dir[0] * o], [Math.cos(i), Math.sin(i)], 0.82, 0.82, true)
       }
     })
-  })
+  }
+  yield
   for (const c of land.crossings) {
     const n = across(c.dir)
     for (let x = -c.half + 0.45; x < c.half - 0.2; x += 1) {
@@ -321,6 +358,67 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
       }))
       if (low.wet(at) && !taken) marks.flat(at, c.dir, 3.2, 0.5, white, PAINT)
     }
+  }
+  yield
+  // ---- which way it is driven: arrows on the road, the squares where one waits before a crossing, and a word before the school
+  const axes = (real.signs?.streets ?? []).map((a) => ({ ...a, line: a.line.map(to) }))
+  /** the ways this place is driven: the city knows which streets have only one */
+  const driven = (p: P2, d: P2): P2[] => {
+    const a = axes.map((x) => ({ x, o: onLine(p, x.line) })).filter((x) => x.o.d < 7 && Math.abs(x.o.dir[0] * d[0] + x.o.dir[1] * d[1]) > 0.8).sort((x, y) => x.o.d - y.o.d)[0]
+    if (!a?.x.oneway) return [d, [-d[0], -d[1]]]
+    return [a.o.dir[0] * d[0] + a.o.dir[1] * d[1] > 0 ? d : [-d[0], -d[1]]]
+  }
+  const clearOf = (p: P2, room: number) => floor.at(p) === ROAD && land.crossings.every((k) => far(k.at, p) > room)
+  const arrow = (p: P2, d: P2) => {
+    const n = across(d)
+    const at = (a: number, b: number): V3 => [p[0] + d[0] * a + n[0] * b, 0, p[1] + d[1] * a + n[1] * b]
+    const uv: [P2, P2, P2, P2] = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    marks.quad(at(-2, -0.08), at(0.5, -0.08), at(0.5, 0.08), at(-2, 0.08), uv, white, PAINT)
+    marks.quad(at(0.5, -0.36), at(2, 0), at(2, 0), at(0.5, 0.36), uv, white, PAINT)
+  }
+  const arrows: P2[] = []
+  for (const [n, st] of streets.entries()) {
+    if (st.half < 2.6) continue
+    const line = even(st.line, 4)
+    line.forEach((p, i) => {
+      if (i < 3 || i > line.length - 3 || i % 8 !== 4 || offWalk(p) > 90) return
+      const q = line[i - 1]
+      const l = far(p, q) || 1
+      const d: P2 = [(p[0] - q[0]) / l, (p[1] - q[1]) / l]
+      const ways1 = driven(p, d)
+      // where both ways share a narrow road nobody paints arrows
+      if (ways1.length > 1 && st.half < 4.2) return
+      for (const w of ways1) {
+        const o = ways1.length > 1 ? st.half / 2 : 0
+        // one drives on the right
+        const at: P2 = [p[0] - w[1] * o, p[1] + w[0] * o]
+        if ([-2, 0, 2].every((k) => clearOf([at[0] + w[0] * k, at[1] + w[1] * k], 6)) && arrows.every((a) => far(a, at) > 9)) arrows.push(at), arrow(at, w)
+      }
+    })
+    void n
+  }
+  for (const c of land.crossings) {
+    // by a traffic light the line is that of carlight.ts
+    if (c.lit || offWalk(c.at) > 110) continue
+    const ways1 = driven(c.at, c.dir)
+    for (const w of ways1) {
+      const [n, two] = [[-w[1], w[0]] as P2, ways1.length > 1]
+      for (let x = two ? 0.3 : -c.half + 0.35; x < c.half - 0.4; x += 0.9) {
+        const at: P2 = [c.at[0] - w[0] * 2.85 + n[0] * (x + 0.25), c.at[1] - w[1] * 2.85 + n[1] * (x + 0.25)]
+        if (low.wet(at) && land.crossings.every((k) => k === c || far(k.at, at) > k.half + 1)) marks.flat(at, w, 0.4, 0.5, white, PAINT)
+      }
+    }
+  }
+  const [slow, slowAt] = [new Sheet(), [] as P2[]]
+  if (land.school) for (const c of land.crossings.filter((k) => ring && onLine(k.at, ring).d < 45)) for (const w of driven(c.at, c.dir)) {
+    const two = driven(c.at, c.dir).length > 1
+    const o = two ? c.half / 2 : 0
+    const at: P2 = [c.at[0] - w[0] * 13 - w[1] * o, c.at[1] - w[1] * 13 + w[0] * o]
+    if (slowAt.length > 3 || slowAt.some((s) => far(s, at) < 25) || ![-1.6, 0, 1.6].every((k) => clearOf([at[0] + w[0] * k, at[1] + w[1] * k], 5)) || arrows.some((a) => far(a, at) < 4.5)) continue
+    slowAt.push(at)
+    const n: P2 = [-w[1], w[0]]
+    const p = (a: number, b: number): V3 => [at[0] + w[0] * a + n[0] * b, 0, at[1] + w[1] * a + n[1] * b]
+    slow.quad(p(-1.5, -0.95), p(1.5, -0.95), p(1.5, 0.95), p(-1.5, 0.95), [[0.82, 0], [0.82, 1], [1, 1], [1, 0]], white)
   }
   // ---- the ways for bicycles, on the road or on the pavement as the city has them
   const green = paint('#86AD8C')
@@ -373,6 +471,7 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
   const [yellow, pale] = [paint('#D2A63A'), paint('#B9B5AB')]
   const dark = [paint('#A29D94'), paint('#ADA79B'), paint('#9A958D')]
   for (const rings of land.road) for (const r of rings) {
+    yield
     const open = far(r[0], r[r.length - 1]) < 0.05 ? r.slice(0, -1) : r
     const line = even([...open, open[0]], 1).slice(0, -1)
     const turn = open.reduce((s, p, j) => s + p[0] * open[(j + 1) % open.length][1] - open[(j + 1) % open.length][0] * p[1], 0) > 0 === (r === rings[0]) ? -1 : 1 // away from the asphalt, on the inside of a block as well
@@ -424,12 +523,15 @@ export function pavement(group: THREE.Group, land: Land, real: Real, path: P2[],
       }
     })
   }
+  yield
   ground.lay(marks.done(), 'laid', true)
   const irons = lids()
   if (lidsLow.at.length) ground.lay(lidsLow.done(), 'decal', true, irons)
+  if (slow.at.length) ground.lay(slow.done(), 'decal', true, slowly())
   if (land.paved.length) ground.lay(sheets(land.paved), 'paved')
   if (laneOn.at.length) ground.lay(laneOn.done(), 'laid')
 
+  yield
   // ---- the ways to the houses, and the pits of the trees
   const grass: { at: P2; high: number; col: THREE.Color }[] = []
   for (const w of ways) {
@@ -503,5 +605,6 @@ float soft1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
   kerbs.receiveShadow = true
   kerbs.frustumCulled = false
   group.add(kerbs)
-  gardens(group, land, { runs, ways, grass, cement }, path, small, set)
+  yield
+  yield* gardens(group, land, { runs, ways, grass, cement, yards: yards.map((y) => y.kind) }, path, small, set)
 }
