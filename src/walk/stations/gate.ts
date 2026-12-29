@@ -692,7 +692,7 @@ export const GATE: Record<number, (k: Kit) => void> = {
     // the fence that was here before
     const bars: G[] = Array.from({ length: 27 }, (_, i) => slab(0.02, 1.72, 0.02, -1.98 + i * 0.13, 0.1, -0.68, 0.003))
     for (const y of [0.2, 1.7]) bars.push(slab(3.5, 0.045, 0.03, -0.3, y, -0.68, 0.004))
-    k.solid(join(bars), '#E8E5DE', [0, 0, 0], { of: 'enamel' })
+    k.host(() => k.solid(join(bars), '#E8E5DE', [0, 0, 0], { of: 'enamel' }))
     const posts: G[] = []
     for (const x of [-1.55, -0.3, 0.95]) {
       posts.push(slab(0.07, 1.96, 0.05, x, 0, -0.615, 0.006), slab(0.2, 0.012, 0.18, x, 0, -0.6, 0.003))

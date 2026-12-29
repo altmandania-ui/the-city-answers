@@ -67,29 +67,30 @@ export const STREET: Record<number, (k: Kit) => void> = {
     const drums = [-0.68, 0.68].map((x, j) => {
       const colour = j ? C.red : '#A9D0B4'
       // ---- the post, as the city sets it: footing, flange, nuts, stiffeners, the little door for the wires
-      one(k, '#C9C4BA', 'concrete', [slab(0.46, 0.062, 0.46, x, -0.03, 0, 0.012)])
-      one(k, '#AEB3B2', 'enamel', [
-        slab(0.32, 0.018, 0.32, x, 0.03, 0, 0.004),
-        ...[0, 1, 2, 3].map((i) => new THREE.ExtrudeGeometry(new THREE.Shape([[0.06, 0], [0.135, 0], [0.135, 0.02], [0.066, 0.13], [0.06, 0.13]].map((p) => new THREE.Vector2(...p))), { depth: 0.008, bevelEnabled: false }).translate(0, 0.048, -0.004).rotateY((i * Math.PI) / 2).translate(x, 0, 0)),
-      ])
-      k.solid(around(new THREE.CylinderGeometry(0.048, 0.07, 3.95, 40), 0.07, 3.95, 'enamel'), '#B4B9B8', [x, 0.03 + 3.95 / 2, 0], { of: 'enamel' })
-      one(k, '#9BA09F', 'steel', [
-        ...[-1, 1].flatMap((a) => [-1, 1].map((b) => bolt(x + a * 0.125, 0.048, b * 0.125, 1.15))),
-        pipe(0.074, 0.014, x, 0.048, 0, 36), pipe(0.0725, 0.006, x, 0.36, 0, 36), pipe(0.0715, 0.006, x, 0.66, 0, 36),
-        new THREE.CylinderGeometry(0.011, 0.011, 0.012, 16).rotateX(Math.PI / 2).translate(x, 0.585, 0.071),
-      ])
-      one(k, '#A6ABAA', 'enamel', [new THREE.CylinderGeometry(0.0695, 0.0705, 0.24, 14, 1, true, -0.55, 1.1).translate(x, 0.51, 0)])
-      wear(k, [
-        ...pole(x, 0, 0.0695, 0.05, 0.76, j + 1), ...pole(x, 0, 0.0625, 2.05, 2.7, j + 3).filter((m) => m.m !== 'soil'),
-        { m: 'dust', at: [x, 0.032, 0], w: 0.46, h: 0.46, on: 'top' }, { m: 'ring', at: [x + 0.06, 0.048, 0.03], w: 0.26, h: 0.24, on: 'top' }, { m: 'edge', at: [x, 0.012, 0.23], w: 0.46, h: 0.036, k: 0.6 },
-        ...[-1, 1].map((a): Worn => ({ m: 'rust', at: [x + a * 0.125, 0.048, 0.145], w: 0.06, h: 0.06, on: 'top', k: 0.9 })),
-        // the rims of the drum take the blows that miss it
-        ...[0, 1, 2, 3, 4, 5].flatMap((i): Worn[] => [{ m: 'edge', at: [x, HIGH + 0.004, 0], w: 0.22, h: 0.016, r: R + 0.0085, turn: i - 2.5, k: 0.9 }, { m: 'edge', at: [x, LOW - 0.006, 0], w: 0.22, h: 0.016, r: R + 0.0085, turn: i - 2.1, k: 0.9 }]),
-      ])
-      // the lamp: a flat dark head on top, as in the drawing
-      one(k, '#4C4844', 'enamel', [slab(0.24, 0.05, 0.62, x, 4.0, 0.12, 0.018), slab(0.13, 0.05, 0.2, x, 4.045, 0, 0.012), pipe(0.062, 0.08, x, 3.94, 0, 28), ...Array.from({ length: 6 }, (_, i) => slab(0.2, 0.018, 0.012, x, 4.045, 0.16 + i * 0.04, 0.002))])
-      one(k, '#F4EFDF', 'enamel', [slab(0.18, 0.008, 0.36, x, 3.994, 0.2, 0.003)])
-
+      k.host(() => {
+        one(k, '#C9C4BA', 'concrete', [slab(0.46, 0.062, 0.46, x, -0.03, 0, 0.012)])
+        one(k, '#AEB3B2', 'enamel', [
+          slab(0.32, 0.018, 0.32, x, 0.03, 0, 0.004),
+          ...[0, 1, 2, 3].map((i) => new THREE.ExtrudeGeometry(new THREE.Shape([[0.06, 0], [0.135, 0], [0.135, 0.02], [0.066, 0.13], [0.06, 0.13]].map((p) => new THREE.Vector2(...p))), { depth: 0.008, bevelEnabled: false }).translate(0, 0.048, -0.004).rotateY((i * Math.PI) / 2).translate(x, 0, 0)),
+        ])
+        k.solid(around(new THREE.CylinderGeometry(0.048, 0.07, 3.95, 40), 0.07, 3.95, 'enamel'), '#B4B9B8', [x, 0.03 + 3.95 / 2, 0], { of: 'enamel' })
+        one(k, '#9BA09F', 'steel', [
+          ...[-1, 1].flatMap((a) => [-1, 1].map((b) => bolt(x + a * 0.125, 0.048, b * 0.125, 1.15))),
+          pipe(0.074, 0.014, x, 0.048, 0, 36), pipe(0.0725, 0.006, x, 0.36, 0, 36), pipe(0.0715, 0.006, x, 0.66, 0, 36),
+          new THREE.CylinderGeometry(0.011, 0.011, 0.012, 16).rotateX(Math.PI / 2).translate(x, 0.585, 0.071),
+        ])
+        one(k, '#A6ABAA', 'enamel', [new THREE.CylinderGeometry(0.0695, 0.0705, 0.24, 14, 1, true, -0.55, 1.1).translate(x, 0.51, 0)])
+        wear(k, [
+          ...pole(x, 0, 0.0695, 0.05, 0.76, j + 1), ...pole(x, 0, 0.0625, 2.05, 2.7, j + 3).filter((m) => m.m !== 'soil'),
+          { m: 'dust', at: [x, 0.032, 0], w: 0.46, h: 0.46, on: 'top' }, { m: 'ring', at: [x + 0.06, 0.048, 0.03], w: 0.26, h: 0.24, on: 'top' }, { m: 'edge', at: [x, 0.012, 0.23], w: 0.46, h: 0.036, k: 0.6 },
+          ...[-1, 1].map((a): Worn => ({ m: 'rust', at: [x + a * 0.125, 0.048, 0.145], w: 0.06, h: 0.06, on: 'top', k: 0.9 })),
+          // the rims of the drum take the blows that miss it
+          ...[0, 1, 2, 3, 4, 5].flatMap((i): Worn[] => [{ m: 'edge', at: [x, HIGH + 0.004, 0], w: 0.22, h: 0.016, r: R + 0.0085, turn: i - 2.5, k: 0.9 }, { m: 'edge', at: [x, LOW - 0.006, 0], w: 0.22, h: 0.016, r: R + 0.0085, turn: i - 2.1, k: 0.9 }]),
+        ])
+        // the lamp: a flat dark head on top, as in the drawing
+        one(k, '#4C4844', 'enamel', [slab(0.24, 0.05, 0.62, x, 4.0, 0.12, 0.018), slab(0.13, 0.05, 0.2, x, 4.045, 0, 0.012), pipe(0.062, 0.08, x, 3.94, 0, 28), ...Array.from({ length: 6 }, (_, i) => slab(0.2, 0.018, 0.012, x, 4.045, 0.16 + i * 0.04, 0.002))])
+        one(k, '#F4EFDF', 'enamel', [slab(0.18, 0.008, 0.36, x, 3.994, 0.2, 0.003)])
+      })
       // ---- the drum's skin: real holes in a sheet 4 mm thick. Every hole is a square of the sheet with a round cut in it
       const [cols, rows, ways] = [18, 4, 24]
       const [cw, ch, hole] = [TAU / cols, (HIGH - LOW - 0.05) / rows, 0.0165]
@@ -297,23 +298,29 @@ export const STREET: Record<number, (k: Kit) => void> = {
     const xs = [-2, -1, 0, 1, 2].map((i) => i * STEP)
     const [TOP, GAP] = [0.762, 0.062]
     // the kerb, and the painted strip of the road behind it
-    for (const [i, c] of ['#CFC9BD', '#D6D0C5', '#C9C2B5'].entries()) one(k, c, 'concrete', [0, 1, 2, 3, 4].filter((n) => n % 3 === i).map((n) => slab(0.74, 0.15, 0.15, -1.5 + n * 0.75, -0.03 + (n % 2) * 0.002, -0.5, 0.018)))
-    k.box(3.75, 0.03, 0.52, '#C6D6BF', 0, -0.005, -0.85, { of: 'concrete', round: 0.008 })
-    k.box(3.75, 0.034, 0.07, '#EDE8DC', 0, -0.005, -1.13, { of: 'plaster', round: 0.008 })
-    // the pavement they are set in
-    k.box(3.75, 0.012, 0.8, '#8F8A81', 0, -0.008, -0.02, { of: 'concrete', round: 0.004 })
-    for (const [i, c] of ['#CBC6BC', '#D2CDC3', '#C4BFB5'].entries()) one(k, c, 'concrete', Array.from({ length: 20 }, (_, n) => n).filter((n) => (n * 7) % 5 % 3 === i).map((n) => slab(0.369, 0.02, 0.394, -1.6875 + (n % 10) * 0.375, -0.012 + ((n * 3) % 4) * 0.0006, -0.22 + Math.floor(n / 10) * 0.4, 0.005)))
-    one(k, '#41484D', 'enamel', xs.map((x) => turned([[0, 0.02], [0.135, 0.02], [0.14, 0.024], [0.14, 0.03], [0.108, 0.036], [0.1, 0.05], [0.096, 0.085], [0.09, 0.1], [0.083, 0.104], [0.082, 0.58], [0.088, 0.585], [0.0895, 0.595], [0.088, 0.605], [0.082, 0.61], [0.082, 0.66], [0.09, 0.672], [0.094, 0.68], [0.094, 0.694], [0.09, 0.7], [0.0, 0.7]], 48).translate(x, 0, 0)))
-    one(k, '#A7ABA9', 'steel', [
-      ...xs.flatMap((x, n) => [0, 1, 2, 3].map((i) => bolt(x + Math.sin(i * 1.571 + 0.6 + n * 0.12) * 0.121, 0.03, Math.cos(i * 1.571 + 0.6 + n * 0.12) * 0.121, 0.85))),
-      ...xs.map((x) => pipe(0.158, 0.012, x, 0.006, 0, 40)),
-      ...xs.map((x) => pipe(0.03, 0.08, x, 0.69, 0, 20)),
-    ])
-    // every bumper and every bag has met them
-    wear(k, [
-      ...xs.flatMap((x, n): Worn[] => [...pole(x, 0, 0.083, 0.1, 0.57, n + 5), { m: 'edge', at: [x, 0.595, 0], w: 0.2, h: 0.02, r: 0.0895, turn: 0.4 - n * 0.3 }, { m: 'dust', at: [x, 0.0125, 0], w: 0.5, h: 0.5, on: 'top', k: 1 }, { m: 'rust', at: [x + 0.03, 0.0122, 0.2], w: 0.12, h: 0.16, on: 'top', k: 0.55 }]),
+    k.setting('gone', () => {
+      for (const [i, c] of ['#CFC9BD', '#D6D0C5', '#C9C2B5'].entries()) one(k, c, 'concrete', [0, 1, 2, 3, 4].filter((n) => n % 3 === i).map((n) => slab(0.74, 0.15, 0.15, -1.5 + n * 0.75, -0.03 + (n % 2) * 0.002, -0.5, 0.018)))
+      k.box(3.75, 0.03, 0.52, '#C6D6BF', 0, -0.005, -0.85, { of: 'concrete', round: 0.008 })
+      k.box(3.75, 0.034, 0.07, '#EDE8DC', 0, -0.005, -1.13, { of: 'plaster', round: 0.008 })
+      // the pavement they are set in
+      k.box(3.75, 0.012, 0.8, '#8F8A81', 0, -0.008, -0.02, { of: 'concrete', round: 0.004 })
+      for (const [i, c] of ['#CBC6BC', '#D2CDC3', '#C4BFB5'].entries()) one(k, c, 'concrete', Array.from({ length: 20 }, (_, n) => n).filter((n) => (n * 7) % 5 % 3 === i).map((n) => slab(0.369, 0.02, 0.394, -1.6875 + (n % 10) * 0.375, -0.012 + ((n * 3) % 4) * 0.0006, -0.22 + Math.floor(n / 10) * 0.4, 0.005)))
+    })
+    k.host(() => {
+      one(k, '#41484D', 'enamel', xs.map((x) => turned([[0, 0.02], [0.135, 0.02], [0.14, 0.024], [0.14, 0.03], [0.108, 0.036], [0.1, 0.05], [0.096, 0.085], [0.09, 0.1], [0.083, 0.104], [0.082, 0.58], [0.088, 0.585], [0.0895, 0.595], [0.088, 0.605], [0.082, 0.61], [0.082, 0.66], [0.09, 0.672], [0.094, 0.68], [0.094, 0.694], [0.09, 0.7], [0.0, 0.7]], 48).translate(x, 0, 0)))
+      one(k, '#A7ABA9', 'steel', [
+        ...xs.flatMap((x, n) => [0, 1, 2, 3].map((i) => bolt(x + Math.sin(i * 1.571 + 0.6 + n * 0.12) * 0.121, 0.03, Math.cos(i * 1.571 + 0.6 + n * 0.12) * 0.121, 0.85))),
+        ...xs.map((x) => pipe(0.158, 0.012, x, 0.006, 0, 40)),
+        ...xs.map((x) => pipe(0.03, 0.08, x, 0.69, 0, 20)),
+      ])
+      // every bumper and every bag has met them
+      wear(k, [
+        ...xs.flatMap((x, n): Worn[] => [...pole(x, 0, 0.083, 0.1, 0.57, n + 5), { m: 'edge', at: [x, 0.595, 0], w: 0.2, h: 0.02, r: 0.0895, turn: 0.4 - n * 0.3 }, { m: 'dust', at: [x, 0.0125, 0], w: 0.5, h: 0.5, on: 'top', k: 1 }, { m: 'rust', at: [x + 0.03, 0.0122, 0.2], w: 0.12, h: 0.16, on: 'top', k: 0.55 }]),
+      ])
+    })
+    k.setting('gone', () => wear(k, [
       ...row('soil', [-1.875, 0.05, -0.425], 3.75, 0.1, { k: 0.8 }), ...row('dust', [-1.875, 0.0105, 0.05], 3.75, 0.7, { on: 'top', step: 0.75 }), ...row('edge', [-1.875, 0.11, -0.425], 3.75, 0.03, { step: 0.5, k: 0.4 }), { m: 'ring', at: [-0.36, 0.0105, 0.2], w: 0.4, h: 0.3, on: 'top' }, { m: 'crack', at: [1.1, 0.0105, 0.18], w: 0.3, h: 0.38, on: 'top', k: 0.7 },
-    ])
+    ]))
     const coil = new THREE.TubeGeometry(new (class extends THREE.Curve<THREE.Vector3> {
       getPoint(u: number, to = new THREE.Vector3()) {
         const y = clamp((u - 0.08) / 0.84, 0, 1)
@@ -328,8 +335,10 @@ export const STREET: Record<number, (k: Kit) => void> = {
       const rim = g.solid(seatOf.clone(), '#B9BDBB', [0, 0, 0], { of: 'steel' })
       rim.receiveShadow = true
       g.group.position.set(x, TOP, 0)
+      g.group.userData.part = 'cap'
       k.add(g.group)
       const spring = k.solid(coil, '#C4C8C6', [x, 0.7, 0], { of: 'steel' })
+      spring.userData.part = 'spring'
       return { x, glass, body: g.group, spring, y: 0, v: 0, held: false, light: 0, flash: 0 }
     })
     // studs of glass between them, flush with the paving
@@ -725,24 +734,26 @@ export const STREET: Record<number, (k: Kit) => void> = {
     // ---- the ground it stands in, the strip of green behind, the fence: square bars with caps, a rail in front above and below
     const width = FX[1] - FX[0]
     const mid = (FX[0] + FX[1]) / 2
-    k.box(width + 0.16, 0.05, 0.17, '#C9C3B8', mid, -0.032, Z, { of: 'concrete', round: 0.006 })
-    k.box(width + 1.1, 0.045, 0.46, '#A9BF9A', mid + 0.34, -0.02, Z - 0.34, { of: 'rubber', round: 0.012 })
+    k.host(() => k.box(width + 0.16, 0.05, 0.17, '#C9C3B8', mid, -0.032, Z, { of: 'concrete', round: 0.006 }))
+    k.setting('gone', () => k.box(width + 1.1, 0.045, 0.46, '#A9BF9A', mid + 0.34, -0.02, Z - 0.34, { of: 'rubber', round: 0.012 }))
+    k.setting('gone', () => wear(k, row('dust', [FX[0] - 0.2, 0.025, Z - 0.34], width + 1, 0.44, { on: 'top', step: 0.7 })))
     const white = '#EDEAE2'
     const barsAt = Array.from({ length: 21 }, (_, i) => FX[0] + 0.02 + (i * (width - 0.04)) / 20)
-    one(k, white, 'enamel', [
-      ...barsAt.flatMap((x) => [slab(0.034, 1.32, 0.034, x, 0.01, Z, 0.004), slab(0.042, 0.03, 0.042, x, 1.33, Z, 0.005)]),
-      slab(width + 0.02, 0.055, 0.026, mid, 1.2, Z + 0.029, 0.005), slab(width + 0.02, 0.045, 0.026, mid, 0.17, Z + 0.029, 0.005),
-    ])
-    one(k, '#A9ADAB', 'steel', [...[0, 10, 20].flatMap((i) => [slab(0.12, 0.008, 0.12, barsAt[i], 0.018, Z, 0.002), ...[-1, 1].map((s) => bolt(barsAt[i] + s * 0.043, 0.026, Z + 0.038, 0.55))]), ...barsAt.flatMap((x) => [1.2275, 0.1925].map((y) => new THREE.SphereGeometry(0.0065, 10, 6).scale(1, 1, 0.5).translate(x, y, Z + 0.042)))])
-
+    k.host(() => {
+      one(k, white, 'enamel', [
+        ...barsAt.flatMap((x) => [slab(0.034, 1.32, 0.034, x, 0.01, Z, 0.004), slab(0.042, 0.03, 0.042, x, 1.33, Z, 0.005)]),
+        slab(width + 0.02, 0.055, 0.026, mid, 1.2, Z + 0.029, 0.005), slab(width + 0.02, 0.045, 0.026, mid, 0.17, Z + 0.029, 0.005),
+      ])
+      one(k, '#A9ADAB', 'steel', [...[0, 10, 20].flatMap((i) => [slab(0.12, 0.008, 0.12, barsAt[i], 0.018, Z, 0.002), ...[-1, 1].map((s) => bolt(barsAt[i] + s * 0.043, 0.026, Z + 0.038, 0.55))]), ...barsAt.flatMap((x) => [1.2275, 0.1925].map((y) => new THREE.SphereGeometry(0.0065, 10, 6).scale(1, 1, 0.5).translate(x, y, Z + 0.042)))])
+    })
     const face = Z + 0.017
-    wear(k, [
-      ...barsAt.flatMap((x, i): Worn[] => [{ m: 'soil', at: [x, 0.095, face], w: 0.034 * (i % 2 ? -1 : 1), h: 0.15, k: 0.9 }, { m: 'rust', at: [x, 1.115, face], w: 0.033, h: 0.17, k: 0.3 + ((i * 7) % 5) * 0.14 }, { m: i % 3 ? 'scratch' : 'chips', at: [x, 0.42 + ((i * 5) % 7) * 0.09, face], w: 0.033, h: 0.12, k: 0.8 }, { m: 'rain', at: [x, 1.29, face], w: 0.033, h: 0.08, k: 0.8 }]),
-      ...row('edge', [FX[0], 1.211, Z + 0.042], width, 0.022, { step: 0.3, k: 0.9 }), ...row('edge', [FX[0], 0.181, Z + 0.042], width, 0.022, { step: 0.3, k: 0.9 }), ...row('hands', [FX[0], 1.238, Z + 0.042], width, 0.034, { step: 0.3 }),
-      ...row('dust', [FX[0], 0.018, Z + 0.05], width, 0.07, { on: 'top' }), ...[0, 10, 20].map((i): Worn => ({ m: 'rust', at: [barsAt[i], 0.0265, Z + 0.04], w: 0.11, h: 0.04, on: 'top' })),
-      ...row('dust', [FX[0] - 0.2, 0.025, Z - 0.34], width + 1, 0.44, { on: 'top', step: 0.7 }),
-    ])
-
+    k.host(() => {
+      wear(k, [
+        ...barsAt.flatMap((x, i): Worn[] => [{ m: 'soil', at: [x, 0.095, face], w: 0.034 * (i % 2 ? -1 : 1), h: 0.15, k: 0.9 }, { m: 'rust', at: [x, 1.115, face], w: 0.033, h: 0.17, k: 0.3 + ((i * 7) % 5) * 0.14 }, { m: i % 3 ? 'scratch' : 'chips', at: [x, 0.42 + ((i * 5) % 7) * 0.09, face], w: 0.033, h: 0.12, k: 0.8 }, { m: 'rain', at: [x, 1.29, face], w: 0.033, h: 0.08, k: 0.8 }]),
+        ...row('edge', [FX[0], 1.211, Z + 0.042], width, 0.022, { step: 0.3, k: 0.9 }), ...row('edge', [FX[0], 0.181, Z + 0.042], width, 0.022, { step: 0.3, k: 0.9 }), ...row('hands', [FX[0], 1.238, Z + 0.042], width, 0.034, { step: 0.3 }),
+        ...row('dust', [FX[0], 0.018, Z + 0.05], width, 0.07, { on: 'top' }), ...[0, 10, 20].map((i): Worn => ({ m: 'rust', at: [barsAt[i], 0.0265, Z + 0.04], w: 0.11, h: 0.04, on: 'top' })),
+      ])
+    })
     // ---- the flowers
     const bed: [number, number][] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18].map((b, i) => [barsAt[b + 1], [0.94, 0.55, 1.03, 0.68, 1.0, 0.52, 0.93, 0.6, 1.04, 0.66][i]])
     const { front, back, heart, hub, box } = flowerParts()
@@ -764,15 +775,17 @@ export const STREET: Record<number, (k: Kit) => void> = {
 
     // ---- the gate post and the flower that counts
     const [gx, gy, gz] = [1.06, 1.14, Z + 0.09]
-    k.box(0.5, 1.66, 0.17, '#DDD8CD', gx, 0, Z, { of: 'concrete', round: 0.012 })
-    k.box(0.44, 0.03, 0.12, '#8F8A82', gx, -0.02, Z, { of: 'concrete', round: 0.004 })
-    wear(k, [{ m: 'rain', at: [gx, 1.42, Z + 0.085], w: 0.48, h: 0.46 }, { m: 'soil', at: [gx, 0.17, Z + 0.085], w: 0.49, h: 0.33 }, { m: 'hands', at: [gx, gy - 0.05, Z + 0.085], w: 0.48, h: 0.6, k: 0.9 }, { m: 'rain', at: [gx, 0.82, Z + 0.085], w: 0.3, h: 0.36, k: 0.7 }, { m: 'crack', at: [gx - 0.14, 0.36, Z + 0.085], w: 0.18, h: 0.4, k: 0.7 }, { m: 'rain', at: [gx + 0.25, 1.4, Z], w: 0.16, h: 0.5, on: 'right' }, { m: 'soil', at: [gx + 0.25, 0.17, Z], w: 0.16, h: 0.32, on: 'right' }, { m: 'dust', at: [gx, 1.66, Z], w: 0.48, h: 0.16, on: 'top' }])
+    k.host(() => {
+      k.box(0.5, 1.66, 0.17, '#DDD8CD', gx, 0, Z, { of: 'concrete', round: 0.012 })
+      k.box(0.44, 0.03, 0.12, '#8F8A82', gx, -0.02, Z, { of: 'concrete', round: 0.004 })
+      wear(k, [{ m: 'rain', at: [gx, 1.42, Z + 0.085], w: 0.48, h: 0.46 }, { m: 'soil', at: [gx, 0.17, Z + 0.085], w: 0.49, h: 0.33 }, { m: 'hands', at: [gx, gy - 0.05, Z + 0.085], w: 0.48, h: 0.6, k: 0.9 }, { m: 'rain', at: [gx, 0.82, Z + 0.085], w: 0.3, h: 0.36, k: 0.7 }, { m: 'crack', at: [gx - 0.14, 0.36, Z + 0.085], w: 0.18, h: 0.4, k: 0.7 }, { m: 'rain', at: [gx + 0.25, 1.4, Z], w: 0.16, h: 0.5, on: 'right' }, { m: 'soil', at: [gx + 0.25, 0.17, Z], w: 0.16, h: 0.32, on: 'right' }, { m: 'dust', at: [gx, 1.66, Z], w: 0.48, h: 0.16, on: 'top' }])
+    })
     one(k, '#B9BDBB', 'steel', [
       new THREE.TorusGeometry(0.215, 0.006, 10, 64).translate(gx, gy, gz + 0.004), new THREE.CylinderGeometry(0.075, 0.08, 0.03, 40).rotateX(Math.PI / 2).translate(gx, gy, gz + 0.01),
       ...Array.from({ length: 10 }, (_, i) => bar(0.0045, [gx, gy, gz + 0.02], [gx + Math.sin((i / 10) * TAU) * 0.215, gy + Math.cos((i / 10) * TAU) * 0.215, gz + 0.02], 8)),
-      // hinge pins where the gate hangs
-      ...[0.4, 1.3].map((y) => pipe(0.013, 0.09, gx + 0.272, y, Z + 0.04, 16)), ...[0.43, 1.33].map((y) => slab(0.05, 0.03, 0.02, gx + 0.25, y, Z + 0.04, 0.003)),
     ])
+    // hinge pins where the gate hangs
+    k.host(() => one(k, '#B9BDBB', 'steel', [...[0.4, 1.3].map((y) => pipe(0.013, 0.09, gx + 0.272, y, Z + 0.04, 16)), ...[0.43, 1.33].map((y) => slab(0.05, 0.03, 0.02, gx + 0.25, y, Z + 0.04, 0.003))]))
     const leafOf = (z: number) => {
       const s = new THREE.Shape(new THREE.EllipseCurve(0, 0.15, 0.036, 0.056, 0, TAU).getPoints(28) as THREE.Vector2[])
       return new THREE.ExtrudeGeometry(s, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.002, bevelSegments: 2 }).translate(0, 0, z)

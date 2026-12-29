@@ -161,6 +161,13 @@ export class Kit {
     f()
     for (const o of this.group.children.slice(n)) o.userData.setting = as
   }
+  /** The piece of street furniture that the installation is fixed to: a bollard, a lamp post, a fence. Where the street has one of its own
+   *  (src/instreet), only what is added is drawn, on the real one */
+  host(f: () => void, in_: THREE.Object3D = this.group) {
+    const n = in_.children.length
+    f()
+    for (const o of in_.children.slice(n)) o.userData.host = true
+  }
   add<T extends THREE.Object3D>(o: T) {
     this.group.add(o)
     return o

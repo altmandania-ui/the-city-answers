@@ -333,11 +333,14 @@ export const CROSSING: Record<number, (k: Kit) => void> = {
 
     // ---- the post: two lamps above, and at a child's height the bar of time
     const post = k.add(new THREE.Group())
+    post.userData.part = 'post'
+    const pole = new Heap()
+    pole.box('steel', '#9DA09D', 0.26, 0.012, 0.26, 0, 0, 0, 0.003)
+    for (const x of [-1, 1]) for (const z of [-1, 1]) pole.tube('steel', '#C9CBC8', 0.013, 0.014, x * 0.1, 0.012, z * 0.1, 0.013, 6)
+    pole.box('steel', '#B9BBB7', 0.11, 2.95, 0.11, 0, 0.012, 0, 0.012)
+    pole.box('steel', '#9DA09D', 0.12, 0.012, 0.12, 0, 2.962, 0, 0.004)
+    k.host(() => pole.down(k, post), post)
     const p = new Heap()
-    p.box('steel', '#9DA09D', 0.26, 0.012, 0.26, 0, 0, 0, 0.003)
-    for (const x of [-1, 1]) for (const z of [-1, 1]) p.tube('steel', '#C9CBC8', 0.013, 0.014, x * 0.1, 0.012, z * 0.1, 0.013, 6)
-    p.box('steel', '#B9BBB7', 0.11, 2.95, 0.11, 0, 0.012, 0, 0.012)
-    p.box('steel', '#9DA09D', 0.12, 0.012, 0.12, 0, 2.962, 0, 0.004)
     // the eye and the voice of it: a flat radar behind plastic, and a round grille
     p.box('enamel', '#33302D', 0.13, 0.15, 0.05, 0, 2.02, -0.075, 0.014)
     p.box('enamel', '#D9D5CB', 0.09, 0.05, 0.006, 0, 2.105, -0.1, 0.003)
@@ -351,7 +354,8 @@ export const CROSSING: Record<number, (k: Kit) => void> = {
     const time = new THREE.InstancedMesh(new RoundedBoxGeometry(0.27, each - 0.02, 0.014, 2, 0.006), lamp(), cells)
     for (let i = 0; i < cells; i++) time.setMatrixAt(i, new THREE.Matrix4().setPosition(0, low + 0.04 + (i + 0.5) * each, -0.155)), time.setColorAt(i, new THREE.Color('#fff'))
     post.add(time)
-    const show = lights(k, post, 2.27, -0.12, '#2B2826')
+    let show!: ReturnType<typeof lights>
+    k.host(() => { show = lights(k, post, 2.27, -0.12, '#2B2826') }, post)
 
     // ---- how it answers
     const who = feetOf(k)

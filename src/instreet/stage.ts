@@ -6,7 +6,9 @@ import * as THREE from 'three'
 import { build } from '../walk/items'
 import type { Kit } from '../walk/kit'
 import { lightRoom } from '../walk/matter'
-import { groundAt, pointOf, type P2, type View } from './camera'
+import { groundAt, pointOf, upAt, type P2, type View } from './camera'
+import { look, postAt, posts, type Kind, type Post } from './detect'
+import { dress, HOSTS } from './dress'
 import type { Light, Stand } from './saved'
 
 /** how an installation meets the street. `on`: hangs on the wall, stands with its back to it, stands free, stands at the road, lies in
@@ -75,6 +77,7 @@ export class Stage {
   private page = new THREE.Mesh(quad)
   private blank = new THREE.Camera()
   private photo: THREE.Texture | null = null
+  private picture: HTMLCanvasElement | null = null
   private look = { gain: 1, tint: new THREE.Vector3(1, 1, 1), grain: 0.02 }
   private size = { w: 1, h: 1 }
   private rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) })
@@ -84,6 +87,12 @@ export class Stage {
   private box = new THREE.Box3()
   /** what one could walk into: all of it that is neither flat on the ground nor overhead */
   private bulk = new THREE.Box3()
+  /** the same two, without the fence that it is fixed to */
+  private bare = { box: new THREE.Box3(), bulk: new THREE.Box3() }
+  private hosts: THREE.Object3D[] = []
+  /** what is added, on the posts of the picture */
+  private worn: { see: THREE.Group; hide: THREE.Group } | null = null
+  private shade = new THREE.ShadowMaterial({ opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   private skins = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
   private hidden = new THREE.MeshBasicMaterial({ colorWrite: false })
   /** the step of a render that is under way; another call of draw or render ends it */
@@ -113,6 +122,7 @@ export class Stage {
     t.minFilter = THREE.LinearMipmapLinearFilter
     t.anisotropy = 4
     this.photo = t
+    this.picture = img
     this.size = { w: img.width, h: img.height }
     // how light the light parts of the picture are, and of what tint
     const c = document.createElement('canvas')
@@ -142,25 +152,38 @@ export class Stage {
     const k = build(item)
     k.alone = true
     for (let i = 1; i < 4; i++) k.run(i * 0.05, 0)
+    if (item === 214) {
+      // closed, its flowers are grey: some of them are shown as those who passed left them
+      k.alone = false
+      for (const [x, y] of [[-1.75, 0.94], [-1.235, 1.03], [-0.977, 0.68], [-0.46, 0.52], [-0.204, 0.93], [0.312, 1.04]]) k.touch(new THREE.Vector3(x, y, -0.2))
+      k.alone = true
+      for (let i = 1; i < 60; i++) k.run(0.15 + i * 0.05, 0)
+    }
     this.kit = k
     this.hasSetting = k.group.children.some((o) => o.userData.setting)
     // measured without the figures that show how it is used, and without what the street has anyway
     k.group.updateMatrixWorld(true)
-    this.box.makeEmpty()
-    this.bulk.makeEmpty()
+    this.hosts = []
+    k.group.traverse((o) => { if (o.userData.host) this.hosts.push(o) })
+    this.measure(this.box, this.bulk, false)
+    this.measure(this.bare.box, this.bare.bulk, true)
+    this.scene.add(k.group)
+  }
+  private measure(box: THREE.Box3, bulk: THREE.Box3, bare: boolean) {
+    box.makeEmpty()
+    bulk.makeEmpty()
     const b = new THREE.Box3()
-    for (const top of k.group.children) {
-      if (!top.visible || top.userData.setting) continue
+    for (const top of this.kit!.group.children) {
+      if (!top.visible || top.userData.setting || (bare && top.userData.host)) continue
       top.traverseVisible((o) => {
         if (!(o instanceof THREE.Mesh)) return
         b.setFromObject(o)
         if (b.isEmpty()) return
-        this.box.union(b)
-        if (b.max.y > 0.08 && b.min.y < 2) this.bulk.union(b)
+        box.union(b)
+        if (b.max.y > 0.08 && b.min.y < 2) bulk.union(b)
       })
     }
-    if (this.bulk.isEmpty()) this.bulk.copy(this.box)
-    this.scene.add(k.group)
+    if (bulk.isEmpty()) bulk.copy(box)
   }
   /** the wall and the paving of the drawing itself, or only the installation, on what is there in the picture */
   setSetting(on: boolean) {
@@ -178,37 +201,73 @@ export class Stage {
     }
   }
   private get fits(): Fits { return FITS[this.item] ?? { on: 'free' } }
-  private backOf = () => this.fits.back ?? this.box.min.z
+  private backOf = (bare?: boolean) => this.fits.back ?? (bare ? this.bare.box : this.box).min.z
   /** its line to the wall: as it hangs or leans there */
-  atWall = (size = 1) => -this.backOf() * size
+  atWall = (p: { size: number; bare?: boolean } = { size: 1 }) => -this.backOf(p.bare) * p.size
+  /** the turn that shows its front to whoever looks at the picture */
+  facing(p: Stand) {
+    const [v, q] = [this.view!, pointOf(this.view!, p.s, p.t)]
+    const [x, z] = [v.camera.position.x - q.x, v.camera.position.z - q.z]
+    const a = ((Math.atan2(x, z) - Math.atan2(v.across.x, v.across.z)) * 180) / Math.PI
+    // a traffic light is read from the other side
+    return Math.round((((a + (this.item === 1 ? 180 : 0) + 540) % 360) - 180) / 5) * 5
+  }
+  /** what already stands in the picture that this installation can be put on */
+  find(kind: Kind): Post[] {
+    if (!this.view || !this.picture) return []
+    return posts(look(this.picture, this.view), kind).map(({ k: _, ...p }) => p)
+  }
+  /** the post that is under a finger */
+  pick = (kind: Kind, at: P2, like: Post | null): Post | null => (this.view && this.picture ? postAt(look(this.picture, this.view), kind, at, like) : null)
   /** at the road: its back to the road, or its foot on the kerb */
   atKerb = (size = 1) => (this.view?.width ?? 2) - (this.fits.road ? 0 : Math.max(0.12, -this.bulk.min.z) * size + 0.1)
-  /** the ways one would think of first: two places, each with its name */
-  suggest(): { name: string; stand: Stand }[] {
+  /** the ways one would think of first: on what is there already, whole in two places, and with its front to us */
+  suggest(found: Post[]): { name: string; stand: Stand; on?: boolean }[] {
     const v = this.view
     if (!v) return []
     const w = v.width
-    const at = (t: number, turn: number, from = 0): Stand => ({ t, turn, size: 1, s: this.near({ t, turn, size: 1, s: 0 }, from) })
-    const two = (name: string, t: number, turn: number, far: string) => { const a = at(t, turn); return [{ name, stand: a }, { name: far, stand: at(t, turn, a.s + Math.max(2.2, a.s * 0.45)) }] }
-    switch (this.fits.on) {
-      case 'wall': return two('על הקיר, קרוב', this.atWall(), 0, 'על הקיר, בהמשך הדרך')
-      case 'fence': return two('לאורך הגדר, קרוב', this.atWall(), 0, 'לאורך הגדר, בהמשך הדרך')
-      case 'kerb': return two('ליד הכביש, קרוב', this.atKerb(), this.fits.road ? 0 : 180, 'ליד הכביש, בהמשך הדרך')
-      case 'path': return [{ name: 'באמצע המדרכה', stand: at(w / 2, 0) }, { name: 'קרוב לקיר', stand: at(Math.min(w / 2, 0.55), 0) }]
-      case 'road': return [{ name: 'סוגר את הכביש', stand: at(w + 2.6, -90) }, { name: 'סוגר את המדרכה', stand: at(w / 2, -90) }]
-      default: return [{ name: 'ליד הקיר', stand: at(this.atWall(), 0) }, { name: 'ליד הכביש', stand: at(this.atKerb(), 180) }]
+    const host = HOSTS[this.item]
+    const at = (t: number, turn: number, from = -Infinity, bare = false): Stand => { const p = { t, turn, size: 1, s: 0, ...(bare && { bare }) }; return { ...p, s: this.near(p, from) } }
+    const whole = host ? 'פריט שלם, ' : ''
+    const two = (name: string, t: number, turn: number, far: string) => {
+      const a = at(t, turn)
+      if (v.front) return [{ name: `${whole}${name.replace(', קרוב', '')}`, stand: a }]
+      return [{ name: `${whole}${name}`, stand: a }, { name: `${whole}${far}`, stand: at(t, turn, a.s + Math.max(2.2, a.s * 0.45)) }]
     }
+    const on = this.fits.on
+    let all: { name: string; stand: Stand; on?: boolean }[]
+    if (on === 'wall') all = two('על הקיר, קרוב', this.atWall(), 0, 'על הקיר, בהמשך הדרך')
+    else if (on === 'fence') all = two('לאורך הגדר, קרוב', this.atWall(), 0, 'לאורך הגדר, בהמשך הדרך')
+    else if (on === 'kerb') all = two('ליד הכביש, קרוב', this.atKerb(), v.front ? 0 : this.fits.road ? 0 : 180, 'ליד הכביש, בהמשך הדרך')
+    else if (on === 'path') all = [{ name: 'באמצע המדרכה', stand: at(w / 2, 0) }, { name: 'קרוב לקיר', stand: at(Math.min(w / 2, 0.55), 0) }]
+    else if (on === 'road') all = [{ name: 'סוגר את הכביש', stand: at(w + 2.6, -90) }, { name: 'סוגר את המדרכה', stand: at(w / 2, -90) }]
+    else all = [{ name: 'ליד הקיר', stand: at(this.atWall(), 0) }, { name: 'ליד הכביש', stand: at(this.atKerb(), v.front ? 0 : 180) }]
+    if (on !== 'path' && on !== 'road' && !v.front) {
+      const p = { t: w / 2, turn: 0, size: 1, s: 0 }
+      // the turn depends on the place and the place on the turn
+      for (let i = 0; i < 2; i++) (p.s = this.near(p, -Infinity)), (p.turn = this.facing(p))
+      all = [...(host ? all.slice(0, 1) : all), { name: `${whole}עם החזית אלינו`, stand: p }]
+    }
+    if (host?.kind === 'fence') all.unshift({ name: 'על הגדר שבתמונה', stand: at(this.atWall({ size: 1, bare: true }), 0, -Infinity, true), on: true })
+    else if (host && found.length) all.unshift({ name: found.length > 1 ? `על ${found.length} ה${host.many} שבתמונה` : `על ה${host.one} שבתמונה`, stand: this.on(found), on: true })
+    return all
   }
+  /** on the posts of the picture */
+  on = (posts: Post[]): Stand => ({ s: posts[0]?.s ?? 3, t: posts[0]?.t ?? 1, turn: this.item === 207 && !this.view?.front ? 180 : 0, size: 1, posts })
   /** the nearest place along the street from which all of it is in the picture, and not larger than half of it */
   private near(p: Stand, from: number) {
     const v = this.view!
     const q = new THREE.Vector3()
-    let best = { s: Math.max(from, 5), bad: Infinity }
-    for (let s = Math.max(from, 1.2); s < Math.max(from + 8, 16); s += 0.2) {
+    let best = { s: v.front ? 0 : Math.max(from, 5), bad: Infinity }
+    const box = p.bare ? this.bare.box : this.box
+    // facing the wall there is only right and left: from the middle outwards
+    const [first, last] = v.front ? [0, 10] : [Math.max(from, 1.2), Math.max(from + 8, 16)]
+    for (let i = first; i < last; i += 0.2) {
+      const s = v.front ? (Math.round(i * 5) % 2 ? -i : i) / 2 : i
       this.set({ ...p, s })
       let [x0, x1, y0, y1, behind] = [9, -9, 9, -9, false]
       for (let i = 0; i < 8; i++) {
-        q.set(i & 1 ? this.box.max.x : this.box.min.x, i & 2 ? this.box.max.y : 0, i & 4 ? this.box.max.z : Math.max(this.box.min.z, this.backOf()))
+        q.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : 0, i & 4 ? box.max.z : Math.max(box.min.z, this.backOf(p.bare)))
         this.kit!.group.localToWorld(q)
         if (q.clone().applyMatrix4(v.camera.matrixWorldInverse).z > -0.4) behind = true
         q.project(v.camera)
@@ -223,14 +282,27 @@ export class Stage {
   }
   private set(p: Stand) {
     const [v, g] = [this.view!, this.kit!.group]
+    for (const h of this.hosts) h.visible = !p.bare
+    if (this.worn) this.scene.remove(this.worn.see, this.worn.hide)
+    this.worn = null
+    g.visible = !p.posts
+    if (p.posts) {
+      this.worn = dress(this.item, this.kit!, p, v, this.hidden, this.shade)
+      this.scene.add(this.worn.see, this.worn.hide)
+      this.side.visible = false
+      const c = pointOf(v, p.posts[0]?.s ?? 3, p.posts[0]?.t ?? 1)
+      this.floor.position.set(c.x, 0, c.z)
+      this.deck.position.copy(this.floor.position)
+      return
+    }
     pointOf(v, p.s, p.t, g.position)
-    g.position.y = -(this.fits.sink ?? 0) * p.size
+    g.position.y = -(this.fits.sink ?? 0) * p.size + (p.lift ?? 0)
     g.rotation.y = Math.atan2(v.across.x, v.across.z) + (p.turn * Math.PI) / 180
-    g.scale.setScalar(p.size)
+    g.scale.set(p.mirror ? -p.size : p.size, p.size, p.size)
     g.updateMatrixWorld(true)
     this.side.position.copy(pointOf(v, p.s, 0.004))
     this.side.rotation.y = Math.atan2(v.across.x, v.across.z)
-    this.side.visible = this.fits.on === 'wall' && Math.abs(p.t - this.atWall(p.size)) < 0.3
+    this.side.visible = (this.fits.on === 'wall' || !!p.bare) && p.turn === 0 && Math.abs(p.t - this.atWall(p)) < 0.3
     this.floor.position.set(g.position.x, 0, g.position.z)
     this.deck.position.copy(this.floor.position)
   }
@@ -239,21 +311,32 @@ export class Stage {
     const w = this.view?.width ?? 0
     const [c, n] = [Math.cos((p.turn * Math.PI) / 180), Math.sin((p.turn * Math.PI) / 180)]
     if (this.fits.on === 'path') return { free: w, over: 0, taken: 0 }
+    if (p.posts) {
+      if (!p.posts.length) return { free: w, over: 0, taken: 0 }
+      const r = (q: Post) => (this.item === 207 ? 0.25 : this.item === 1 ? 0.19 : (q.d * 0.73)) * p.size
+      const [a, b] = [Math.min(...p.posts.map((q) => q.t - r(q))), Math.max(...p.posts.map((q) => q.t + r(q)))]
+      return { free: Math.max(0, Math.min(w, a), w - Math.max(0, b)), over: 0, taken: b - a }
+    }
+    // overhead one walks under it
+    if ((p.lift ?? 0) + (p.bare ? this.bare.box : this.box).min.y * p.size > 2.1) return { free: w, over: 0, taken: 0 }
+    const bulk = p.bare ? this.bare.bulk : this.bulk
     const back = this.fits.back ?? -Infinity
-    const ts = [this.bulk.min.x, this.bulk.max.x].flatMap((x) => [Math.max(back, this.bulk.min.z), this.bulk.max.z].map((z) => p.t + (z * c - x * n) * p.size))
+    const ts = [bulk.min.x, bulk.max.x].flatMap((x) => [Math.max(back, bulk.min.z), bulk.max.z].map((z) => p.t + (z * c - x * n) * p.size))
     const [a, b] = [Math.min(...ts), Math.max(...ts)]
     const free = Math.max(0, Math.min(w, a), w - Math.max(0, b))
     return { free, over: Math.max(0, b - w), taken: Math.max(0, Math.min(w, b) - Math.max(0, a)) }
   }
   /** what a finger on the picture holds: where it is on the ground */
   ground = (at: P2) => (this.view ? groundAt(this.view, at) : null)
+  /** the same on the upright plane that it stands in: along, and how high */
+  rise = (at: P2, t: number) => (this.view ? upAt(this.view, at, t) : null)
   /** whether a finger there is on the installation */
-  hits(at: P2) {
+  hits(at: P2, bare?: boolean) {
     if (!this.view || !this.kit) return false
     const ray = new THREE.Raycaster()
     ray.setFromCamera(new THREE.Vector2(at[0] * 2 - 1, 1 - at[1] * 2), this.view.camera)
     const inv = this.kit.group.matrixWorld.clone().invert()
-    return ray.ray.applyMatrix4(inv).intersectsBox(this.box.clone().expandByScalar(0.12))
+    return ray.ray.applyMatrix4(inv).intersectsBox((bare ? this.bare.box : this.box).clone().expandByScalar(0.12))
   }
 
   private show(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
@@ -303,7 +386,8 @@ export class Stage {
     this.floor.visible = true
   }
   private aim(d: THREE.Vector3) {
-    const b = new THREE.Box3().copy(this.box).applyMatrix4(this.kit!.group.matrixWorld)
+    const b = this.worn ? new THREE.Box3().setFromObject(this.worn.see) : new THREE.Box3().copy(this.box).applyMatrix4(this.kit!.group.matrixWorld)
+    if (b.isEmpty()) b.set(new THREE.Vector3(-1, 0, -4), new THREE.Vector3(1, 1, -2))
     const [c, r] = [b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + 0.4]
     this.sun.target.position.copy(c)
     this.sun.position.copy(c).addScaledVector(d.normalize(), 14)
@@ -326,7 +410,7 @@ export class Stage {
     const [d, u, v] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
     // what hangs on a wall is in the shade of that wall when the sun is behind it
     const sun = ways[light] && d.set(...(ways[light] as [number, number, number])).applyQuaternion(flatWay)
-    const from = sun && this.fits.on === 'wall' && sun.dot(this.view.across) < 0.05 ? null : ways[light]
+    const from = sun && (this.fits.on === 'wall' || !!p.bare) && !p.turn && sun.dot(this.view.across) < 0.05 ? null : ways[light]
     // points that fill a square evenly, however many of them there are
     const even = (i: number): P2 => [(0.5 + i * 0.7548776662) % 1, (0.5 + i * 0.5698402910) % 1]
     this.three.setRenderTarget(sum)
@@ -386,7 +470,7 @@ export class Stage {
   end() {
     this.run++
     this.unlight()
-    for (const t of [this.photo, this.rt, this.sketch, this.hidden]) t?.dispose()
+    for (const t of [this.photo, this.rt, this.sketch, this.hidden, this.shade]) t?.dispose()
     this.three.dispose()
     this.three.forceContextLoss()
   }

@@ -1,11 +1,21 @@
 // The tests that were saved, with their photographs. They stay in this browser (IndexedDB): a photograph is too big for localStorage,
 // and it is sent nowhere.
 import type { Lines } from './camera'
+import type { Post } from './detect'
 
 export type Light = 'soft' | 'left' | 'right' | 'back' | 'front'
-export type Stand = { s: number; t: number; turn: number; size: number }
+export type Stand = {
+  s: number; t: number; turn: number; size: number
+  /** metres above the ground */
+  lift?: number
+  mirror?: boolean
+  /** only what is added, on the fence or the wall that is in the picture */
+  bare?: boolean
+  /** only what is added, on each of these posts of the picture */
+  posts?: Post[]
+}
 /** a photograph and what is known of the street in it */
-export type Shot = { photo: Blob; w: number; h: number; mm: number | null; street: string; /** metres, as written by hand */ own: number | null; lines: Lines; road: 'left' | 'right'; light: Light; credit?: string }
+export type Shot = { photo: Blob; w: number; h: number; mm: number | null; street: string; /** metres, as written by hand */ own: number | null; lines: Lines; road: 'left' | 'right'; light: Light; /** taken facing the wall */ front?: boolean; credit?: string }
 export type Test = { id: string; item: number; at: string; shot: Shot; stand: Stand; setting: boolean; small: string; picture: Blob | null }
 
 const open = () => new Promise<IDBDatabase>((yes, no) => {

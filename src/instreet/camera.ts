@@ -17,6 +17,8 @@ export type View = {
   width: number
   /** metres above the ground that the picture was taken from */
   eye: number
+  /** taken facing the wall, not along the street */
+  front?: boolean
 }
 /** a phone held by an adult, when nothing else is known */
 export const EYE = 1.55
@@ -55,6 +57,50 @@ export function viewOf(lines: Lines, w: number, h: number, mm: number | null, wi
   camera.updateMatrixWorld()
   camera.updateProjectionMatrix()
   return { camera, along, across, wallAt: a.dot(across) * eye, width: one * eye, eye }
+}
+
+/** the picture taken from the road or from the kerb, facing the wall: its two lines lie one under the other. How far down the camera looks
+ *  follows from the width between them; `width` null: a sidewalk of 2.5 m */
+export function viewAt(lines: Lines, w: number, h: number, mm: number | null, width: number | null): View | null {
+  const f = focalOf(w, h, mm)
+  // the height of a line in the middle of the picture
+  const mid = ([[x1, y1], [x2, y2]]: Edge) => (Math.abs(x2 - x1) < 0.15 ? null : (y1 + ((y2 - y1) * (0.5 - x1)) / (x2 - x1)) * h)
+  const [a, b] = [mid(lines.wall), mid(lines.kerb)]
+  if (a === null || b === null || b - a < h * 0.02) return null
+  const [da, db] = [a, b].map((y) => Math.atan((y - h / 2) / f))
+  const want = width ?? 2.5
+  // the farther up it looks, the farther away the same two lines are
+  let [low, high] = [-1.2, da - 0.012]
+  const wide = (p: number) => EYE / Math.tan(da - p) - EYE / Math.tan(db - p)
+  for (let i = 0; i < 40; i++) { const m = (low + high) / 2; if (wide(m) < want) low = m; else high = m }
+  const down = (low + high) / 2
+  const camera = new THREE.PerspectiveCamera((Math.atan(h / 2 / f) * 360) / Math.PI, w / h, 0.05, 200)
+  camera.rotation.x = down
+  camera.position.y = EYE
+  camera.updateMatrixWorld()
+  const ground = ([x, y]: P2) => {
+    const d = new THREE.Vector3((x * w - w / 2) / f, (h / 2 - y * h) / f, -1).applyQuaternion(camera.quaternion)
+    return d.y < -1e-3 ? d.multiplyScalar(-EYE / d.y) : null
+  }
+  const [p, q] = [...lines.wall].sort((u, v) => u[0] - v[0]).map(ground)
+  if (!p || !q) return null
+  // along the wall, to the right; from the wall towards whoever took the picture
+  const along = q.sub(p).setY(0).normalize()
+  if (along.x < 0.5) return null
+  const across = new THREE.Vector3(-along.z, 0, along.x)
+  const k = ground([0.5, b / h])
+  if (!k) return null
+  const wallAt = p.dot(across)
+  return { camera, along, across, wallAt, width: k.dot(across) - wallAt, eye: EYE, front: true }
+}
+/** where a finger is on an upright plane along the street, `t` from the wall: how far along, and how high */
+export function upAt(v: View, [x, y]: P2, t: number): { s: number; y: number } | null {
+  const c = v.camera.position
+  const d = new THREE.Vector3(x * 2 - 1, 1 - y * 2, 0.5).unproject(v.camera).sub(c)
+  const k = (v.wallAt + t - c.dot(v.across)) / d.dot(v.across)
+  if (!(k > 0) || k * d.length() > 60) return null
+  const p = d.multiplyScalar(k).add(c)
+  return { s: p.dot(v.along), y: p.y }
 }
 
 /** where something stands: metres along the street and away from the wall */
