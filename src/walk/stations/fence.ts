@@ -405,7 +405,7 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     const at = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * step)
     const long = n * step + 0.1
     // ---- the paving they lie in, laid round them stone by stone
-    k.box(long, 0.014, 1.32, '#C2B499', 0, 0, -0.27, { of: 'concrete', round: 0 })
+    k.setting('gone', () => k.box(long, 0.014, 1.32, '#C2B499', 0, 0, -0.27, { of: 'concrete', round: 0 }))
     const c = 0.0035
     const stone = new THREE.BufferGeometry()
     {
@@ -447,8 +447,10 @@ export const FENCE: Record<number, (k: Kit) => void> = {
       paving.setMatrixAt(i, m4)
       paving.setColorAt(i, tone.set(['#D9CFBF', '#CEC4B4', '#E2D8C8', '#C8BFB1'][Math.floor(luck(i * 7) * 4)]))
     })
-    k.add(paving)
-    k.box(long + 0.01, 0.04, 0.008, '#8F9597', 0, 0, 0.545, { of: 'steel', round: 0 })
+    k.setting('gone', () => {
+      k.add(paving)
+      k.box(long + 0.01, 0.04, 0.008, '#8F9597', 0, 0, 0.545, { of: 'steel', round: 0 })
+    })
     // ---- each in its frame of precast concrete, with the edge of a steel box showing in the gap
     const frames: THREE.BufferGeometry[] = []
     const boxes: THREE.BufferGeometry[] = []
@@ -706,10 +708,12 @@ export const FENCE: Record<number, (k: Kit) => void> = {
       const x = -long / 2 + (i + 0.5) * w
       wall.push(slab(w - 0.008, 0.44, 0.24, x, 0, -1.08, ['#E9E3D7', '#E3DCCF', '#ECE6DB'][i % 3], 0.012), slab(w - 0.006, 0.065, 0.34, x, 0.446, -1.08 + (luck(i) - 0.5) * 0.004, ['#F1ECE2', '#ECE6DB'][i % 2], 0.014))
     }
-    many(k, wall, 'concrete')
-    wear(k, [...row('soil', [-long / 2, 0.13, -0.96], long, 0.24), ...row('rain', [-long / 2, 0.32, -0.96], long, 0.24), ...row('dust', [-long / 2, 0.513, -1.08], long, 0.32, { on: 'top' }), ...row('hands', [-long / 2 + 0.3, 0.48, -0.91], long - 0.6, 0.06, { k: 0.9 }), ...row('corner', [-long / 2, 0.42, -0.96], long, 0.07, { step: 1, spin: 2 }), { m: 'crack', at: [-1.2, 0.24, -0.96], w: 0.24, h: 0.38, k: 0.8 }, { m: 'crack', at: [1.7, 0.24, -0.96], w: -0.2, h: 0.38, k: 0.6 }, { m: 'ring', at: [0.9, 0.513, -1.08], w: 0.3, h: 0.26, on: 'top' }])
-    k.prop('flower_gazania', 2.35, 0.03, -0.86, { size: 0.42, turn: 1 })
-    k.prop('periwinkle_plant', -2.7, 0.02, -0.86, { size: 0.4, turn: 2 })
+    k.setting('gone', () => {
+      many(k, wall, 'concrete')
+      wear(k, [...row('soil', [-long / 2, 0.13, -0.96], long, 0.24), ...row('rain', [-long / 2, 0.32, -0.96], long, 0.24), ...row('dust', [-long / 2, 0.513, -1.08], long, 0.32, { on: 'top' }), ...row('hands', [-long / 2 + 0.3, 0.48, -0.91], long - 0.6, 0.06, { k: 0.9 }), ...row('corner', [-long / 2, 0.42, -0.96], long, 0.07, { step: 1, spin: 2 }), { m: 'crack', at: [-1.2, 0.24, -0.96], w: 0.24, h: 0.38, k: 0.8 }, { m: 'crack', at: [1.7, 0.24, -0.96], w: -0.2, h: 0.38, k: 0.6 }, { m: 'ring', at: [0.9, 0.513, -1.08], w: 0.3, h: 0.26, on: 'top' }])
+      k.prop('flower_gazania', 2.35, 0.03, -0.86, { size: 0.42, turn: 1 })
+      k.prop('periwinkle_plant', -2.7, 0.02, -0.86, { size: 0.4, turn: 2 })
+    })
   },
 
   // The fence as a library: a shelf of real books in the open. One is pulled out, comes to the hands, opens, and its pages turn.
@@ -720,7 +724,9 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     const wins: Win[] = [{ x: 0.72, y: 1.05, w: 0.4, h: 0.3 }, { x: 1.72, y: 1.5, w: 0.4, h: 0.3 }]
     sheets(k, 5.9, 2.2, 0, FZ, wins.map(hole))
     const marked: Worn[] = []
-    const yard = site(k, 0.1, 2.5, { digger: 0.72, crane: 1.2, frame: 1.76 })
+    let yard!: Site
+    // what is behind the fence is the place's, not the item's
+    k.setting('gone', () => { yard = site(k, 0.1, 2.5, { digger: 0.72, crane: 1.2, frame: 1.76 }) })
     // two tall panels of red enamel, folded at their edges, each with its window: one for a child, the same view for an adult
     wins.forEach((v, j) => {
       const [w, h] = [0.86, j ? 2.32 : 2.46]
@@ -1187,7 +1193,9 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     const wins: Win[] = [{ x: -1.65, y: 1.05, w: 0.4, h: 0.3 }, { x: -0.72, y: 1.05, w: 0.4, h: 0.3 }, { x: 0.22, y: 1.05, w: 0.4, h: 0.3 }, { x: 0.95, y: 1.5, w: 0.4, h: 0.3 }, { x: 1.72, y: 1.05, w: 0.4, h: 0.3 }]
     k.box(5.3, 0.018, 1.75, '#A9CDB3', 0, 0, 0.15, { of: 'rubber', round: 0.006 })
     sheets(k, 5, 2.08, 0, FZ, wins.map(hole))
-    const yard = site(k, -2.4, 2.4, { digger: -0.72, crane: -1.5, frame: 0.98 })
+    let yard!: Site
+    // what is behind the fence is the place's, not the item's
+    k.setting('gone', () => { yard = site(k, -2.4, 2.4, { digger: -0.72, crane: -1.5, frame: 0.98 }) })
     const Z = FZ + 0.012
     // a dado of pale enamel carries the windows, between two rails
     wins.forEach((v, i) => window8(k, v, Z, i === 3 ? '#E6C250' : '#F1ECE1'))
@@ -1407,7 +1415,9 @@ export const FENCE: Record<number, (k: Kit) => void> = {
     many(k, marks, 'concrete').castShadow = false
     k.box(LONG, 0.03, 0.02, '#8F9597', 0, FL - 0.02, 0.775, { of: 'steel' })
     sheets(k, LONG, 2.15, 0, FZ, wins.map(hole), '#C4C8C6')
-    const yard = site(k, -3, 3, { digger: 0.05, crane: -1.95, frame: 2.35 })
+    let yard!: Site
+    // what is behind the fence is the place's, not the item's
+    k.setting('gone', () => { yard = site(k, -3, 3, { digger: 0.05, crane: -1.95, frame: 2.35 }) })
 
     // ---- round windows with a lid of green enamel that hangs from one bolt
     const lids = wins.map((v, i) => {

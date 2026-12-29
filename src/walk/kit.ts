@@ -151,6 +151,13 @@ export class Kit {
     })
     return f
   }
+  /** What the street already has where it stands: a wall that it hangs on, paving round it. In a photograph (src/instreet) the real one
+   *  is there instead. `wall`: what is behind it stays hidden, and what is let into it is seen through its holes; `gone`: not drawn */
+  setting(as: 'wall' | 'gone', f: () => void) {
+    const n = this.group.children.length
+    f()
+    for (const o of this.group.children.slice(n)) o.userData.setting = as
+  }
   add<T extends THREE.Object3D>(o: T) {
     this.group.add(o)
     return o

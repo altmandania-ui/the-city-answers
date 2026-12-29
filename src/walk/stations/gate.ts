@@ -533,11 +533,14 @@ export const GATE: Record<number, (k: Kit) => void> = {
     cut(sx - 0.24, sx + 0.24, s0 - 0.03, s1 + 0.03)
     cut(-0.5, -0.02, 0.98, 1.54)
     cut(0.3, 1.22, 0.82, 1.42)
+    k.setting('wall', () => {
     k.solid(new THREE.ExtrudeGeometry(wall, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelOffset: -0.006, bevelSegments: 2 }), '#F6F0E4', [0, 0, front - 0.246], { of: 'plaster' })
+    })
+    k.setting('gone', () => {
     k.solid(slab(0.2, 2.1, 1.75, 1.6, 0, 0.02, 0.012), '#EFE7D8', [0, 0, 0], { of: 'plaster' })
     k.solid(join([slab(3.4, 0.07, 0.36, 0.05, 2.7, -1.01, 0.012), slab(0.3, 0.06, 1.84, 1.6, 2.1, 0.03, 0.012)]), C.stone, [0, 0, 0], { of: 'concrete' })
     k.solid(join([slab(3.1, 0.13, 0.02, -0.05, 0, front + 0.006, 0.004), slab(0.02, 0.13, 1.74, 1.493, 0, 0.02, 0.004)]), '#CDC5B8', [0, 0, 0], { of: 'concrete' })
-
+    })
     // the bench: three castings, set back at the foot, boards on steel spacers
     const cast: G[] = []
     for (let i = 0; i < 3; i++) cast.push(slab(0.918, 0.33, 0.46, -1.02 + i * 0.93 + 0.06, 0.06, -0.645, 0.014), slab(0.86, 0.07, 0.38, -1.02 + i * 0.93 + 0.06, 0, -0.665, 0))

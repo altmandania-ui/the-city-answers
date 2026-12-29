@@ -2,7 +2,7 @@
 // name for every number; a click opens the full text. The same item can be drawn three ways (its rendering,
 // the 1:20 detail, the design options on the street): a switch above the drawing changes the drawing and
 // the list beside it, in the same layout and the same words. Nothing opens as a separate page.
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { catalogItems, isGateItem } from './catalogData'
 import { itemNote, itemSrc, placesOnMap } from './IsoCatalog'
 import { itemMaterials } from './itemMaterials'
@@ -13,7 +13,10 @@ import { DetailSheet } from '../details/DetailSheet'
 import { detailsSheet } from '../details/detailsData'
 import { vignettesSheet } from '../details/vignettesData'
 
-type View = 'drawing' | 'options'
+// it brings the 3D models with it, so it comes only when it is asked for
+const InStreet = lazy(() => import('../instreet/InStreet'))
+
+type View = 'drawing' | 'options' | 'street'
 type Props = {
   open: number
   onOpen: (n: number | null) => void
@@ -26,6 +29,8 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   const [mark, setMark] = useState<number | null>(null)
   /** the catalog's own drawing opens big, as in the catalog; the close-up and the 1:20 detail wait small in the corner */
   const [big, setBig] = useState<'item' | 'vig' | 'sheet'>('item')
+  /** the test in the street writes its own side */
+  const [side, setSide] = useState<HTMLElement | null>(null)
   const [mat, setMat] = useState<number | null>(null)
   const [peek, setPeek] = useState<Partial<Choice> | null>(null)
   const [choices, setChoices] = useState<Record<number, Choice>>({})
@@ -36,6 +41,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
   const views: { id: View; label: string }[] = [
     { id: 'drawing', label: 'הפרט' },
     { id: 'options', label: 'אפשרויות עיצוב' },
+    { id: 'street', label: 'בדיקה ברחוב' },
   ]
   const shown: View = views.some((v) => v.id === view) ? view : 'drawing'
   const go = (v: View) => {
@@ -110,12 +116,14 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
             </div>
           )}
           {shown === 'options' && <OptionsDrawing item={item} c={peek ? { ...c, ...peek } : c} set={(p) => setChoices({ ...choices, [open]: { ...c, ...p } })} />}
+          {shown === 'street' && <Suspense fallback={<p role="status">נטען</p>}><InStreet item={item.n} name={item.name} side={side} /></Suspense>}
         </div>
 
         <aside className="item-side">
           <h2 id="item-title" className="display">
             <span className="item-n">{item.n}</span> {item.name}
           </h2>
+          {shown === 'street' && <div ref={setSide} />}
 
           {shown === 'drawing' && (
             <>
@@ -162,7 +170,7 @@ export function ItemView({ open, onOpen, onShowOnMap, onOpenGate }: Props) {
             </>
           )}
 
-          {shown !== 'options' && (
+          {shown === 'drawing' && (
             <>
               <ul className="item-links">
                 {item.codes.map((code) => (

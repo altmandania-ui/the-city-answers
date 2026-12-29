@@ -88,7 +88,10 @@ export const CORNER: Record<number, (k: Kit) => void> = {
   4(k) {
     k.view = { eye: [0.25, 1.3, 1.3], aim: [0.05, 1.12, -0.7] }
     // the corner of the house, as it is: old render, a plinth, a coping, the rain pipe
+    k.setting('wall', () => {
     k.box(3.6, 2.6, 0.22, '#EFE8DA', 0, 0, -0.82, { of: 'plaster', round: 0.012 })
+    })
+    k.setting('gone', () => {
     k.box(0.22, 2.6, 1.9, '#E9E1D2', -1.71, 0, 0.05, { of: 'plaster', round: 0.012 })
     k.box(3.74, 0.09, 0.34, C.stone, 0, 2.6, -0.82, { of: 'concrete', round: 0.015 })
     k.box(0.34, 0.09, 1.96, C.stone, -1.71, 2.6, 0.06, { of: 'concrete', round: 0.015 })
@@ -96,6 +99,7 @@ export const CORNER: Record<number, (k: Kit) => void> = {
     k.box(0.035, 0.26, 1.7, '#CFC6B7', -1.59, 0, 0.14, { of: 'concrete', round: 0.01 })
     k.tube(0.05, 2.56, '#DAD5CA', 1.62, 0.02, -0.64, { of: 'enamel' })
     for (const y of [0.4, 1.35, 2.3]) k.tube(0.058, 0.035, C.steel, 1.62, y, -0.64, { of: 'steel' })
+    })
     // glazed tiles set in the render, each a hair off its neighbours
     const glaze = [C.red, '#D9777E', '#E79BA0', '#CF6B73']
     const tiles = new Map<string, THREE.BufferGeometry[]>()
@@ -223,9 +227,12 @@ export const CORNER: Record<number, (k: Kit) => void> = {
     // ---- the house, as it stands: thick green render with an oval cut through it
     const face = new THREE.Shape([[-1.5, 0], [1.5, 0], [1.5, 2.8], [-1.5, 2.8]].map(([x, y]) => new THREE.Vector2(x, y)))
     face.holes.push(new THREE.Path().absellipse(0, cy, rx + 0.066, ry + 0.066, 0, Math.PI * 2, true))
+    k.setting('wall', () => {
     k.solid(new THREE.ExtrudeGeometry(face, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 64 }), C.green, [0, 0, front - 0.208], { of: 'plaster' })
     for (const e of [-1, 1]) k.box(0.16, 2.8, 0.78, C.green, e * 1.42, 0, -0.91, { of: 'plaster', round: 0.01 })
     k.box(2.7, 2.8, 0.05, C.green, 0, 0, -1.275, { of: 'plaster' })
+    })
+    k.setting('gone', () => {
     k.box(3.14, 0.09, 1.12, C.stone, 0, 2.8, -0.8, { of: 'concrete', round: 0.015 })
     k.box(3.05, 0.24, 0.03, '#CFC6B7', 0, 0, front + 0.015, { of: 'concrete', round: 0.01 })
     k.tube(0.045, 2.74, '#DAD5CA', 1.36, 0.03, front + 0.07, { of: 'enamel' })
@@ -238,7 +245,7 @@ export const CORNER: Record<number, (k: Kit) => void> = {
       ...[0.45, 1.4, 2.35].map((y): Worn => ({ m: 'rust', at: [1.36, y - 0.09, front + 0.07], w: 0.05, h: 0.18, r: 0.045, k: 0.8 })), { m: 'soil', at: [1.36, 0.15, front + 0.07], w: 0.14, h: 0.24, r: 0.045 }, { m: 'chips', at: [1.36, 0.6, front + 0.07], w: 0.09, h: 0.16, r: 0.045 }, { m: 'chips', at: [1.36, 1, front + 0.07], w: 0.09, h: 0.12, r: 0.045, turn: 0.6 },
       { m: 'rain', at: [1.5, 2.3, -0.9], w: 0.76, h: 0.9, on: 'right' }, { m: 'soil', at: [1.5, 0.2, -0.9], w: 0.76, h: 0.4, on: 'right' },
     ])
-
+    })
     // ---- the frame: a moulding on the render, the reveal, and the casement that holds the glass
     k.solid(oval(rx, ry, [[0.052, -0.13], [0.052, 0.016], [0.062, 0.026], [0.1, 0.026], [0.112, 0.016], [0.118, 0]]), C.white, [0, cy, front], { of: 'enamel' })
     const sash = new THREE.Group()

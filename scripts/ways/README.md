@@ -36,3 +36,7 @@ Needs `pyproj shapely numpy pillow opencv-python-headless httpx scipy`, a workin
 `asm.py cityConf.pkl` → `ends.py` → `exp.py asm.pkl` (writes `public/ways`). `view.py` draws a result over the photo, to look at.
 
 The two `fit_` scripts fit Aya's two drawings of ארנון to the city's plots; their results are the two `Fit`s in `src/ways/data.ts`.
+
+## streets.py
+
+Puts the widths measured around all the schools under street names and house numbers: `public/ways/streets.json`, read by `src/instreet/widths.ts` ("בדיקה ברחוב" in the catalog). Run it again after the measurements change.

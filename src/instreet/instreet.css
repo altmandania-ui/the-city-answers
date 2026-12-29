@@ -1,0 +1,75 @@
+/* "בדיקה ברחוב": the photograph takes the place of the drawing, and beside it are the steps */
+.ins-main { display: grid; gap: 12px; min-width: 0; direction: rtl; }
+.ins-main, .ins-side { --quiet: #5B6473; font-family: var(--font-text); color: #2b2624; }
+.ins-main :is(button, input, .ins-frame):focus-visible, .ins-side :is(button, input, a):focus-visible, .ins-drop:focus-within, .ins-swap:focus-within { outline: 2.5px solid #2b2624; outline-offset: 2px; }
+.ins-steps { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 0; list-style: none; }
+.ins-steps button { min-height: 34px; padding: 0; font: 400 15px/1.3 var(--font-text); color: inherit; background: none; border: 0; border-bottom: 2.5px solid transparent; cursor: pointer; }
+.ins-steps button:disabled { color: #8a857c; cursor: default; }
+.ins-steps [aria-current] { font-weight: 600; border-color: #F2A7C6; }
+.ins-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: min(62vh, 560px); padding: 24px; box-sizing: border-box; text-align: center; background: #F2EEE7; border: 2px dashed #8a857c; border-radius: 18px; cursor: pointer; }
+.ins-drop:is(:hover, .is-over) { background: #FBF1C6; border-color: #2F2C2A; }
+.ins-drop input, .ins-swap input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ins-drop svg { width: 220px; margin-bottom: 8px; }
+.ins-drop b { font-size: 22px; font-weight: 600; }
+.ins-drop span { max-width: 26rem; font-size: 16px; line-height: 1.45; color: var(--quiet); }
+.ins-main .is-ground { fill: rgb(251 229 139 / 0.4); }
+.ins-main path.is-wall, .ins-main path.is-kerb { fill: none; stroke-width: 4px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.ins-main path.is-wall { stroke: #1C7C86; }
+.ins-main path.is-kerb { stroke: #C7254E; }
+/* as large as the window lets it be, and always whole */
+.ins-frame { position: relative; width: min(100%, calc((100vh - 285px) * var(--r))); min-width: min(100%, 300px); margin-inline: auto; direction: ltr; border-radius: 14px; overflow: hidden; background: #F2EEE7; }
+.ins-frame > :is(canvas, svg, .ins-picture) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ins-frame.is-move { cursor: grab; touch-action: none; }
+.ins-frame.is-move:active { cursor: grabbing; }
+.ins-frame.is-lines { overflow: visible; }
+.ins-frame.is-lines > canvas { border-radius: 14px; }
+.ins-grip { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; background: none; border: 0; border-radius: 50%; cursor: move; touch-action: none; }
+.ins-grip::before { content: ''; position: absolute; inset: 11px; background: #fff; border: 4px solid #1C7C86; border-radius: 50%; }
+.ins-grip.is-kerb::before { border-color: #C7254E; }
+.ins-grip span { position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%); padding: 2px 10px; font: 500 14px/1.4 var(--font-text); white-space: nowrap; color: #fff; background: #1C7C86; border-radius: 999px; pointer-events: none; }
+.ins-grip.is-kerb span { background: #C7254E; }
+.ins-wait { position: absolute; inset: auto 0 0; display: grid; justify-items: center; gap: 6px; padding: 16px; direction: rtl; font-size: 17px; font-weight: 500; background: rgb(253 250 235 / 0.92); }
+.ins-wait progress { width: min(320px, 90%); height: 10px; accent-color: #E9B93A; }
+.ins-sketches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.ins-sketches button { display: grid; gap: 8px; width: 100%; padding: 0; font: inherit; color: inherit; text-align: start; background: none; border: 0; cursor: pointer; }
+.ins-sketches img { width: 100%; max-height: 66vh; object-fit: contain; border-radius: 14px; }
+.ins-sketches b { font-size: 17px; font-weight: 500; }
+.ins-sketches button:hover b { text-decoration: underline; text-underline-offset: 0.25em; }
+.ins-word { margin: 0; font-size: 16px; }
+
+.ins-side { display: grid; gap: 20px; font-size: 15px; line-height: 1.45; }
+.ins-side section { display: grid; gap: 10px; }
+.ins-side p { margin: 0; }
+.ins-side h3, .ins-label { margin: 0; font: 600 17px/1.3 var(--font-text); }
+.ins-side h3:not(:first-child) { margin-top: 8px; }
+.ins-side input[type='text'], .ins-own input { box-sizing: border-box; height: 46px; padding: 0 12px; font: 400 17px/1.2 var(--font-text); color: inherit; background: #fff; border: 1.3px solid #2F2C2A; border-radius: 10px; }
+.ins-side input[type='text'] { width: 100%; }
+.ins-side input::placeholder { color: #5B6473; opacity: 1; }
+.ins-own { display: flex; align-items: center; gap: 8px; }
+.ins-own input { width: 84px; }
+.ins-grey, .ins-width small { font-size: 14px; color: var(--quiet); }
+.ins-width b { font-size: 24px; font-weight: 600; }
+.ins-width small { display: block; }
+.ins-warn { display: grid; gap: 10px; padding: 10px 12px; background: #FBE3DD; border-radius: 10px; }
+.ins-names { margin: 0; padding: 0; list-style: none; }
+.ins-names button { width: 100%; min-height: 40px; padding: 6px 8px; font: inherit; color: inherit; text-align: start; background: none; border: 0; border-bottom: 1px solid #D9D5CE; cursor: pointer; }
+.ins-names button:hover { background: rgb(251 229 139 / 0.45); }
+.ins-choice, .ins-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ins-choice button, .ins-quiet, .ins-go, .ins-swap { min-height: 42px; box-sizing: border-box; padding: 6px 16px; font: 500 15px/1.3 var(--font-text); color: #2b2624; background: #F2EEE7; border: 1.3px solid transparent; border-radius: 999px; cursor: pointer; }
+.ins-choice button[aria-pressed='true'] { background: #fff; border-color: #2F2C2A; }
+.ins-go { width: fit-content; padding-inline: 24px; display: inline-flex; align-items: center; font-size: 17px; text-decoration: none; background: #FBE58B; }
+.ins-go:hover:not(:disabled) { background: #F6EBC4; }
+.ins-side button:disabled { opacity: 0.45; cursor: default; }
+.ins-acts { margin-top: 6px; }
+.ins-swap { position: relative; width: fit-content; display: inline-flex; align-items: center; overflow: hidden; }
+.ins-range { display: grid; gap: 2px; }
+.ins-range input { width: 100%; height: 30px; margin: 0; accent-color: #2F2C2A; direction: ltr; }
+.ins-check { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
+.ins-check input { width: 20px; height: 20px; margin: 0; accent-color: #2F2C2A; }
+.ins-room { padding: 10px 12px; background: #DDEBDD; border-radius: 10px; }
+.ins-room.is-tight { background: #FBE3DD; }
+.ins-saved { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ins-saved button { width: 100%; padding: 0; font: 400 14px/1.35 var(--font-text); color: inherit; text-align: start; background: none; border: 0; cursor: pointer; }
+.ins-saved img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; margin-bottom: 4px; border-radius: 10px; }
+.ins-saved .ins-drop-one { width: auto; min-height: 32px; color: var(--quiet); text-decoration: underline; text-underline-offset: 0.2em; }
+@media (max-width: 1100px) { .ins-frame { width: min(100%, calc(70vh * var(--r))); } }

@@ -1,7 +1,7 @@
 // Items 13–16 of the catalog (newItems.ts), in ItemView's own layout. The sheet's texts are drawn: the four steps are a
 // storyboard, "איך זה עובד" is numbers on the thing itself, the reasons are small picture-figures. Every text of the sheet
 // is here word for word, under what it says; the short labels are cut from it.
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import './items.css'
 import { data } from '../data'
 import { ItemStrip, isoSrc } from './ItemStrip'
@@ -15,11 +15,14 @@ const layerOf = (id: string) => data.layers.find((l) => l.id === id)!
 /** where things stand on the item's drawings */
 const spots = (i: NewItem) => drawn[i.image.replace(/^catalog\/|\.svg$/g, '')]
 
-type View = 'drawing' | 'play' | 'how'
+const InStreet = lazy(() => import('../instreet/InStreet'))
+
+type View = 'drawing' | 'play' | 'how' | 'street'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'drawing', label: 'הפרט' },
   { id: 'play', label: 'איך משחקים' },
   { id: 'how', label: 'איך זה עובד' },
+  { id: 'street', label: 'בדיקה ברחוב' },
 ]
 
 /** the sheet's flat drawing, placed in the page itself so its words are set in the site's typeface */
@@ -120,6 +123,7 @@ function How({ item, part, setPart }: { item: NewItem; part: number | null; setP
 export function NewItemView({ open, onOpen }: { open: number; onOpen: (n: number | null) => void }) {
   const item = newItem(open)!
   const [view, setView] = useState<View>('drawing')
+  const [side, setSide] = useState<HTMLElement | null>(null)
   const [flat, setFlat] = useState(false) // the sheet's flat drawing is the big one
   const [mat, setMat] = useState<number | null>(null)
   const [part, setPart] = useState<number | null>(null)
@@ -163,12 +167,14 @@ export function NewItemView({ open, onOpen }: { open: number; onOpen: (n: number
           )}
           {view === 'play' && <Play key={item.n} item={item} />}
           {view === 'how' && <How item={item} part={part} setPart={setPart} />}
+          {view === 'street' && <Suspense fallback={<p role="status">נטען</p>}><InStreet item={item.n} name={item.name} side={side} /></Suspense>}
         </div>
 
         <aside className="item-side">
           <h2 id="item-title" className="display">
             <span className="item-n">{item.shown}</span> {item.name}
           </h2>
+          {view === 'street' && <div ref={setSide} />}
 
           {view === 'drawing' && (
             <>
