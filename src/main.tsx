@@ -15,6 +15,10 @@ import '@fontsource/heebo/500.css'
 import '@fontsource/heebo/700.css'
 import './styles.css'
 
+// an address that is not the site's own is answered with this same page (404.html): it opens on the page for that
+const { BASE_URL } = import.meta.env
+if (![BASE_URL, `${BASE_URL}index.html`, BASE_URL.replace(/\/$/, '')].includes(location.pathname)) history.replaceState(null, '', `${BASE_URL}#404`)
+
 applyPalette(day)
 
 createRoot(document.getElementById('root')!).render(

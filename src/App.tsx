@@ -1,5 +1,6 @@
 import { SchoolHead, SchoolMaps, Tabs } from './components/SchoolHead'
-import { foundOf, openTab, type Tab } from './find/back'
+import { foundOf, openTab, type Tab, bringWalk, openWalk } from './find/back'
+import { child } from './find/child.json'
 import { canThink } from './find/api'
 import { catalogItems } from './catalog/catalogData'
 import { ItemView } from './catalog/ItemView'
@@ -9,6 +10,7 @@ import { builtInPaths, narrow, wide } from './board/layouts'
 import { EditBar } from './components/EditBar'
 import { tagsIn } from './components/Sources'
 import { Note, firstSentence, untag } from './components/Note'
+import { Lost } from './components/Lost'
 import { Opening } from './components/Opening'
 import { Fold } from './components/Fold'
 import { STATION_LINKS } from './web/links'
@@ -79,7 +81,7 @@ export default function App() {
   const shownMode: Mode = board === 'today' ? 'weekday' : mode
   const [current, setCurrent] = useState(0)
   const [layer, setLayer] = useState<string | null>(null)
-  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' | 'city'>(() => viewOf(location.hash))
+  const [view, setView] = useState<'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' | 'city' | 'lost'>(() => viewOf(location.hash))
   // the place whose details are open (a drawing that was clicked)
   // night and Shabbat colour only the board; every other page keeps the day paper
   useEffect(() => applyPalette(view === 'board' && shownMode === 'night' ? night : view === 'board' && shownMode === 'shabbat' ? shabbat : day), [shownMode, view])
@@ -106,6 +108,7 @@ export default function App() {
       : view === 'schools' ? (h.startsWith('#schools') ? h : '#schools')
       : view === 'find' ? (h.startsWith('#find') ? h : '#find')
       : view === 'city' ? (h.startsWith('#city') ? h : '#city')
+      : view === 'lost' ? h
       : `#${view}`
     if (h !== want) history.replaceState(null, '', want)
   }, [view, isoOpen, catalogTab])
@@ -321,6 +324,10 @@ export default function App() {
               {label}
             </button>
           ))}
+          <button type="button" className="history-link to-street" onPointerEnter={() => bringWalk(found ?? mapSchool ?? 'school-arnon')} onFocus={() => bringWalk(found ?? mapSchool ?? 'school-arnon')} onClick={() => openWalk(found ?? mapSchool ?? 'school-arnon')}>
+            <svg viewBox="1100 742 44 138" aria-hidden="true" dangerouslySetInnerHTML={{ __html: child.svg }} />
+            הליכה בתלת־ממד
+          </button>
         </nav>
         {view === 'board' && (
           <div className="board-toggle" role="group" aria-label="איזה לוח">
@@ -334,7 +341,9 @@ export default function App() {
         )}
       </header>
 
-      {view === 'web' ? (
+      {view === 'lost' ? (
+        <Lost />
+      ) : view === 'web' ? (
         <main className="stage stage-web is-full">
           {/* the knowledge map of each school: ארנון is the first, the others open in the same section */}
           <KnowledgeMap schools={<MapHead slug={mapSchool} />} world={mapSchool ? worldOf(schools.find((x) => x.slug === mapSchool)!) : null}
@@ -508,9 +517,9 @@ function Why({ on, onClick }: { on: boolean; onClick: () => void }) {
 }
 
 /** the page an address opens: #board, #map (#gate), #catalog (#details, #catalog/7), #web (and its own parts), #history, #city (#city/haifa) */
-function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' | 'city' {
+function viewOf(hash: string): 'board' | 'history' | 'catalog' | 'map' | 'web' | 'hoods' | 'schools' | 'find' | 'city' | 'lost' {
   const first = hash.replace(/^#/, '').split('/')[0]
-  return first === 'find' ? 'find' : first === 'city' ? 'city' : first === 'web' || first === 'schools' ? 'web' : first === 'hoods' ? 'hoods' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : 'board'
+  return first === 'find' ? 'find' : first === 'city' ? 'city' : first === 'web' || first === 'schools' ? 'web' : first === 'hoods' ? 'hoods' : first === 'history' ? 'history' : first === 'catalog' || first === 'details' ? 'catalog' : first === 'map' || first === 'gate' ? 'map' : first === '' || first === 'board' ? 'board' : 'lost'
 }
 function schoolOf(hash: string): string | null {
   const [first, second] = hash.replace(/^#/, '').split('/')

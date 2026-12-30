@@ -270,7 +270,6 @@ export class Walk {
     await ahead.programs(first, this.scene, this.camera, this.film.sheet, (part) => (making.k = 0.82 + part * 0.1))
 
     await ahead.pictures(first)
-
     for (const [o, to] of this.film.passes()) await ahead.programs([o], this.scene, this.camera, to)
 
     this.seed = this.film.seed()
@@ -416,8 +415,9 @@ export class Walk {
     const keep: Keep = [{ at: this.gate?.at ?? this.point(this.length), r: 3.2 }, ...(this.home ? [...outOf(this.home), this.home.at].map((at) => ({ at, r: 2.4 })) : []), ...this.stands.map((k) => ({ at: [k.at.x, k.at.z] as P2, r: UNDERFOOT.has(k.item) ? 1.6 : 3.3 })),
       // and nothing between her eyes and an installation she stops at
       ...this.stands.filter((k) => k.s >= 0 && !UNDERFOOT.has(k.item)).flatMap((k) => [3, 5, 7].map((b) => ({ at: ((q) => [q[0] + (k.at.x - q[0]) * 0.5, q[1] + (k.at.z - q[1]) * 0.5] as P2)(this.point(k.s - b)), r: 1.7 })))]
-    this.making.stands = this.stands.filter((k) => k.n).map((k) => ({ n: k.n, at: [k.at.x, k.at.z] as P2 }))
+    this.making.stands = this.stands.filter((k) => k.n).map((k) => ({ n: k.n, at: [k.at.x, k.at.z] as P2, key: k.key }))
     this.making.k = 0.3
+    this.making.tell?.()
     const town = yield* city(plan, land, street, this.path, this.sights, keep)
     yield
     this.making.k = 0.5

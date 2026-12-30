@@ -8,8 +8,8 @@ import { sketch } from './light'
 import { roll } from './stagehand'
 import { FLAT } from './flat'
 
-export type Making = { /** 0 to 1 */ k: number; path: P2[] | null; /** what stands along it, numbered from her door */ stands: { n: number; at: P2 }[] }
-type Props = { plan: Plan; street: Street; trip: Trip; making: React.RefObject<Making>; /** the street stands */ done: boolean; /** and we go down to it */ leaving: boolean; onArrived: () => void; onGone: () => void }
+export type Making = { /** 0 to 1 */ k: number; path: P2[] | null; /** what stands along it, numbered from her door */ stands: { n: number; at: P2; key: string }[]; /** her door and what stands on the way are known */ tell?: () => void }
+type Props = { plan: Plan; street: Street; trip: Trip; making: React.RefObject<Making>; /** the street stands */ done: boolean; /** and we go down to it */ leaving: boolean; onArrived: () => void; onGone: () => void; /** the page that lies on the drawing while it waits */ page: boolean; /** what shows how far it is */ bar: React.RefObject<HTMLElement | null>; /** the installation that is asked about */ asked: string | null }
 
 const INK = '#5B5752'
 const [SQUASH, UP] = [0.62, 0.74]
@@ -20,14 +20,18 @@ const TREES = ['#BCD6A8', '#A9C99A', '#9DBF93']
 
 type Sheet = CanvasRenderingContext2D
 /** where everything lies in the picture: the way runs from her door on the right to the school on the left, and on a tall screen from below to above */
-function layout(line: P2[], w: number, h: number) {
+function layout(line: P2[], w0: number, h0: number, page: boolean) {
+  // the page of the walk lies on the right, and on a tall screen below: the way is drawn in what is left
+  const high = h0 > w0 * 1.15
+  const tall = high && !page
+  const [w, h] = page ? (high ? [w0, h0 * 0.4] : [Math.max(w0 * 0.45, w0 - 470), h0]) : [w0, h0]
   const [a, b] = [line[0], line[line.length - 1]]
-  const turn = (h > w * 1.15 ? -Math.PI / 2 : Math.PI) - Math.atan2(b[1] - a[1], b[0] - a[0])
+  const turn = (tall ? -Math.PI / 2 : Math.PI) - Math.atan2(b[1] - a[1], b[0] - a[0])
   const [c, s] = [Math.cos(turn), Math.sin(turn)]
   const flat = (p: P2): P2 => [p[0] * c - p[1] * s, (p[0] * s + p[1] * c) * SQUASH]
   const all = line.map(flat)
   const [x0, x1, y0, y1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))]
-  const size = Math.min(5.2, (w * (h > w * 1.15 ? 0.5 : 0.68)) / Math.max(30, x1 - x0), (h * (h > w * 1.15 ? 0.56 : 0.46)) / Math.max(20, y1 - y0))
+  const size = Math.min(5.2, (w * (tall ? 0.5 : page ? 0.8 : 0.68)) / Math.max(30, x1 - x0), (h * (tall ? 0.56 : page ? 0.6 : 0.46)) / Math.max(20, y1 - y0))
   const [ox, oy] = [w / 2 - ((x0 + x1) / 2) * size, h * 0.6 - ((y0 + y1) / 2) * size]
   const to = (p: P2, up = 0): P2 => { const q = flat(p); return [ox + q[0] * size, oy + q[1] * size - up * UP * size] }
   return { to, size }
@@ -142,12 +146,12 @@ function* draw(ink: Sheet, dye: Sheet, w: number, h: number, plan: Plan, street:
   }
 }
 
-export function Opening({ plan, street, trip, making, done, leaving, onArrived, onGone }: Props) {
+export function Opening({ plan, street, trip, making, done, leaving, onArrived, onGone, page: withPage, bar, asked }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLCanvasElement>(null)
   const way = useRef<SVGPathElement>(null)
   const kid = useRef<HTMLDivElement>(null)
-  const [marks, setMarks] = useState<{ n: number; x: number; y: number }[]>([])
+  const [marks, setMarks] = useState<{ n: number; x: number; y: number; key: string }[]>([])
   const [near, setNear] = useState<P2 | null>(null)
   const isDone = useRef(done)
   const arrived = useRef(onArrived)
@@ -172,8 +176,8 @@ export function Opening({ plan, street, trip, making, done, leaving, onArrived, 
     const box = host.current!
     const [w, h] = [box.clientWidth, box.clientHeight]
     if (!w || !h) return arrived.current()
-    const line = trip.line.map(to)
-    const lay = layout(line, w, h)
+    let line = trip.line.map(to)
+    let lay = layout(line, w, h, withPage)
     const px = Math.min(1.5, devicePixelRatio)
     const page = (c: HTMLCanvasElement) => {
       ;[c.width, c.height] = [Math.round(w * px), Math.round(h * px)]
@@ -184,7 +188,8 @@ export function Opening({ plan, street, trip, making, done, leaving, onArrived, 
     const own = page(sheet.current!)
     const colours = document.createElement('canvas')
     const dye = page(colours)
-    const job = draw(own, dye, w, h, plan, street, lay)
+    let job: Generator | null = null
+    const from = performance.now()
     // the way as it is drawn: from the school back to her
     let steps: P2[] = []
     let known: P2[] | null = null
@@ -194,9 +199,15 @@ export function Opening({ plan, street, trip, making, done, leaving, onArrived, 
       steps = [...path].reverse().map((p) => lay.to(p))
       setNear(steps[steps.length - 1])
       told = making.current.stands
-      setMarks(told.map((m) => ({ n: m.n, x: lay.to(m.at)[0], y: lay.to(m.at)[1] })))
+      setMarks(told.map((m) => ({ n: m.n, key: m.key, x: lay.to(m.at)[0], y: lay.to(m.at)[1] })))
     }
-    learn(line)
+    // the way of the walk begins at her very door: the sheet is laid out by it, and by the way of the map only if it is long in coming
+    const begin = (l: P2[]) => {
+      line = l
+      lay = layout(line, w, h, withPage)
+      job = draw(own, dye, w, h, plan, street, lay)
+      learn(line)
+    }
     let spot: P2 = [-99, -99]
     let [drawn, shown, last, frame, wash] = [false, 0, performance.now(), 0, 0]
     // colour that runs into the paper: strong in the middle, nothing at its edge
@@ -231,7 +242,8 @@ export function Opening({ plan, street, trip, making, done, leaving, onArrived, 
       const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
       last = now
       const until = performance.now() + 7
-      while (!drawn && performance.now() < until) drawn = !!job.next().done
+      if (!job && (making.current.path || now - from > 2500)) begin(making.current.path ?? line)
+      while (job && !drawn && performance.now() < until) drawn = !!job.next().done
       if (making.current.path && (making.current.path !== known || making.current.stands !== told)) learn(making.current.path)
       if (drawn) {
         const { k } = making.current
@@ -239,6 +251,7 @@ export function Opening({ plan, street, trip, making, done, leaving, onArrived, 
         // never still: between two stages it goes on slowly
         shown = Math.min(isDone.current ? 1 : 0.95, shown + Math.max((goal - shown) * dt * (isDone.current ? 5 : 1.4), isDone.current ? dt * 0.35 : dt * 0.004))
         if (shown > 0.995) shown = 1
+        bar.current?.style.setProperty('--k', shown.toFixed(3))
         const at = shown * (steps.length - 1)
         const i = Math.min(steps.length - 2, Math.floor(at))
         const p: P2 = [steps[i][0] + (steps[i + 1][0] - steps[i][0]) * (at - i), steps[i][1] + (steps[i + 1][1] - steps[i][1]) * (at - i)]
@@ -268,7 +281,7 @@ export function Opening({ plan, street, trip, making, done, leaving, onArrived, 
     <div ref={host} className={`wk-open${leaving ? ' is-gone' : ''}`} style={near ? { transformOrigin: `${near[0]}px ${near[1] - 30}px` } : undefined} aria-hidden="true" onTransitionEnd={(e) => e.target === e.currentTarget && e.propertyName === 'opacity' && onGone()}>
       <canvas ref={sheet} />
       <svg><path ref={way} className="wk-open-way" /></svg>
-      {marks.map((m) => <b key={m.n} data-at="" data-x={m.x} data-y={m.y} className="wk-open-n" style={{ left: m.x, top: m.y }}>{m.n}</b>)}
+      {marks.map((m) => <b key={m.n} data-at="" data-x={m.x} data-y={m.y} className={`wk-open-n${asked === m.key ? ' is-asked' : ''}`} style={{ left: m.x, top: m.y }}>{m.n}</b>)}
       {near && <div className="wk-open-kid" style={{ left: near[0], top: near[1] }}><div ref={kid}><svg viewBox="1100 742 44 138" dangerouslySetInnerHTML={{ __html: child.svg }} /></div></div>}
     </div>
   )

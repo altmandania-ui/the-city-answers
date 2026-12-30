@@ -1,4 +1,6 @@
 // The school a catalog sheet was opened from, so the sheet can lead back to it.
+import { planOf, streetOf } from './api'
+
 export type From = { hash: string; name: string }
 let from: From | null = null
 export const cameFrom = () => from
@@ -22,7 +24,17 @@ export const openTab = (slug: string, tab: Tab) => {
 /** straight into the street: the 3D walk opens as soon as the school's map is ready */
 let walkIn = false
 export const takeWalk = () => { const w = walkIn; walkIn = false; return w }
+/** what the walk is made of is brought before anybody asks for it, when the page has nothing better to do */
+let brought = false
+export const bringWalk = (slug?: string) => {
+  // of the school that is pointed at, also its map and its street
+  if (slug) void planOf(ID_OF[slug]).catch(() => {}), void streetOf(ID_OF[slug])
+  if (brought) return
+  brought = true
+  void import('../walk/WalkView').catch(() => (brought = false))
+}
 export const openWalk = (slug: string) => {
   walkIn = true
+  bringWalk(slug)
   openTab(slug, 'think')
 }

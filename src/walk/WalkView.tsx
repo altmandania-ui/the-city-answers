@@ -139,6 +139,9 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
   const making = useRef<Making>({ k: 0, path: null, stands: [] })
   const [stands, setStands] = useState(false)
   const [opened, setOpened] = useState(false)
+  /** while the street is made: how far it is, and the installation that is asked about */
+  const bar = useRef<HTMLDivElement>(null)
+  const [asked, setAsked] = useState<string | null>(null)
   const [seen] = useState(() => { let end = () => {}; const over = new Promise<void>((f) => (end = f)); return { end, over } })
   const [narrow] = useState(() => matchMedia('(max-width: 760px)').matches)
   // one walk is one world: a new answer that comes while walking waits for the next one
@@ -154,15 +157,18 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
     const fail = (e: unknown) => (console.error(e), setFailed(true))
     const make = async () => {
       try {
-        w = new Walk(host.current!, f.plan, setSaid, calm)
+        const own = (w = new Walk(host.current!, f.plan, setSaid, calm))
+        const tell = () => setRoad({ picks: own.picks, stops: own.stops, length: own.length, atlas: own.atlas, home: own.home })
+        // her door and the installations are known long before the street stands: the first page is there to read meanwhile
+        making.current.tell = tell
         if (!(await w.raise(f.answer, f.trip, f.parking, f.street, making.current, () => (setStands(true), seen.over)))) return
       } catch (e) {
         return fail(e)
       }
       walk.current = w
+      making.current.tell?.()
       if (f.start) w.go(f.start)
       if (import.meta.env.DEV) (window as unknown as { __walk: Walk }).__walk = w
-      setRoad({ picks: w.picks, stops: w.stops, length: w.length, atlas: w.atlas, home: w.home })
       setBuilt(true)
     }
     // a moment later, so that a page that is opened and closed at once builds nothing
@@ -218,9 +224,11 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
   // from this door, at the pace the map reckons with
   const minutes = Math.max(1, Math.round((road.length * trip.minutes) / Math.max(1, trip.metres)))
   /** nobody has set out yet: she stands at the door */
+  const waiting = !opened && !failed && !heavy && !start && !!road.home
   const atHome = opened && said.ready && !!road.home && said.s < 1 && !said.playing && !said.ended && !said.stop && eyes === 'along'
   const next = said.playing && !today && !said.kerb && !said.stop && said.s > 9 ? road.stops.find((k) => k.s > said.s + 5) : undefined
 
+  const told = waiting && asked ? road.picks.find((p) => p.key === asked) : undefined
   // behind the drawing the page is not there yet
   const ready = said.ready && opened
   return (
@@ -306,22 +314,22 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
         </div>
       )}
 
-      {!opened && !failed && <Opening plan={first.current.plan} street={first.current.street} trip={first.current.trip} making={making} done={stands} leaving={built} onArrived={seen.end} onGone={() => setOpened(true)} />}
-      {!built && !failed && (
+      {!opened && !failed && <Opening plan={first.current.plan} street={first.current.street} trip={first.current.trip} making={making} done={stands} leaving={built} onArrived={seen.end} onGone={() => setOpened(true)} page={!first.current.start} bar={bar} asked={asked} />}
+      {!built && !failed && !waiting && (
         <div className="wk-title">
           <h2><span>{plan.school.name}</span></h2>
           {!heavy && <p role="status">בונים את הרחוב</p>}
         </div>
       )}
 
-      {atHome && !about && road.home && (
-        <section className="wk-page wk-out" aria-label="לפני שיוצאים">
+      {(atHome || waiting) && !about && road.home && (
+        <section className={`wk-page wk-out${waiting ? ' is-waiting' : ''}`} aria-label="לפני שיוצאים">
           <h2><span className="wk-mark">{[road.home.street, road.home.n].filter(Boolean).join(' ')}</span></h2>
-          <p>מהבית הזה הולכים לבית הספר, {minutes === 1 ? 'דקה' : `${minutes} דק׳`} ברגל. {road.stops.length === 1 ? 'בדרך מתקן אחד' : `בדרך ${road.stops.length} מתקנים`} שהעיר יכולה לשים כאן בשביל הילד:</p>
+          {told ? <p role="status"><b>{told.name}.</b> {told.why[0]}</p> : <p>מהבית הזה הולכים לבית הספר, {minutes === 1 ? 'דקה' : `${minutes} דק׳`} ברגל. {road.stops.length === 1 ? 'בדרך מתקן אחד' : `בדרך ${road.stops.length} מתקנים`} שהעיר יכולה לשים כאן בשביל הילד:</p>}
           <ol className="wk-row">
             {road.stops.map((k) => {
               const p = road.picks.find((x) => x.key === k.key)!
-              return <li key={k.key}><button type="button" onClick={() => walk.current?.go(k.key)}><span className="wk-pic">{drawing(p)}<b>{k.n}</b></span>{p.name}</button></li>
+              return <li key={k.key}><button type="button" aria-pressed={waiting ? asked === k.key : undefined} onClick={() => (waiting ? setAsked(asked === k.key ? null : k.key) : walk.current?.go(k.key))}><span className="wk-pic">{drawing(p)}<b>{k.n}</b></span>{p.name}</button></li>
             })}
           </ol>
           <ul className="wk-how" aria-label="איך מסתובבים">
@@ -329,10 +337,17 @@ export default function WalkView({ plan, answer, trip, parking, street, start, o
             <li><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M4,13 H30 M9,8 L4,13 L9,18 M25,8 L30,13 L25,18" /></svg>גוררים כדי להסתכל סביב</li>
             <li><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M14,15 V5.5 a2,2 0 0 1 4,0 V12 l5,1.2 a2.6,2.6 0 0 1 1.9,3 L24,21 a4,4 0 0 1 -3.9,3 H17 a4,4 0 0 1 -3.2,-1.6 L9,16.5 a1.8,1.8 0 0 1 2.7,-2.3 Z" /></svg>נוגעים במתקן והוא עונה</li>
           </ul>
-          <button type="button" className="wk-set" onClick={() => walk.current?.play(true)}>
-            <svg viewBox="1100 742 44 138" aria-hidden="true" dangerouslySetInnerHTML={{ __html: child.svg }} />
-            לצאת מהבית
-          </button>
+          {waiting ? (
+            <div className="wk-making" ref={bar} role="status">
+              <span className="wk-tiles" aria-hidden="true"><svg viewBox="1100 742 44 138" dangerouslySetInnerHTML={{ __html: child.svg }} /></span>
+              בונים את הרחוב
+            </div>
+          ) : (
+            <button type="button" className="wk-set" onClick={() => walk.current?.play(true)}>
+              <svg viewBox="1100 742 44 138" aria-hidden="true" dangerouslySetInnerHTML={{ __html: child.svg }} />
+              לצאת מהבית
+            </button>
+          )}
         </section>
       )}
 

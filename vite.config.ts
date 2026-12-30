@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { copyFileSync, writeFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -30,11 +30,18 @@ const savePath = (): Plugin => ({
   },
 })
 
+// GitHub Pages and our own server both answer an address that is not there with 404.html: it is the site itself, which then shows its page for that
+const lostPage = (): Plugin => ({
+  name: 'lost-page',
+  apply: 'build',
+  writeBundle: ({ dir }) => copyFileSync(`${dir}/index.html`, `${dir}/404.html`),
+})
+
 // https://vite.dev/config/
 // On GitHub Pages the site lives at https://altmandania-ui.github.io/the-city-answers/
 // On Render the page and its server share one address, at its root: the Dockerfile builds with SITE_BASE=/
 // (`npm run dev` stays at the plain address; the build and `npm run preview` use the Pages one)
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? (process.env.SITE_BASE ?? '/the-city-answers/') : '/',
-  plugins: [react(), savePath()],
+  plugins: [react(), savePath(), lostPage()],
 }))

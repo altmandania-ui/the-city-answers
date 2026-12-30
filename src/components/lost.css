@@ -1,0 +1,24 @@
+/* the page of an address that is not there */
+.lost { direction: rtl; display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, 2.3fr); align-items: center; gap: 24px; box-sizing: border-box; width: 100%; max-width: 1500px; min-height: calc(100vh - 110px); margin: 0 auto; padding: 0 56px; }
+.lost-say { display: grid; gap: 14px; justify-items: start; }
+.lost-say h2 { margin: 0; font: 700 clamp(34px, 3.6vw, 54px)/1.08 var(--font-display); color: #2b2624; text-wrap: balance; }
+.lost-say p { margin: 0; font: 400 19px/1.45 var(--font-text); color: #2b2624; }
+.lost-ways { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 8px !important; }
+.lost-ways :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; padding: 0; font: 500 19px/1.2 var(--font-text); color: #2b2624; background: none; border: 0; text-decoration: underline dashed 1.6px; text-underline-offset: 0.4em; cursor: pointer; }
+.lost-ways :is(a, button):hover, .lost.is-mended .lost-ways a { text-decoration: underline solid 3px #EE6FA8; }
+.lost-ways :is(a, button):focus-visible { outline: 2.5px solid #2b2624; outline-offset: 4px; }
+.lost-art { display: block; width: 100%; max-height: calc(100vh - 130px); overflow: visible; }
+.lost-n { font: 800 74px/1 var(--font-display); fill: #2b2624; stroke: none; pointer-events: none; }
+/* the square lies beside its place, a little turned */
+.lost-out { cursor: pointer; transform: translate(118px, 74px) rotate(9deg); transform-box: fill-box; transform-origin: 50% 50%; }
+.lost-out:hover { transform: translate(118px, 66px) rotate(5deg); }
+.lost.is-mended .lost-out { transform: none; cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .lost-out { transition: transform 0.25s; }
+  .lost.is-mended .lost-out { transition: none; animation: lost-in 0.8s cubic-bezier(0.4, 0, 0.5, 1) both; }
+  @keyframes lost-in { 0% { transform: translate(118px, 66px) rotate(5deg); } 60% { transform: translate(20px, -52px) rotate(-3deg); } 88% { transform: translate(0, 3px); } 100% { transform: none; } }
+}
+@media (max-width: 760px) {
+  .lost { grid-template-columns: 1fr; align-content: start; gap: 22px; padding: 30px 20px; overflow: hidden; }
+  .lost-art { width: 128%; margin-inline: -14%; }
+}

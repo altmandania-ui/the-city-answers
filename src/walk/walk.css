@@ -53,6 +53,12 @@
 .wk-open-kid > div { position: absolute; bottom: -4px; left: 0; width: 30px; transform: translate(-50%, 0); transform-origin: 50% 100%; }
 .wk-open-kid svg { display: block; width: 30px; height: auto; }
 .wk-open.is-gone { opacity: 0; transform: scale(3.4); transition: transform 0.95s cubic-bezier(0.55, 0, 0.75, 0.4), opacity 0.4s 0.5s; }
+.wk-open-n.is-asked { transform: scale(1.7); z-index: 1; }
+/* how far the street is: the child walks along the squares of the board, as wide as the button that comes in its place */
+.wk-making { align-self: center; display: grid; justify-items: center; align-content: end; gap: 6px; min-height: 60px; font-size: 15.5px; }
+.wk-tiles { position: relative; display: block; width: 260px; height: 13px; background: repeating-linear-gradient(to left, transparent 0 24.5px, #5B5752 24.5px 26px), linear-gradient(#E9A5AD, #E9A5AD) no-repeat right / calc(var(--k, 0) * 100%) 100%, #F6D9DC; border: 1.5px solid #5B5752; border-radius: 2px; }
+.wk-tiles svg { position: absolute; bottom: 3px; right: calc(var(--k, 0) * 100%); width: auto; height: 36px; transform: translateX(50%); }
+.wk-out.is-waiting .wk-row button[aria-pressed='true'] { background: #FFF1A3; }
 @media (max-width: 760px) { .wk-open-n { width: 26px; height: 26px; margin: -13px 0 0 -13px; font-size: 14px; border-width: 1.5px; } .wk-open-kid > div, .wk-open-kid svg { width: 24px; } .wk-open-way { stroke-width: 5; } }
 @media (prefers-reduced-motion: reduce) { .wk-open.is-gone { transform: none; transition: opacity 0.3s; } .wk-open-n { transition: none; } }
 .wk-title button { pointer-events: auto; min-height: 48px; padding: 0 26px; font-size: 19px; font-weight: 700; background: var(--card); border-radius: 999px; }

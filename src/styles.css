@@ -1967,6 +1967,13 @@ button {
   .main-nav { flex-wrap: wrap; gap: 0.45rem 1.3rem; }
   .main-nav .history-link { white-space: nowrap; }
 }
+/* the way into the street is a link like the others, and the child stands on its line */
+.to-street { position: relative; padding-inline-start: 22px; }
+.to-street svg { position: absolute; bottom: -2px; right: 2px; width: auto; height: 34px; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .to-street:hover svg { animation: to-street 0.5s ease-in-out infinite alternate; }
+  @keyframes to-street { from { transform: rotate(-4deg); } to { transform: translateY(-3px) rotate(4deg); } }
+}
 .history-link[aria-current='page'] {
   border-bottom-style: solid;
   border-bottom-width: 4px;
@@ -3662,3 +3669,15 @@ html, body { overflow-x: clip; }
   .app .top .main-nav { order: 2; flex-wrap: nowrap; gap: 14px; }
   .app .top .main-nav .history-link { font-size: 15px; white-space: nowrap; }
 }
+/* and up to a wide screen the two boards stand in the row, so that they cover no link */
+@media (min-width: 1151px) and (max-width: 1640px) {
+  .app .top { flex-wrap: nowrap; }
+  .app .top .title { flex: none; }
+  .app .top .board-toggle { position: static; transform: none; order: 1; flex: none; width: auto; }
+  .app .top .main-nav { order: 2; flex-wrap: nowrap; }
+  .app .top .main-nav .history-link { white-space: nowrap; }
+}
+@media print { .to-street { display: none; } }
+/* between a tablet and a laptop the links stand closer; on a small tablet they take a second line */
+@media (min-width: 761px) and (max-width: 960px) { .app .top .main-nav { flex-wrap: wrap; row-gap: 6px; } }
+@media (min-width: 1151px) and (max-width: 1270px) { .app .top { gap: 16px; } .app .top .title { font-size: 28px; } .app .top .main-nav { gap: 13px; } .app .top .main-nav .history-link { font-size: 15px; } }

@@ -13,7 +13,7 @@ import { ThinkPanel, askOf, useThinking, wordsOfAsk } from './Think'
 import { VariantBar } from '../variants/VariantBar'
 import { bookKey, openBook } from '../variants/variants'
 import { allSchools, canThink, parkingOf, streetOf, type Parking, type Street, heldPlan, planOf, search, typedWords, type Plan, type PlanPlace, type School, type Suggestion } from './api'
-import { ID_OF, TAB_EVENT, foundOf, setFrom as leaveFor, takeTab, takeWalk, type Tab } from './back'
+import { ID_OF, TAB_EVENT, foundOf, setFrom as leaveFor, bringWalk, takeTab, takeWalk, type Tab } from './back'
 import { FIRST_ON, LayersGround, LayersMarks, layersOfSchool, type Said } from './Layers'
 import { LiftedLayers, liftView, stopsOf, type Held as InHand } from './Lifted'
 import { LayerSwitches } from '../components/LayerSwitches'
@@ -219,18 +219,25 @@ const Speeds = ({ plan, only }: { plan: Plan; only: number }) => (
 )
 
 /** while the street is fetched, and when it did not come */
-function Building({ again }: { again?: () => void }) {
+function Building({ again, name, leave = () => history.back() }: { again?: () => void; name?: string; leave?: () => void }) {
   const box = useRef<HTMLDialogElement>(null)
   useEffect(() => void (box.current?.open || box.current?.showModal()), [])
   return (
-    <dialog className="wk-wait" ref={box} aria-label="הליכה לבית הספר" onCancel={(e) => (e.preventDefault(), history.back())}>
+    <dialog className={again ? 'wk-wait' : 'wk wk-wait'} ref={box} aria-label="הליכה לבית הספר" onCancel={(e) => (e.preventDefault(), leave())}>
       {again ? (
         <>
           <p role="status">הרחוב לא נטען</p>
           <button type="button" className="pill" onClick={again}>לנסות שוב</button>
-          <button type="button" className="pill" onClick={() => history.back()}>למפה</button>
+          <button type="button" className="pill" onClick={leave}>למפה</button>
         </>
-      ) : <Raising><button type="button" className="pill" onClick={() => history.back()}>למפה</button></Raising>}
+      ) : (
+        <>
+          {/* the same page the drawing opens on, so that the two are one */}
+          <header className="wk-top"><h1 className="title">{name}</h1><span className="wk-ends"><button type="button" className="wk-link" onClick={leave}>חזרה למפה</button></span></header>
+          <div className="wk-stage"><div className="wk-title"><h2><span>{name}</span></h2><p role="status">בונים את הרחוב</p></div></div>
+          <div className="wk-late"><Raising>{null}</Raising></div>
+        </>
+      )}
     </dialog>
   )
 }
@@ -389,17 +396,22 @@ export function FindSchool() {
   const walk = (at: string | null) => (history.pushState({ walk: true }, '', location.hash), setWalking({ at }))
   const walkNow = useRef<boolean | null>(null)
   walkNow.current ??= takeWalk()
+  const title3d = school?.name ?? knownSchools.find((k) => k.slug === foundOf(location.hash))?.title
+  /** the walk was asked for and its way is not known yet: the waiting page stands there from the first moment */
+  const [coming, setComing] = useState(walkNow.current)
+  const stay = () => ((walkNow.current = false), setComing(false))
   // the walk can be asked for from this page too, when it is open already
   useEffect(() => {
-    const go = () => void (takeWalk() && (walkNow.current = true))
+    const go = () => void (takeWalk() && ((walkNow.current = true), setComing(true)))
     addEventListener(TAB_EVENT, go)
     return () => removeEventListener(TAB_EVENT, go)
   }, [])
   useEffect(() => {
     if (!walkNow.current || !t.answer || !way) return
     walkNow.current = false
+    setComing(false)
     walk(null)
-  }, [t.answer, way]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t.answer, way, coming]) // eslint-disable-line react-hooks/exhaustive-deps
   const page = useRef<HTMLElement>(null)
   const side = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -574,7 +586,7 @@ export function FindSchool() {
   const cars = parking?.id === id ? parking.found : null
   // what stands in the streets, for the walk: asked for as soon as there is a way to walk
   const [real, setReal] = useState<{ id: string; found: Street | null } | null>(null)
-  const willWalk = !!t.answer
+  const willWalk = canThink && !!id
   const [again, setAgain] = useState(0)
   useEffect(() => {
     if (!id || !willWalk) return
@@ -582,6 +594,12 @@ export function FindSchool() {
     streetOf(id).then((found) => !gone && setReal({ id, found }))
     return () => void (gone = true)
   }, [id, willWalk, again])
+  // and the walk itself, once the map is there and rests
+  useEffect(() => {
+    if (!t.answer) return
+    const soon = setTimeout(() => bringWalk(), 600)
+    return () => clearTimeout(soon)
+  }, [t.answer])
   const known = school?.known ? knownSchools.find((k) => k.slug === school.known) : undefined
   // the layers are Aya's: a school she has not mapped opens on the plan
   useEffect(() => {
@@ -645,16 +663,17 @@ export function FindSchool() {
           </p>
         )}
         {layered && !lifted && said && <p className="fs-said" role="status"><b>{said.title}</b>{said.body && ` · ${said.body}`}</p>}
-        {plan && !place && way && way.metres > 40 && !aim && (
-          <button type="button" className="wk-go" onClick={() => walk(null)}>
+        {plan && !place && !aim && (way ? way.metres > 40 : canThink && t.state === 'wait') && (
+          <button type="button" className="wk-go" onPointerEnter={() => bringWalk()} onFocus={() => bringWalk()} onClick={() => (way ? walk(null) : ((walkNow.current = true), setComing(true)))}>
             <svg viewBox="1100 742 44 138" aria-hidden="true" dangerouslySetInnerHTML={{ __html: child.svg }} />
-            {t.ask.home ? 'ללכת מהבית שלי' : 'ללכת לבית הספר'}
+            {t.ask.home ? 'ללכת מהבית שלי בתלת־ממד' : 'ללכת לבית הספר בתלת־ממד'}
           </button>
         )}
       </FindMap>
+      {coming && !walking && <Building name={title3d} leave={stay} again={t.state === 'error' ? t.again : undefined} />}
       {walking && plan && t.answer && way && (
-        <Suspense fallback={<Building />}>
-          {real?.id !== id ? <Building /> : !real.found ? <Building again={() => (setReal(null), setAgain((n) => n + 1))} /> : <WalkView plan={plan} answer={t.answer} trip={way} parking={cars} street={real.found} start={walking.at} onClose={() => history.back()} drawing={(it) => <Drawing key={it.item} item={it} />} />}
+        <Suspense fallback={<Building name={title3d} />}>
+          {real?.id !== id ? <Building name={title3d} /> : !real.found ? <Building again={() => (setReal(null), setAgain((n) => n + 1))} /> : <WalkView plan={plan} answer={t.answer} trip={way} parking={cars} street={real.found} start={walking.at} onClose={() => history.back()} drawing={(it) => <Drawing key={it.item} item={it} />} />}
         </Suspense>
       )}
       <div className="sch-side fs-side" ref={side}>

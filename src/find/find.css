@@ -148,3 +148,9 @@
 .wk-wait { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #fdfaeb; font-size: 22px; font-weight: 500; color: #2b2624; }
 .wk-wait[open] { display: grid; place-content: center; justify-items: center; gap: 18px; }
 .wk-wait p { margin: 0; }
+/* the page before the drawing. Only a long wait brings the small street that builds itself */
+.wk.wk-wait[open] { display: block; }
+.wk-wait .wk-stage { background: #FBF7E9; }
+.wk-late { position: absolute; inset: 0; display: grid; place-content: center; pointer-events: none; animation: wk-late 0.4s 1.6s both; }
+@keyframes wk-late { from { opacity: 0; } }
+.wk-late p { display: none; } /* the page says it already */
