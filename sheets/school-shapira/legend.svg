@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 40 1240 258" fill="none"><g clip-path="url(#clip0_181_22546)">
+<path d="M1170 60H1218Z" fill="black" />
+<path d="M1170 60H1218" stroke-width="8" stroke-linecap="round" stroke="#C96A35" />
+</g>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="901.403" y="63.625">מסלול הליכה לשער (עובי = מספר כתובות)</tspan></text>
+<path d="M765 60H813Z" fill="black" />
+<path d="M765 60H768.5M813 60H809.5M773.5 60H780.5M785.5 60H792.5M797.5 60H804.5" stroke-width="2" stroke="#C96A35" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="590.9" y="63.625">קו דק ובהיר: 5–14 כתובות</tspan></text>
+<path d="M384 68C388.418 68 392 64.4183 392 60C392 55.5817 388.418 52 384 52C379.582 52 376 55.5817 376 60C376 64.4183 379.582 68 384 68Z" fill="white" stroke-width="3" stroke="#C96A35" />
+<path d="M384 63C385.657 63 387 61.6569 387 60C387 58.3431 385.657 57 384 57C382.343 57 381 58.3431 381 60C381 61.6569 382.343 63 384 63Z" fill="#C96A35" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="254.572" y="63.625">שער בית הספר</tspan></text>
+<g clip-path="url(#clip1_181_22546)">
+<path d="M1194 98L1184 116H1204L1194 98Z" fill="#C96A35" stroke="white" />
+</g>
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="938.288" y="111.625">נקודת סיכון (מספור מניתוח השכונה)</tspan></text>
+<path d="M777 102V114ZM783 102V114ZM789 102V114ZM795 102V114Z" fill="black" />
+<path d="M777 102V114M783 102V114M789 102V114M795 102V114" stroke-width="2" stroke="#2F2C2A" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="634.86" y="111.625">מעבר חצייה (OSM)</tspan></text>
+<path d="M385.5 98H382.5C381.672 98 381 98.6716 381 99.5V108.5C381 109.328 381.672 110 382.5 110H385.5C386.328 110 387 109.328 387 108.5V99.5C387 98.6716 386.328 98 385.5 98Z" fill="#2F2C2A" />
+<path d="M384 110V118Z" fill="black" />
+<path d="M384 110V118" stroke="#2F2C2A" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="268.166" y="111.625">רמזור (OSM)</tspan></text>
+<path d="M1198 148H1190C1188.9 148 1188 148.895 1188 150V156C1188 157.105 1188.9 158 1190 158H1198C1199.1 158 1200 157.105 1200 156V150C1200 148.895 1199.1 148 1198 148Z" fill="white" stroke-width="1.5" stroke="#6F675E" />
+<path d="M1194 158V166Z" fill="black" />
+<path d="M1194 158V166" stroke="#6F675E" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="1070.92" y="159.625">תחנת אוטובוס</tspan></text>
+<path d="M789 165C796.732 165 803 160.971 803 156C803 151.029 796.732 147 789 147C781.268 147 775 151.029 775 156C775 160.971 781.268 165 789 165Z" fill="#E6EDE8" stroke-width="1.5" stroke="#7F9F78" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="671.145" y="159.625">גינת משחקים</tspan></text>
+<path d="M390 150H378V162H390V150Z" fill="white" stroke-width="2" stroke="#56657D" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="302.253" y="159.625">גן ילדים</tspan></text>
+<path d="M1194 196L1185 211H1203L1194 196Z" fill="white" stroke-width="1.8" stroke="#2F2C2A" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="1012.29" y="207.625">מבנה עם צו מבנה מסוכן</tspan></text>
+<path d="M812.623 202.581C812.871 203.041 813 203.516 813 204C813 204.484 812.871 204.959 812.623 205.419M807.944 199.088C807.099 198.726 806.163 198.389 805.147 198.081M799.356 196.781C798.408 196.63 797.425 196.498 796.414 196.389M790.486 196.015C789.995 196.005 789.499 196 789 196C788.501 196 788.005 196.005 787.514 196.015M781.586 196.389C780.575 196.498 779.592 196.63 778.644 196.781M772.853 198.081C771.837 198.389 770.901 198.726 770.056 199.088M765.377 202.581C765.129 203.041 765 203.516 765 204C765 204.484 765.129 204.959 765.377 205.419M770.056 208.912C770.901 209.274 771.837 209.611 772.853 209.919M778.644 211.219C779.592 211.37 780.575 211.502 781.586 211.611M787.514 211.985C788.005 211.995 788.501 212 789 212C789.499 212 789.995 211.995 790.486 211.985M796.414 211.611C797.425 211.502 798.408 211.37 799.356 211.219M805.147 209.919C806.163 209.611 807.099 209.274 807.944 208.912" stroke-width="1.5" stroke="#6F7F98" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="486.486" y="207.625">100/200/300 מ׳ מהשער (ילד: 0.8 מ׳/שנ׳)</tspan></text>
+<path d="M384 213C388.971 213 393 208.971 393 204C393 199.029 388.971 195 384 195C379.029 195 375 199.029 375 204C375 208.971 379.029 213 384 213Z" fill="white" stroke-width="2" stroke="#8492A6" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="184.494" y="207.625">נקודת מדידה לרוחב מדרכה</tspan></text>
+<path d="M1216 245H1172V261H1216V245Z" fill="#2F3A4A" fill-opacity="0.06" />
+<path d="M1172 247.8V245H1175.85M1172 250.2V255.8M1172 258.2V261H1175.85M1179.15 261H1186.85M1190.15 261H1197.85M1201.15 261H1208.85M1212.15 261H1216V258.2M1216 255.8V250.2M1216 247.8V245H1212.15M1208.85 245H1201.15M1197.85 245H1190.15M1186.85 245H1179.15" stroke-width="2.5" stroke="#2F3A4A" />
+<text fill="#2F3A4A" style="white-space: pre" font-family="IBM Plex Sans Hebrew" font-size="15" letter-spacing="0em" direction="rtl" text-anchor="end"><tspan x="912.023" y="255.625">גבול מגרש בית הספר (קו הגדר המשוער)</tspan></text>
+<defs>
+<clipPath id="clip0_181_22546">
+<rect width="52" height="22" fill="white" transform="translate(1168 50)" />
+</clipPath>
+<clipPath id="clip1_181_22546">
+<rect width="52" height="22" fill="white" transform="translate(1168 98)" />
+</clipPath>
+</defs>
+</svg>
